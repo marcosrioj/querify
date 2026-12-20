@@ -23,7 +23,7 @@ A profile is encrypted with a purpose bound to its user, tenant, record ID and p
 
 Follow the [container bootstrap](../backend/tools/local-development.md) and export the Google settings and Portal origin in the shell or use an environment file outside the repository. The default Portal origin is `http://localhost:5500`. All .NET hosts and seed share the `protection-keys` volume. Keep the keys when recreating services to preserve access to module routes and provider credentials.
 
-Register the [MCP audience](mcp-server.md) in Auth0. Set `VITE_AUTH0_DOMAIN` and `VITE_MCP_URL` consistently across the browser and the backend. From the repository root, start the Portal API and optional MCP server.
+For MCP, the Querify team configures the [shared API and authorization policy](mcp-server.md#operator-setup) once per environment. Set `VITE_AUTH0_DOMAIN` and `VITE_MCP_URL` consistently across the browser and the backend. From the repository root, start the Portal API and optional MCP server.
 
 ```sh
 docker compose -f devops/local/docker/compose.yml up -d --build querify.tenant.portal.api querify.mcp.server

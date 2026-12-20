@@ -1,8 +1,7 @@
-import { useState } from "react";
-import { Copy, ExternalLink, ShieldCheck } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { IntegrationLayout } from "@/domains/integrations/connections";
-import { Choice, Field } from "@/domains/modules/controls";
 import { RuntimeEnv } from "@/platform/runtime/env";
 import { useTenant } from "@/platform/tenant/use-tenant";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
@@ -19,21 +18,7 @@ import {
   DetailPageSkeleton,
   Label,
 } from "@/shared/ui";
-import {
-  clientConfig,
-  clients,
-  guides,
-  supportsWorkspaceUrl,
-  type McpClient,
-} from "./client-config";
-
-const scopes = {
-  Base: ["knowledge:read", "knowledge:write"],
-  Planning: ["planning:read", "planning:write"],
-  Gmail: ["mail:read", "mail:send", "mail:write"],
-  Activity: ["activity:read", "activity:write"],
-  Tenant: ["tenant:read"],
-};
+import { scopeGroups, workspaceConnection } from "./workspace-connection";
 
 function CopyButton({
   value,
@@ -71,128 +56,60 @@ function CopyButton({
   );
 }
 
-function ConnectionAddresses({
-  url,
-  audience,
+function ConnectionField({
+  name,
+  value,
+  action,
 }: {
-  url: string;
-  audience: string;
+  name: ReactNode;
+  value: string;
+  action: string;
 }) {
-  const { t } = usePortalI18n();
   return (
-    <dl className="grid min-w-0 divide-y divide-border/60 rounded-lg bg-muted/60 px-3">
-      {[
-        { name: "Server URL", value: url, action: "Copy server URL" },
-        { name: "Audience", value: audience, action: "Copy audience" },
-      ].map(({ name, value, action }) => (
-        <div
-          key={name}
-          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3"
-        >
-          <dt className="flex items-center gap-1 font-medium">
-            {t(name)}
-            {name === "Audience" && (
-              <ContextHint content="The OAuth audience stays the same for all workspaces." />
-            )}
-          </dt>
-          <dd
-            className="col-start-1 select-all font-mono text-xs leading-5"
-            dir="ltr"
-          >
-            {value}
-          </dd>
-          <dd className="col-start-2 row-span-2 row-start-1">
-            <CopyButton value={value} label={action} compact />
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3">
+      <dt className="flex items-center gap-1 font-medium">{name}</dt>
+      <dd
+        className="col-start-1 select-all font-mono text-xs leading-5"
+        dir="ltr"
+      >
+        {value}
+      </dd>
+      <dd className="col-start-2 row-span-2 row-start-1">
+        <CopyButton value={value} label={action} compact />
+      </dd>
+    </div>
   );
 }
 
-function SetupSteps({ client, url }: { client: McpClient; url: string }) {
-  const { t } = usePortalI18n();
-  const instructions = {
-    generic:
-      "Merge this entry into your client configuration and set up OAuth separately.",
-    dotnet:
-      "Use these transport options with your registered redirect URI and browser sign-in handler.",
-    copilot:
-      "Add the server to ~/.copilot/mcp-config.json. In VS Code, select Authenticate for this server.",
-    claude:
-      "Run the command in your terminal, then open /mcp in Claude Code to sign in.",
-    codex:
-      "Merge these settings into ~/.codex/config.toml and run codex mcp login querify.",
-  };
-  return (
-    <ol className="list-decimal space-y-2 ps-5 leading-5 marker:font-semibold marker:text-primary">
-      {client !== "generic" && (
-        <li>
-          {t(
-            "Ask your administrator to register the exact callback URL in Auth0. Replace CLIENT_ID with your public client ID.",
-          )}
-          {client === "claude" && (
-            <p>
-              {t(
-                "Register http://localhost:8080/callback or change the port to match your registered callback.",
-              )}
-            </p>
-          )}
-          {client === "codex" && (
-            <>
-              <p>
-                {t(
-                  "Use the callback URL shown by codex mcp add when registering your client.",
-                )}
-              </p>
-              <code className="mt-1 block select-all text-xs" dir="ltr">
-                codex mcp add querify --url {url} --oauth-client-id CLIENT_ID
-              </code>
-            </>
-          )}
-        </li>
-      )}
-      <li>{t(instructions[client])}</li>
-      <li>
-        {client === "generic"
-          ? t(
-              "Register the client in Auth0. Use PKCE and sign in through your MCP client.",
-            )
-          : t(
-              "Sign in with your Querify account using PKCE. Review the requested permissions before granting access.",
-            )}
-      </li>
-    </ol>
-  );
-}
-
-function ScopePicker({
-  selection,
-  setSelection,
-  separate,
-}: {
-  selection: string[];
-  setSelection: (scopes: string[]) => void;
-  separate: boolean;
-}) {
+function ScopePicker() {
+  const [selection, setSelection] = useState([
+    "knowledge:read",
+    "planning:read",
+  ]);
   const { t } = usePortalI18n();
   return (
     <div className="min-w-0 border-t border-border/60 pt-2">
       <details>
         <summary className="cursor-pointer py-3 font-medium">
-          {t("Requested scopes")}
-          <code
-            className="ms-3 text-xs font-normal text-muted-foreground"
-            dir="ltr"
-          >
-            {selection.join(" ")}
-          </code>
+          {t("Access")}{" "}
+          <span className="ms-3 text-xs font-normal text-muted-foreground">
+            {selection.every((scope) => scope.endsWith(":read")) ? (
+              Object.entries(scopeGroups)
+                .filter(([, permissions]) =>
+                  permissions.some((scope) => selection.includes(scope)),
+                )
+                .map(([name]) => t(name))
+                .join(" · ")
+            ) : (
+              <bdi dir="ltr">{selection.join(" ")}</bdi>
+            )}
+          </span>
         </summary>
         <p className="mb-3 text-muted-foreground">
-          {t("Write tools disabled by default")}
+          {t("Requested scopes")} · {t("Write tools disabled by default")}
         </p>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {Object.entries(scopes).map(([name, options]) => (
+          {Object.entries(scopeGroups).map(([name, options]) => (
             <fieldset key={name} className="flex min-w-0 flex-wrap gap-x-4">
               <legend className="font-medium">{t(name)}</legend>
               {options.map((scope) => (
@@ -220,11 +137,9 @@ function ScopePicker({
         </div>
         <div className="my-3 flex flex-wrap items-center gap-2">
           <CopyButton label="Copy scopes" value={selection.join(" ")} />
-          {separate && (
-            <p>
-              {t("Set these scopes separately if your client supports it.")}
-            </p>
-          )}
+          <p className="text-muted-foreground">
+            {t("Set these scopes separately if your client supports it.")}
+          </p>
         </div>
       </details>
       {!selection.length && (
@@ -232,179 +147,123 @@ function ScopePicker({
           {t("Select at least one scope.")}
         </p>
       )}
-      <p className="text-muted-foreground">
-        {t(
-          "This selection prepares a request. Access still depends on consent and active workspace membership.",
-        )}
-      </p>
     </div>
   );
 }
 
-type ClientSettings = { client: McpClient; useHeader: boolean };
-
-function WorkspaceSetup({
-  settings: { client, useHeader },
-  onChange,
-}: {
-  settings: ClientSettings;
-  onChange: (value: ClientSettings) => void;
-}) {
+function WorkspaceSetup() {
   const { t } = usePortalI18n();
   const { currentTenant } = useTenant();
-  const [selection, setSelection] = useState([
-    "knowledge:read",
-    "planning:read",
-  ]);
   if (!currentTenant) return <DetailPageSkeleton />;
-  const config = clientConfig(
-    RuntimeEnv.mcpUrl,
-    currentTenant.id,
-    client,
-    useHeader,
-    selection,
-  );
-  if (!config)
+  const connection = workspaceConnection(RuntimeEnv.mcpUrl, currentTenant.id);
+  if (!connection)
     return (
       <Card>
         <CardContent role="alert" className="text-sm">
-          {t(
-            "Ask your administrator to configure an HTTPS MCP URL ending in /api/mcp. HTTP is only allowed on loopback.",
-          )}
+          {t("MCP is unavailable. Try again later.")}
         </CardContent>
       </Card>
     );
 
+  const { workspaceUrl, audience, workspaceId } = connection;
   return (
-    <>
-      <Card className="[overflow-wrap:anywhere]">
-        <CardHeader>
-          <CardHeading>
-            <CardTitle>
-              {t("Workspace")} · <bdi>{currentTenant.name}</bdi>
-            </CardTitle>
-            <CardDescription>
-              {t("Copy the configuration again when you switch workspaces.")}
-            </CardDescription>
-          </CardHeading>
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />{" "}
-            OAuth 2.1 · Auth0
-          </span>
-        </CardHeader>
-        <CardContent className="grid min-w-0 gap-4 text-sm">
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <Field
-              label="MCP client"
-              hint="Choose the app that will connect to Querify."
-            >
-              <Choice
-                label="MCP client"
-                value={client}
-                options={clients}
-                onChange={(value) =>
-                  onChange({ client: value as McpClient, useHeader: false })
-                }
-              />
-            </Field>
-            <Field
-              label="Workspace routing"
-              hint="Choose how your client identifies this workspace."
-            >
-              <Choice
-                label="Workspace routing"
-                value={config.header ? "header" : "url"}
-                options={{ url: "Workspace URL", header: "Workspace header" }}
-                disabled={!supportsWorkspaceUrl(client)}
-                onChange={(value) =>
-                  onChange({ client, useHeader: value === "header" })
-                }
-              />
-            </Field>
-          </div>
-          <ConnectionAddresses url={config.url} audience={config.audience} />
-          <p className="text-muted-foreground">
-            {config.header
-              ? t(
-                  "Send X-Tenant-Id with every request. The resource and audience both match the server URL.",
-                )
-              : t(
-                  "This URL requires a separate OAuth audience. If your client only sends resource, use the workspace header.",
-                )}
-          </p>
-          <ScopePicker
-            selection={selection}
-            setSelection={setSelection}
-            separate={client === "generic" || client === "copilot"}
-          />
-        </CardContent>
-      </Card>
-      <Card className="[overflow-wrap:anywhere]">
-        <CardHeader className="md:items-center">
+    <Card className="[overflow-wrap:anywhere]">
+      <CardHeader>
+        <CardHeading>
           <CardTitle>
-            {t("Client setup")} · {t(clients[client])}
+            {t("Workspace")} · <bdi>{currentTenant.name}</bdi>
           </CardTitle>
-          <a
-            href={guides[client]}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {t("Client guide")}
-            <ExternalLink className="size-4" aria-hidden="true" />
-          </a>
-        </CardHeader>
-        <CardContent className="grid min-w-0 gap-4 text-sm">
-          <SetupSteps client={client} url={config.url} />
-          {config.text && (
-            <pre
-              className="min-w-0 select-all rounded-lg bg-muted/60 p-3 text-xs leading-5 whitespace-pre-wrap"
+          <CardDescription>
+            {t(
+              "When you switch workspaces, update the connection in your app and reconnect.",
+            )}
+          </CardDescription>
+        </CardHeading>
+      </CardHeader>
+      <CardContent className="grid min-w-0 gap-3 text-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg bg-muted/60 p-3">
+          <div className="grid min-w-0 flex-1 basis-64 gap-1">
+            <h3 className="font-medium">{t("Workspace URL")}</h3>
+            <code className="select-all text-xs leading-5" dir="ltr">
+              {workspaceUrl}
+            </code>
+          </div>
+          <CopyButton value={workspaceUrl} label="Copy workspace URL" primary />
+        </div>
+        <ol className="list-decimal space-y-2 ps-5 py-2 leading-5 marker:font-semibold marker:text-primary">
+          <li>{t("Add this URL as an HTTP MCP server in your app.")}</li>
+          <li>
+            {t(
+              "Sign in to Querify and review the permissions before you allow access.",
+            )}
+          </li>
+        </ol>
+        <details className="min-w-0 border-t border-border/60 pt-2">
+          <summary className="cursor-pointer py-3 font-medium">
+            {t("Workspace header")}{" "}
+            <code
+              className="ms-3 text-xs font-normal text-muted-foreground"
               dir="ltr"
             >
-              <code>{config.text}</code>
-            </pre>
-          )}
-          <div className="flex flex-wrap">
-            <CopyButton
-              label="Copy client config"
-              value={config.text}
-              primary
+              X-Tenant-Id
+            </code>
+          </summary>
+          <p className="mb-3 text-muted-foreground">
+            {t(
+              "This URL requires a separate OAuth audience. If your client only sends resource, use the workspace header.",
+            )}
+          </p>
+          <dl className="grid min-w-0 divide-y divide-border/60 rounded-lg bg-muted/60 px-3">
+            <ConnectionField
+              name={
+                <>
+                  {t("Server URL")} · {t("Audience")}{" "}
+                  <ContextHint content="The OAuth audience stays the same for all workspaces." />
+                </>
+              }
+              value={audience}
+              action="Copy server URL"
             />
-          </div>
-          <details className="border-t border-border/60 pt-2">
-            <summary className="cursor-pointer py-3 font-medium">
-              {t("Verify access")}
-            </summary>
-            <ul className="list-disc space-y-2 ps-5 text-muted-foreground">
-              <li>
-                {t(
-                  "With knowledge:read, run qna_list_spaces and check that the spaces belong to this workspace.",
-                )}
-              </li>
-              <li>{t("401 — Check the audience and sign in again.")}</li>
-              <li>
-                {t(
-                  "403 — Check your workspace membership, granted scopes and request origin.",
-                )}
-              </li>
-            </ul>
-          </details>
-        </CardContent>
-      </Card>
-    </>
+            <ConnectionField
+              name={<bdi>X-Tenant-Id</bdi>}
+              value={workspaceId}
+              action="Copy workspace ID"
+            />
+          </dl>
+          <p className="mt-3 text-muted-foreground">
+            {t(
+              "Send X-Tenant-Id with every request. The resource and audience both match the server URL.",
+            )}
+          </p>
+        </details>
+        <ScopePicker />
+        <details className="border-t border-border/60 pt-2">
+          <summary className="cursor-pointer py-3 font-medium">
+            {t("Verify access")}
+          </summary>
+          <ul className="list-disc space-y-2 ps-5 text-muted-foreground">
+            <li>
+              {t(
+                "Check that qna_list_spaces or tasks_list shows data from this workspace.",
+              )}
+            </li>
+            <li>{t("401 — Sign in again from your app.")}</li>
+            <li>
+              {t(
+                "403 — Check your workspace access and the permissions you granted.",
+              )}
+            </li>
+          </ul>
+        </details>
+      </CardContent>
+    </Card>
   );
 }
 
 export function McpPage() {
-  // Keep the client across workspace changes. IntegrationLayout remounts
-  // the scope picker with read-only defaults for each workspace.
-  const [settings, setSettings] = useState<ClientSettings>({
-    client: "generic",
-    useHeader: false,
-  });
   return (
     <IntegrationLayout provider="mcp">
-      <WorkspaceSetup settings={settings} onChange={setSettings} />
+      <WorkspaceSetup />
     </IntegrationLayout>
   );
 }

@@ -1,37 +1,73 @@
 # Querify MCP Server
 
-`Querify.Mcp.Server` is a .NET 10 adapter for the existing QnA, Planning, Integrations and Tenant handlers. It serves stateless Streamable HTTP by default. The Portal MCP page builds the workspace configuration and a list of requested OAuth scopes. Grant permissions in the client and authorization server.
+`Querify.Mcp.Server` is a .NET 10 adapter for the existing QnA, Planning, Integrations and Tenant handlers. It serves stateless Streamable HTTP by default. The Portal shows the address of the active workspace. The external app handles browser sign-in. The MCP server validates the access token, checks the requested scopes and resolves current workspace membership.
 
 ## Connect an HTTP client
 
-1. Sign in to Querify, select the intended workspace and open **Integrations → MCP** (`/app/mcp`). Choose your client. Check the name above the server URL.
-2. Start with `knowledge:read` and `planning:read` or narrow the selection. Choose the connection mode below. Copy the settings into the client. The JSON template describes the transport only. Configure OAuth separately in that client.
-3. Ask the administrator for the registered public client ID and exact callback URL. Replace `CLIENT_ID` where shown. Sign in from the client, verify the Auth0 domain and review consent. Never put a bearer token, client secret or database credentials in a shared configuration.
-4. List tools and run `qna_list_spaces` with `knowledge:read`, or `tasks_list` with `planning:read`. Verify the workspace using known test data. After switching workspace, copy the new settings, reconnect and refresh the tools. Changing the Portal selection does not update a saved client.
+1. Sign in to Querify, select the intended workspace and open **Integrations → MCP** (`/app/mcp`).
+2. Select **Copy workspace URL**. Add a remote Streamable HTTP server in your app and paste the address. Check the [workspace selection](#workspace-selection) table if your app requires the base address.
+3. Sign in to Querify from the app and review the permissions. **Access** lets you copy a space-separated list of scopes if your app supports it. Copying a list grants no access. Start with `knowledge:read` and `planning:read`.
+4. Run `qna_list_spaces` or `tasks_list` and verify a known record. When switching workspaces, update the saved address or the header value in your app and reconnect. Changing the Portal selection leaves existing external connections untouched.
+
+### Workspace selection
 
 | Client capability | Server URL and OAuth `resource` | How the client selects the workspace |
 |---|---|---|
-| Can set `audience` separately, e.g. the C# SDK | `https://mcp.example.com/api/mcp/w/{workspaceId}` | URL only. Set Auth0 `audience` to `https://mcp.example.com/api/mcp`. |
-| Can send a custom header | `https://mcp.example.com/api/mcp` | Send `X-Tenant-Id: {workspaceId}` on each request. Resource and audience match. |
+| Can set the OAuth `audience` separately | `https://mcp.example.com/api/mcp/w/{workspaceId}` | URL only. Set Auth0 `audience` to `https://mcp.example.com/api/mcp`. |
+| Can send a custom header | `https://mcp.example.com/api/mcp` | Expand **Workspace header** and copy the base URL and workspace ID. Send `X-Tenant-Id: {workspaceId}` on each request. Resource and audience match. |
 
 Both modes use a single Auth0 API. A URL selects a workspace for the request. A token issued for that API can be used with **any active membership of that user**, subject to scopes and roles. Do not treat a workspace URL as a secret or a per-workspace OAuth grant. Clients that send only `resource` and cannot set either a separate audience or a header have no verified configuration for this shared API.
 
-### Client playbooks
-
-- [VS Code with Copilot](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) — merge the generated `mcpServers.querify` entry into the Copilot user file `~/.copilot/mcp-config.json`. Open **Chat: Open Customizations → MCP Servers** and authenticate. This template uses Copilot's flat `oauthClientId` field.
-- [Claude Code](https://code.claude.com/docs/en/mcp) — register `http://localhost:8080/callback` or change the generated `callbackPort` and registration together. Run the copied `claude mcp add-json` command in a compatible shell, then sign in through `/mcp`.
-- [Codex CLI](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#oauth-client-registration-and-callbacks) — use the callback reported by `codex mcp add querify --url <base-url> --oauth-client-id <client-id>`. Merge the generated TOML into the existing entry in `~/.codex/config.toml`, avoiding duplicate tables. Check `codex mcp get querify`, then run `codex mcp login querify`. Register the exact resulting callback, including port and server-specific path. If the port must stay fixed, configure it before registration.
-- [C# SDK](https://csharp.sdk.modelcontextprotocol.io/v2/concepts/transports/transports.html) — use `ModelContextProtocol.Core` 2.4.1, `ModelContextProtocol.Client` and `ModelContextProtocol.Authentication`. Supply your registered `Uri redirectUri` and browser callback `signIn` for `AuthorizationCallbackHandler`. Have the callback open the authorization URI, validate the returned redirect and return the authorization result including state. Paste the generated options and create the client with `await using var client = await McpClient.CreateAsync(new HttpClientTransport(options));`. The SDK sends the full discovered resource. The copied `AdditionalAuthorizationParameters` sets only the separate Auth0 audience. See the [executable test](../../dotnet/Querify.Mcp.Test.IntegrationTests/Security/McpOAuthTests.OfficialClient.cs) for a simulated exchange.
-
-For each client, confirm that the installed version supports the template and the registered callback. The Portal prepares scope values for copying. For clients without a scope field in the template, select permissions in the client or restrict the application grant at Auth0. Only the granted token scopes take effect.
-
 ## Operator setup
+
+The Querify team configures one MCP server and one Auth0 API per environment. New workspaces use the existing API immediately. Workspace creation and membership changes happen entirely in Querify. Keep the Portal SPA login separate. No OAuth application IDs, callback addresses or secrets for external apps belong in the Portal build or in workspace records.
+
+### Configure the shared API
 
 1. Use the [database guide](../backend/tools/migration-tool.md) to check the existing Tenant, Planning, Integrations and QnA schemas. Every call records Planning activity, including reads. The user must have signed into the Portal and have an active workspace membership.
 2. In the Portal's [Auth0 tenant](https://manage.auth0.com/), register **one** [RS256 API](https://auth0.com/docs/get-started/apis/api-settings) for MCP. Set its identifier to the public base URL including `/api/mcp`, without a trailing slash, query or fragment. Keep the Portal audience separate. Add the [scopes](#tools-and-scopes) you intend to allow. Use a short access token lifetime.
-3. Pre-register each public client for [Authorization Code with PKCE](https://auth0.com/docs/api/authentication/authorization-code-flow-with-pkce/authorize-with-pkce) using S256, an exact callback allowlist and no client secret. Grant the client the required API permissions, require appropriate user consent and verify [third-party application controls](https://auth0.com/docs/get-started/applications/third-party-applications/security-controls). Dynamic registration is unnecessary for these pre-registered examples.
-4. Under **Settings → Advanced → Settings**, review [Resource Parameter Compatibility Profile and Include Issuer in Authorization Responses](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile). Enable the issuer response for clients that validate it. Enable the compatibility profile for clients sending the **base** resource without an audience. Review tenant-wide effects before changing either setting. Auth0 prioritizes explicit `audience` when both fields are present. It requires a registered API identifier when `resource` alone selects the API. There is no prefix mapping from workspace URLs. Do not change the tenant-wide default audience as a workaround.
-5. Configure the host and Portal using the table below. Rebuild the Portal for changes to Vite variables. In local Compose, `VITE_AUTH0_DOMAIN` supplies the issuer domain and `VITE_MCP_URL` supplies both the MCP audience and the Portal base URL. The MCP host does not need an Auth0 Management API credential.
+3. Set `VITE_MCP_URL` and `JwtAuthentication__Audience` to the exact same base URL. Set `JwtAuthentication__Authority` to the HTTPS issuer, including its trailing slash. Local Compose derives both server settings from `VITE_MCP_URL` and `VITE_AUTH0_DOMAIN`. Restart Vite or rebuild the Portal after changing the base URL.
+4. Check **Settings → Advanced → Settings** in Auth0. For apps sending only the base `resource`, enable [Resource Parameter Compatibility Profile](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile). Review the tenant-wide impact on upstream identity providers first. Enable **Include Issuer in Authorization Responses** when required by the app. Verify that discovery advertises issuer support and the returned `iss` matches. Auth0 prioritizes explicit `audience`. Otherwise the resource needs an exact API identifier. Do not register one API per workspace or change the tenant-wide default audience.
+
+### Configure external access when ready
+
+OAuth registration identifies the software requesting access. The end user signs in and consents. The workspace URL selects data. These are separate decisions. Publishing the URL alone does not enroll an app or grant access.
+
+1. Check which [registration methods](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#client-registration) the external app and your Auth0 tenant support. For a public app, use [Authorization Code with PKCE](https://auth0.com/docs/api/authentication/authorization-code-flow-with-pkce/authorize-with-pkce), S256 and token endpoint authentication `none`. Keep any callback independent of the Querify workspace.
+2. For third-party apps, follow the [Auth0 connection and grant guide](https://auth0.com/docs/get-started/applications/third-party-applications/configure-third-party-applications). Promote only the intended login connection to domain level. Review the impact on all third-party apps in that Auth0 tenant. Use **User-Delegated Access** for the MCP API and require user consent. A machine grant cannot identify a workspace member.
+3. Choose a registration method below. Enable automatic registration only after reviewing the default permissions and [third-party security controls](https://auth0.com/docs/get-started/applications/third-party-applications/security-controls). Changes to third-party defaults affect every third-party app in the Auth0 tenant.
+4. Complete the [staging checks](#verify-access) before exposing the connection to customers. New Querify workspaces never require repeating registration.
+
+| Method | Later configuration in Auth0 |
+|---|---|
+| [Client ID Metadata Document (CIMD)](https://auth0.com/docs/get-started/auth0-overview/create-applications/register-applications-with-cimd) | The app publisher supplies a public HTTPS metadata URL. Under **Settings → Advanced → Settings**, enable **Client ID Metadata Document Registration**. For self-service, also enable dynamic CIMD registration if available. For reviewed enrollment use **Applications → Applications → Create Application → Import from URL**. Advertising CIMD support by itself does not enable automatic enrollment. |
+| [Dynamic Client Registration (DCR)](https://auth0.com/docs/get-started/applications/dynamic-client-registration) | For apps requiring DCR, review the risk of open registration. Configure default permissions first, then enable DCR under **Settings → Advanced**. Check for `registration_endpoint` in issuer discovery. Only enable it when needed. |
+| Existing or manual registration | Use the app's documented registration and exact callback, including scheme, host, port and path. Avoid wildcards. In **Applications → APIs → MCP API → Application Access**, grant only the required user-delegated scopes. If the app requires a public ID, supply it through its own supported configuration. Credentials stay outside Querify. |
+
+For self-service enrollment, review **Applications → APIs → MCP API → Settings → Default Permissions for Third Party Apps**. Limit delegated defaults to the intended read permissions, such as `knowledge:read` and `planning:read`. Keep write and administrative access out of automatic defaults. If these controls are unavailable or inappropriate, use individually reviewed application grants. App enrollment and [workspace routing](#workspace-selection) must both be compatible for URL-only setup.
+
+### Connect an external app later
+
+Use the app's own settings and current documentation when testing a particular installation. The Portal supplies only the workspace address, the alternative header values and optional scopes. Prefer the base address plus `X-Tenant-Id` when the app sends only `resource`. Use the callback reported by the installed app if a manual registration is needed. Never use a workspace URL as a browser callback.
+
+| External reference | What to check outside Querify |
+|---|---|
+| [Claude Code](https://code.claude.com/docs/en/mcp#use-pre-configured-oauth-credentials) | Add an HTTP server in the intended project, check its headers and use `/mcp` to sign in. When switching workspaces, replace the existing entry before reconnecting. |
+| [Codex CLI](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#oauth-client-registration-and-callbacks) | Verify the saved HTTP server and header. For a fixed callback, check the listener port, callback URL and issuer response support together. A missing issuer advertisement can cause a server-specific return path. |
+| [VS Code with Copilot](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | Choose the correct configuration format for the editor or Copilot. Authenticate from the server entry. Verify the actual desktop or web return address. |
+| [C# SDK](https://csharp.sdk.modelcontextprotocol.io/v2/concepts/transports/transports.html) | For a custom app, provide the browser callback handler and exact redirect URI. If using the workspace path, explicitly request the base audience. See the [tested exchange](../../dotnet/Querify.Mcp.Test.IntegrationTests/Security/McpOAuthTests.OfficialClient.cs). |
+
+### Check issuer compatibility
+
+From the repository root, use Node.js 22 or later and substitute the configured Auth0 domain.
+
+```sh
+node apps/portal/scripts/check-mcp-oauth.mjs example.us.auth0.com
+```
+
+The check makes a public discovery request without login or redirects. It verifies the issuer, HTTPS authorization and token endpoints, code flow, S256 and advertised public-client support. It does not verify enrollment, audience mapping, callbacks or grants. Inspect the issuer's `/.well-known/oauth-authorization-server` for the chosen registration method. Some SDKs select the first advertised token authentication method. If a public connection fails with `invalid_client`, check the actual method used before changing permissions. Never add a secret to a public client.
+
+### Host settings
 
 | Setting | Purpose |
 |---|---|
@@ -72,7 +108,7 @@ for path in /api/mcp "/api/mcp/w/$workspace"; do
 done
 ```
 
-Then complete a fresh login in staging. Inspect only the URL, audience, issuer, expiry and granted scopes locally. Never post tokens to a debugging site. Our automated client test runs a real SDK against a simulated issuer. Verify both authorization and code exchange with your actual Auth0 tenant before rollout. Repeat after token renewal if enabled. If the issuer rejects distinct resource and audience values (`invalid_target`), reconnect in header mode. If the client lacks custom headers too, use a client that supports one of the verified modes.
+Complete a fresh login from a supported app in staging. Verify the exact callback, registration method and a PKCE S256 request. Create a new workspace in the Portal and repeat with the same application. Confirm the saved entry now selects the new workspace. Invite a second user, confirm access, remove the member and verify their next request returns 403 while the owner still has access. Inspect only the URL, audience, issuer, expiry and granted scopes locally. Never post tokens to a debugging site. Our automated client test runs a real SDK against a simulated issuer. Verify both authorization and code exchange with your actual Auth0 tenant before rollout. Repeat after token renewal if enabled. If the issuer rejects distinct resource and audience values (`invalid_target`), reconnect in header mode. If the client lacks custom headers too, use a client that supports one of the verified modes.
 
 - Use JSON-RPC with `Content-Type: application/json` and `Accept: application/json, text/event-stream`. When supplied, Origin must match the configured MCP origin. Query strings, content encodings and extra paths are rejected. The body limit is 72 KiB, raised to 16 MiB for mail send or write scopes when writes are enabled.
 - **400** — use exactly one non-empty GUID header on the base route. The URL route requires a lowercase, hyphenated, non-empty GUID. Omit the header there. A matching header is accepted, but duplicates or a different workspace are rejected.

@@ -128,9 +128,10 @@ public sealed partial class McpOAuthTests : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
             IssueToken(scopes, audience, subject, minutes));
 
-    private string IssueToken(string scopes, string audience = Resource, string subject = "oauth|test", int minutes = 5)
+    private string IssueToken(string scopes, string audience = Resource, string subject = "oauth|test", int minutes = 5,
+        string issuer = Issuer)
     {
-        var jwt = new JwtSecurityToken(Issuer, audience, [new Claim("sub", subject), new Claim("scope", scopes)],
+        var jwt = new JwtSecurityToken(issuer, audience, [new Claim("sub", subject), new Claim("scope", scopes)],
             expires: DateTime.UtcNow.AddMinutes(minutes),
             signingCredentials: new SigningCredentials(new RsaSecurityKey(signing) { KeyId = "test" },
                 SecurityAlgorithms.RsaSha256));

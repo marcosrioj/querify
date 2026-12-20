@@ -53,8 +53,9 @@ Use disposable workspaces A and B with distinct members, keys and billing data. 
 - Filter the activity log to changes. Review a multiline edit, open the notes thread, add a reply and verify the original interaction remains visible.
 - Change workspace with an unsaved editor and with a confirmation open. Check that no draft, current selection or cached results leak between users or workspaces.
 - Check the Gmail and OpenAI consent return, invalid callback, workspace copy confirmation and disabled watch actions. Use synthetic accounts. Do not send messages to real recipients.
-- Open `/app/mcp` in each workspace. In **Generic JSON** or **Custom .NET client**, verify the workspace URL ends in `/w/{workspaceId}` with no header. Switch to the header option and check the base URL plus one `X-Tenant-Id`. The OAuth audience stays at `VITE_MCP_URL` in both modes.
-- Select each client, open its official guide and compare copied settings to the preview. Check scope changes, disabling export with no selection and the return to read scopes on a workspace switch. Confirm the export contains no credentials, old workspace ID or unrequested writes. On mobile and in RTL, code and URLs must remain legible. Complete the [staging login check](../../integrations/mcp-server.md#verify-access).
+- Open `/app/mcp` with only the base MCP URL configured. The workspace URL should be immediately copyable. Verify that there is no application selector, generated configuration file, callback or OAuth credential on the page.
+- Create another workspace and open the page in both. Compare the copied URL with `VITE_MCP_URL/w/{workspaceId}`. Under **Workspace header**, confirm that the base URL is constant and the separate `X-Tenant-Id` value follows the selected workspace. Test missing or malformed values and check that nothing sensitive is reflected.
+- Check that the optional scope list starts read-only, disables copying an empty selection and resets when switching workspaces. Verify that scope changes leave the URL intact. Check mobile widths and RTL. Complete the [staging login check](../../integrations/mcp-server.md#verify-access) after the operator configures OAuth.
 
 ### Domain data-flow changes
 

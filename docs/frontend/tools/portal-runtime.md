@@ -12,13 +12,15 @@ Copy `apps/portal/.env.example` to `.env` and configure the Portal client values
 |---|---|
 | `VITE_PORTAL_TENANT_API_URL` | Tenant Portal API base URL |
 | `VITE_PORTAL_QNA_API_URL` | QnA Portal API base URL. Also used for the Portal SignalR hub at `/api/qna/hubs/portal-notifications` |
-| `VITE_MCP_URL` | Base MCP API URL and shared Auth0 audience. Defaults to `http://localhost:5060/api/mcp`. Use HTTPS outside loopback and omit any trailing slash. The [client setup](../../integrations/mcp-server.md) adds the workspace suffix or header. |
+| `VITE_MCP_URL` | Base MCP API URL and shared Auth0 audience. Defaults to `http://localhost:5060/api/mcp`. Use HTTPS outside loopback and omit any trailing slash. The Portal displays the workspace URL and the alternative header value. |
 | `VITE_PORTAL_SYSTEM_S3_URL` | Optional browser-facing S3 proxy base URL. For local subdomains use `https://dev.portal.querify.net/s3`. |
 | `VITE_AUTH0_DOMAIN` | Auth0 domain |
 | `VITE_AUTH0_AUDIENCE` | Auth0 API audience |
 | `VITE_AUTH0_CLIENT_ID` | Portal SPA client id |
 | `VITE_AUTH0_REDIRECT_URI` | optional Auth0 callback override |
 | `VITE_AUTH0_LOGOUT_URI` | optional logout redirect override |
+
+Only the base URL is required to display the MCP address. The [operator setup](../../integrations/mcp-server.md#operator-setup) covers authentication and deferred enrollment of external apps. `VITE_AUTH0_CLIENT_ID` belongs to the Portal login. Keep secrets out of Vite.
 
 ## Local setup
 

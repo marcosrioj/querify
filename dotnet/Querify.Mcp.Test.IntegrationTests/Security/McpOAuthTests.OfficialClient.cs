@@ -58,18 +58,40 @@ public sealed partial class McpOAuthTests
         Assert.False(issuer.Exchanged);
     }
 
-    private sealed class TestIssuer(HttpMessageHandler server, string endpoint, string token) : DelegatingHandler(server)
+    [Fact]
+    public async Task OfficialClientCannotUseAStrictPublicRegistrationWhenTheIssuerListsBasicFirst()
     {
-        private const string ClientId = "querify-test-client";
+        var issuer = new TestIssuer(app.GetTestServer().CreateHandler(), Resource, IssueToken("knowledge:read"))
+        {
+            AdvertiseBasicFirst = true
+        };
+        using var http = new HttpClient(issuer);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            McpClient.CreateAsync(issuer.Transport(http, tenant), cancellationToken: timeout.Token));
+        Assert.True(issuer.Discovered);
+        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
+        Assert.Contains("invalid_client", error.Message);
+        Assert.False(issuer.Exchanged);
+    }
+
+    private sealed class TestIssuer(HttpMessageHandler server, string endpoint, string token, string? requestedScope = null)
+        : DelegatingHandler(server)
+    {
+        public const string ClientId = "querify-test-client";
         private const string Redirect = "http://127.0.0.1:9012/callback";
-        private const string Code = "test-code";
         private readonly string metadata = "https://mcp.example.test/.well-known/oauth-protected-resource" +
             new Uri(endpoint).AbsolutePath;
         private string? challenge;
+        private string? code;
+        public string AccessToken { get; set; } = token;
+        public bool ResourceOnly { get; init; }
+        public bool AdvertiseBasicFirst { get; init; }
         public bool RequireResourceAsAudience { get; init; }
         public bool Challenged { get; private set; }
         public bool Discovered { get; private set; }
-        public bool Exchanged { get; private set; }
+        public int Exchanges { get; private set; }
+        public bool Exchanged => Exchanges > 0;
 
         public HttpClientTransport Transport(HttpClient http, Guid? headerTenant = null) => new(new HttpClientTransportOptions
         {
@@ -78,14 +100,21 @@ public sealed partial class McpOAuthTests
             AdditionalHeaders = headerTenant is { } id
                 ? new Dictionary<string, string> { ["X-Tenant-Id"] = id.ToString("D") }
                 : null,
-            OAuth = new ClientOAuthOptions
+            OAuth = OAuthOptions()
+        }, http);
+
+        private ClientOAuthOptions OAuthOptions()
+        {
+            var options = new ClientOAuthOptions
             {
                 ClientId = ClientId,
                 RedirectUri = new Uri(Redirect),
-                AdditionalAuthorizationParameters = { ["audience"] = Resource },
                 AuthorizationCallbackHandler = Authorize
-            }
-        }, http);
+            };
+            if (!ResourceOnly) options.AdditionalAuthorizationParameters.Add("audience", Resource);
+            if (requestedScope != null) options.ScopeSelector = _ => [requestedScope];
+            return options;
+        }
 
         private Task<AuthorizationResult?> Authorize(AuthorizationCallbackContext context, CancellationToken cancellationToken)
         {
@@ -95,17 +124,28 @@ public sealed partial class McpOAuthTests
             Assert.Equal(ClientId, query["client_id"].ToString());
             Assert.Equal(Redirect, query["redirect_uri"].ToString());
             Assert.Equal("code", query["response_type"].ToString());
-            Assert.Equal(Resource, query["audience"].ToString());
+            Assert.False(query.ContainsKey("client_secret"));
+            if (ResourceOnly)
+            {
+                Assert.False(query.ContainsKey("audience"));
+                Assert.Equal(Resource, endpoint);
+            }
+            else Assert.Equal(Resource, query["audience"].ToString());
             Assert.Equal(endpoint, query["resource"].ToString());
-            var scopes = query["scope"].ToString().Split(' ');
-            Assert.Contains("knowledge:read", scopes);
-            Assert.Contains("planning:read", scopes);
+            if (requestedScope == null)
+            {
+                var scopes = query["scope"].ToString().Split(' ');
+                Assert.Contains("knowledge:read", scopes);
+                Assert.Contains("planning:read", scopes);
+            }
+            else Assert.Equal(requestedScope, query["scope"].ToString());
             Assert.Equal("S256", query["code_challenge_method"].ToString());
             challenge = query["code_challenge"].ToString();
             Assert.NotEmpty(challenge);
             var state = query["state"].ToString();
             Assert.NotEmpty(state);
-            return Task.FromResult<AuthorizationResult?>(new AuthorizationResult { Code = Code, State = state, Iss = Issuer });
+            code = Guid.NewGuid().ToString("N");
+            return Task.FromResult<AuthorizationResult?>(new AuthorizationResult { Code = code, State = state, Iss = Issuer });
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -115,16 +155,33 @@ public sealed partial class McpOAuthTests
                 return Json(request, new
                 {
                     issuer = Issuer, authorization_endpoint = Issuer + "authorize", token_endpoint = Issuer + "token",
+                    token_endpoint_auth_methods_supported = AdvertiseBasicFirst
+                        ? new[] { "client_secret_basic", "client_secret_post", "private_key_jwt", "none" }
+                        : new[] { "none" },
                     code_challenge_methods_supported = new[] { "S256" }, response_types_supported = new[] { "code" }
                 });
             if (url == Issuer + "token")
             {
                 Assert.Equal(HttpMethod.Post, request.Method);
                 var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(ct));
+                Assert.False(form.ContainsKey("client_secret"));
+                Assert.False(form.ContainsKey("audience"));
                 Assert.Equal("authorization_code", form["grant_type"].ToString());
+                if (AdvertiseBasicFirst && request.Headers.Authorization is { } authentication)
+                {
+                    Assert.Equal("Basic", authentication.Scheme);
+                    Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes(ClientId + ":")), authentication.Parameter);
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    {
+                        RequestMessage = request, Content = JsonContent.Create(new { error = "invalid_client" })
+                    };
+                }
+                Assert.Null(request.Headers.Authorization);
                 Assert.Equal(ClientId, form["client_id"].ToString());
                 Assert.Equal(Redirect, form["redirect_uri"].ToString());
-                Assert.Equal(Code, form["code"].ToString());
+                Assert.NotNull(code);
+                Assert.Equal(code, form["code"].ToString());
+                code = null;
                 Assert.Equal(endpoint, form["resource"].ToString());
                 var verifier = form["code_verifier"].ToString();
                 Assert.NotEmpty(verifier);
@@ -134,10 +191,15 @@ public sealed partial class McpOAuthTests
                     {
                         RequestMessage = request, Content = JsonContent.Create(new { error = "invalid_target" })
                     };
-                Exchanged = true;
-                return Json(request, new { access_token = token, token_type = "Bearer", expires_in = 300, scope = "knowledge:read" });
+                Exchanges++;
+                return Json(request, new
+                {
+                    access_token = AccessToken, token_type = "Bearer", expires_in = 300, scope = requestedScope ?? "knowledge:read"
+                });
             }
 
+            // A pre-registered client needs neither dynamic registration nor a client metadata document.
+            Assert.Contains(url, new[] { metadata, endpoint });
             var response = await base.SendAsync(request, ct);
             if (url == metadata)
             {
