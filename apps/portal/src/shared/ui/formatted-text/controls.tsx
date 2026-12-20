@@ -71,7 +71,7 @@ export function CopyText({ value, label }: { value: string; label: string }) {
 
 type TableProps = {
   rows?: ReactNode[][];
-  renderCell?: (row: number, column: number) => ReactNode;
+  renderCell?: (row: number, column: number, toggle?: () => void) => ReactNode;
   values: string[][];
   align?: ("left" | "center" | "right" | null)[];
   source?: TableLocation & { edit: ReaderEdit };
@@ -79,13 +79,14 @@ type TableProps = {
 };
 
 export function ReaderTable(props: TableProps) {
-  // Never apply a dialog's old row index after the source has changed.
-  return (
-    <TableGrid
-      key={props.source?.token.raw ?? JSON.stringify(props.values[0])}
-      {...props}
-    />
-  );
+  // A tick preserves row positions, so keep the active sort and filter.
+  // Remount on structural edits to discard stale dialog row indexes.
+  const token = props.source?.token;
+  const key =
+    token?.type === "table"
+      ? token.raw.replace(/\[[xX]\]/g, "[ ]").replaceAll("☑", "☐")
+      : (token?.raw ?? JSON.stringify(props.values[0]));
+  return <TableGrid key={key} {...props} />;
 }
 
 function RowPreview({ values }: { values: string[] }) {
@@ -129,7 +130,7 @@ function TableGrid({
     if (!source || !table || pending) return false;
     const next = table.change(action);
     if (next === undefined) {
-      if (action.kind === "remove" || action.kind === "reorder")
+      if (action.kind !== "edit" && action.kind !== "add")
         toast.error(t("The submitted data is invalid."));
       return false;
     }
@@ -138,7 +139,13 @@ function TableGrid({
   };
 
   function cell(row: number, column: number) {
-    const node = renderCell ? renderCell(row, column) : rows?.[row][column];
+    const toggle =
+      row && table?.markdown && !pending
+        ? () => save({ kind: "toggle", row, column })
+        : undefined;
+    const node = renderCell
+      ? renderCell(row, column, toggle)
+      : rows?.[row][column];
     if (!table && row !== 0) return node;
     const active = sort?.column === column ? sort.direction : undefined;
     const Icon =

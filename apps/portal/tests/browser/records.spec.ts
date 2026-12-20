@@ -513,6 +513,121 @@ test("reorders a list and edits field and date values without updating the sched
   await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });
 
+const tableChecklist = [
+  "## Review",
+  "",
+  "| Item | Done |",
+  "| :--- | :---: |",
+  "| Other   |   - [ ] **Ship**   |",
+  "| Batch Z |  [X]  |",
+  "| Batch A |   - [ ] **Ship**   |",
+  "",
+  "After",
+  "",
+].join("\r\n");
+
+test("table checkbox clicks and Space edit the source row without changing its sort or filter", async ({
+  page,
+}) => {
+  const { reader, writes, text } = await openEditable(
+    page,
+    inlineRecords[2],
+    tableChecklist,
+  );
+  const rows = reader.locator("tbody tr");
+  const filter = reader.getByRole("searchbox", { name: "Filter rows" });
+  await reader.getByRole("button", { name: "Item", exact: true }).click();
+  await filter.fill("batch");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Batch A");
+  await expect(rows.first().locator("strong")).toHaveText("Ship");
+  const first = rows.first().getByRole("checkbox");
+  const last = rows.last().getByRole("checkbox");
+  await expect(first).not.toBeChecked();
+  await expect(last).toBeChecked();
+  expect(writes).toHaveLength(0);
+
+  await first.click();
+  const checked = tableChecklist.replace(
+    "Batch A |   - [ ]",
+    "Batch A |   - [x]",
+  );
+  await expect.poll(text).toBe(checked);
+  await expect(first).toBeChecked();
+  await expect(filter).toHaveValue("batch");
+  await expect(rows.first()).toContainText("Batch A");
+  await expect(last).toBeEnabled();
+  await last.press("Space");
+  await expect.poll(text).toBe(checked.replace("[X]", "[ ]"));
+  await expect(last).not.toBeChecked();
+  await expect(filter).toHaveValue("batch");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText("Batch Z");
+  expect(writes).toHaveLength(2);
+
+  const undo = reader.getByRole("button", { name: "Undo" });
+  await undo.click();
+  await expect(last).toBeChecked();
+  expect(text()).toBe(checked);
+  await undo.click();
+  await expect(undo).toHaveCount(0);
+  expect(text()).toBe(tableChecklist);
+  expect(writes).toHaveLength(4);
+});
+
+test("a Markdown reference named x prevents a tick from creating a link", async ({
+  page,
+}) => {
+  const { reader, writes } = await openEditable(
+    page,
+    inlineRecords[0],
+    "## Review\n\n| Done | Item |\n| --- | --- |\n| [ ] | Review |\n| [X] | Link |\n\n[x]: https://example.org",
+  );
+  const table = reader.getByRole("table");
+  await expect(
+    table.getByRole("checkbox", { name: /Done · Review/ }),
+  ).toBeDisabled();
+  await expect(table.getByRole("link", { name: "X" })).toBeVisible();
+  expect(writes).toHaveLength(0);
+});
+
+test("read-only events show disabled Markdown table checkboxes", async ({
+  page,
+}) => {
+  const { reader, writes } = await openEditable(
+    page,
+    inlineRecords[1],
+    tableChecklist,
+    { readOnly: true },
+  );
+  const boxes = reader.getByRole("table").getByRole("checkbox");
+  await expect(boxes).toHaveCount(3);
+  await expect(boxes.nth(1)).toBeChecked();
+  for (const box of await boxes.all()) await expect(box).toBeDisabled();
+  expect(writes).toHaveLength(0);
+});
+
+test("a table checkbox in a task preview updates only the draft and supports undo", async ({
+  page,
+}) => {
+  const draft = tableChecklist.replaceAll("\r\n", "\n");
+  const { writes, text } = await openEditable(page, inlineRecords[0], draft);
+  await page
+    .getByRole("link", { name: /^Edit\b/ })
+    .first()
+    .click();
+  const textarea = page.locator('textarea[name="description"]');
+  await expect(textarea).toHaveValue(draft);
+  await page.getByText("Preview", { exact: true }).click();
+  const preview = page.locator(".qf-preview[open]");
+  await preview.getByRole("table").getByRole("checkbox").nth(1).press("Space");
+  await expect(textarea).toHaveValue(draft.replace("[X]", "[ ]"));
+  await preview.getByRole("button", { name: "Undo" }).click();
+  await expect(textarea).toHaveValue(draft);
+  expect(text()).toBe(draft);
+  expect(writes).toHaveLength(0);
+});
+
 const tableText =
   "## Review\n\n| Name | Qty |\n| :--- | ---: |\n| Tea | 20 |\n| Cake | 3 |\n\nAfter\n";
 test("sorting and filtering stay local until an explicit order save, then cells and rows use source positions", async ({
@@ -646,7 +761,8 @@ for (const [language, undo, filter, width] of [
     await page.emulateMedia({
       colorScheme: language === "ar-SA" ? "dark" : "light",
     });
-    const source = listText + "\r\n" + tableText.slice("## Review\n\n".length);
+    const source =
+      listText + "\r\n" + tableChecklist.slice("## Review\r\n\r\n".length);
     const { reader, text } = await openEditable(
       page,
       inlineRecords[0],
@@ -656,10 +772,15 @@ for (const [language, undo, filter, width] of [
     await reader.getByRole("checkbox").first().click();
     await expect(reader.getByRole("button", { name: undo })).toBeVisible();
     await expect(reader.getByRole("searchbox", { name: filter })).toBeVisible();
+    const box = reader.getByRole("table").getByRole("checkbox").first();
+    await box.click();
+    await expect(box).toBeChecked();
     expect(
       await reader.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
     ).toBeTruthy();
     await reader.screenshot({ path: info.outputPath("editable.png") });
+    await reader.getByRole("button", { name: undo }).click();
+    await expect(box).not.toBeChecked();
     await reader.getByRole("button", { name: undo }).click();
     await expect.poll(text).toBe(source);
   });

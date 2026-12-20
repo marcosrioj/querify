@@ -6,7 +6,8 @@ Abra uma tarefa ou um evento para ler a descrição. O Portal organiza o texto a
 
 1. Abra o editor de uma tarefa e cole o exemplo fictício abaixo na descrição.
 2. Abra **Pré-visualização**. Marque o segundo item, confira o progresso e veja o texto mudar de `[ ]` para `[x]`. Use **Desfazer** para voltar ao texto anterior.
-3. Use **Mostrar original** para conferir a marcação e **Mostrar formatado** para voltar à leitura. Se estiver apenas testando, feche o editor sem salvar.
+3. Na tabela, ordene por **Pendências** e marque a caixa da linha **Portal**. A caixa muda na linha escolhida e a ordem original do texto é mantida.
+4. Use **Mostrar original** para conferir a marcação e **Mostrar formatado** para voltar à leitura. Se estiver apenas testando, feche o editor sem salvar.
 
 ```text
 ## Revisão do projeto
@@ -21,10 +22,10 @@ Prioridade: Alta
 
 Revisão prevista para 2026-04-15.
 
-| Etapa | Pendências |
-| --- | ---: |
-| Portal | 2 |
-| API | 0 |
+| Etapa | Pendências | Conferido |
+| --- | ---: | :---: |
+| Portal | 2 | [ ] |
+| API | 0 | [x] |
 
 ## Resultados
 
@@ -48,6 +49,7 @@ Veja um [exemplo em português](../frontend/testing/formatted-text/editing.png) 
 | Quero… | O que fazer |
 |---|---|
 | Acompanhar uma lista | Marque ou desmarque cada caixa. A barra mostra quantos itens daquela lista estão prontos. Mesmo com 100%, concluir a tarefa ou o evento continua sendo uma ação separada. |
+| Marcar uma célula | Em uma tabela Markdown, comece a célula de dados com `[ ]`, `[x]`, `[X]`, `☐` ou `☑`. Você pode acrescentar um rótulo, como em `[ ] Revisar`. Clique na caixa ou use Tab e a barra de espaço para marcar ou desmarcar. A mudança afeta só aquela célula, mesmo com filtro ou ordenação. |
 | Mudar a ordem dos itens | Arraste pela alça ou use as setas ao lado do item. As sublistas acompanham o item principal. |
 | Alterar um campo ou uma data | Use o lápis ao lado do valor ou selecione uma data como `2026-04-15`. Confirme com o botão de salvar ou cancele. Alterar uma data no texto mantém os prazos, a agenda e os lembretes do registro. |
 | Comparar linhas | Use **Filtrar linhas**. Selecione o título da coluna para alternar entre ordem crescente, decrescente e original. Essas opções mudam apenas a visualização. |

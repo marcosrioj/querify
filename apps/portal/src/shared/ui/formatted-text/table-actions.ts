@@ -1,9 +1,10 @@
 import type { MarkedToken, Token } from "marked";
-import { analyze, tableData } from "./analysis";
+import { analyze, tableCheckbox, tableData } from "./analysis";
 import { delimitedRows } from "./tables";
 
 export type TableLocation = { text: string; tokens: Token[]; token: Token };
 export type TableChange =
+  | { kind: "toggle"; row: number; column: number }
   | { kind: "edit"; row: number; column: number; value: string }
   | { kind: "add"; values: string[] }
   | { kind: "remove"; row: number }
@@ -178,6 +179,27 @@ export function editableTable(
     );
     const expected = values.map((row) => row.slice());
     switch (action.kind) {
+      case "toggle": {
+        const { row, column } = action;
+        if (token.type !== "table") return;
+        const cell = token.rows[row - 1]?.[column];
+        const box = cell && tableCheckbox(cell);
+        const raw = rows[row]?.cells[column];
+        if (!box || !raw) return;
+        // Replace a single character in the original cell, without padding
+        // short rows or re-encoding pipes and whitespace in the label.
+        const at = raw.length - raw.trimStart().length + box.offset;
+        if (raw[at] !== cell.text[box.offset]) return;
+        const { before, after, cells } = rows[row];
+        const parts = cells.slice();
+        parts[column] = raw.slice(0, at) + box.next + raw.slice(at + 1);
+        lines[row] = before + parts.join(separator) + after;
+        expected[row][column] =
+          cell.text.slice(0, box.offset) +
+          box.next +
+          cell.text.slice(box.offset + 1);
+        break;
+      }
       case "edit": {
         const { row, column, value } = action;
         if (
@@ -255,6 +277,15 @@ export function editableTable(
         JSON.stringify(expected)
     )
       return;
+    if (action.kind === "toggle") {
+      // A reference definition elsewhere can make [x] resolve to a link.
+      const table = parsed.tokens[index] as MarkedToken;
+      if (
+        table.type !== "table" ||
+        !tableCheckbox(table.rows[action.row - 1][action.column])
+      )
+        return;
+    }
     return next;
   }
 

@@ -1,4 +1,4 @@
-import { Marked, type Token } from "marked";
+import { Marked, type Token, type Tokens } from "marked";
 import { jsonPrefix, MAX_JSON_LENGTH, parseJson } from "./json";
 import { alignedRows, delimitedRows } from "./tables";
 
@@ -167,6 +167,42 @@ export function fieldRows(tokens: Token[]) {
   return rows;
 }
 
+// GFM cells contain inline tokens, so list syntax is plain text here and
+// the inline JSON extension sees an unchecked marker as an empty array.
+export function tableCheckbox(cell: Tokens.TableCell) {
+  if (cell.header) return;
+  const match =
+    /^((?:[-+*•◦▪]|\d{1,9}[.)])[ \t]+)?(?:\[([ xX])\]|([☐☑])\uFE0F?)(?:[ \t]+|$)/.exec(
+      cell.text,
+    );
+  if (!match) return;
+  const [prefix, bullet = "", mark, symbol] = match;
+
+  // Consume just the prefix. Keep formatted labels intact and never turn
+  // a resolved Markdown reference, e.g. [x], into a control.
+  const tokens = cell.tokens.slice();
+  let remaining = prefix.length;
+  while (remaining > 0) {
+    const first = tokens.shift();
+    if (!first || !first.raw) return;
+    if (first.type === "text") {
+      if (first.raw.length > remaining) {
+        const rest = first.raw.slice(remaining);
+        tokens.unshift({ ...first, raw: rest, text: rest });
+      }
+    } else if (first.type !== "json" || first.raw !== "[ ]") return;
+    remaining -= first.raw.length;
+  }
+  const checked = symbol ? symbol === "☑" : mark !== " ";
+  return {
+    checked,
+    offset: bullet.length + (symbol ? 0 : 1),
+    next: symbol ? (checked ? "☐" : "☑") : checked ? " " : "x",
+    label: cell.text.slice(prefix.length),
+    tokens,
+  };
+}
+
 function checkBudget(
   tokens: Token[],
   depth = 0,
@@ -187,8 +223,12 @@ function checkBudget(
     } else if (token.type === "table") {
       for (const row of [token.header, ...token.rows]) {
         if ((budget.cells -= row.length) < 0) return false;
-        for (const cell of row)
-          if (!checkBudget(cell.tokens, depth + 1, budget)) return false;
+        for (const cell of row) {
+          const box = tableCheckbox(cell);
+          if (box && --budget.nodes < 0) return false;
+          if (!checkBudget(box?.tokens ?? cell.tokens, depth + 1, budget))
+            return false;
+        }
       }
     } else if (
       "tokens" in token &&

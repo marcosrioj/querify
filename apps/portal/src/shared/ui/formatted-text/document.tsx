@@ -1,7 +1,7 @@
 import { Fragment, useMemo, type ReactNode } from "react";
-import type { MarkedToken, Token, Tokens } from "marked";
+import type { MarkedToken, Token, Tokens, TokensList } from "marked";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
-import { blockSource, fieldRows, tableData } from "./analysis";
+import { blockSource, fieldRows, tableCheckbox, tableData } from "./analysis";
 import { parseJson } from "./json";
 import { JsonBlock } from "./json-view";
 import { CopyText, ReaderTable } from "./controls";
@@ -25,7 +25,7 @@ export function DocumentBody({
   text,
   edit,
 }: {
-  tokens: Token[];
+  tokens: TokensList;
   text: string;
   edit?: ReaderEdit;
 }) {
@@ -237,7 +237,8 @@ export function DocumentBody({
         return <em>{renderTokens(token.tokens, inLink)}</em>;
       case "del":
         return <del>{renderTokens(token.tokens, inLink)}</del>;
-      case "table":
+      case "table": {
+        const cells = [token.header, ...token.rows];
         return (
           <div className="reader-block">
             <div className="reader-tools">
@@ -248,17 +249,44 @@ export function DocumentBody({
               />
             </div>
             <ReaderTable
-              values={[token.header, ...token.rows].map((row) =>
-                row.map((cell) => cell.text),
-              )}
+              values={cells.map((row) => row.map((cell) => cell.text))}
               source={tableSource(token)}
-              rows={[token.header, ...token.rows].map((row) =>
-                row.map((cell) => renderTokens(cell.tokens)),
-              )}
+              renderCell={(row, column, toggle) => {
+                const cell = cells[row][column];
+                const box = tableCheckbox(cell);
+                if (!box) return renderTokens(cell.tokens);
+                const change =
+                  box.next === "x" && tokens.links.x ? undefined : toggle;
+                const rowLabel = cells[row].find(
+                  (other) =>
+                    other !== cell && other.text && !tableCheckbox(other),
+                );
+                const label = [
+                  t(box.checked ? "Completed" : "Incomplete"),
+                  token.header[column].text,
+                  rowLabel?.text,
+                  box.label,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <span className="reader-check">
+                    <input
+                      type="checkbox"
+                      checked={box.checked}
+                      disabled={!change}
+                      onChange={change}
+                      aria-label={label}
+                    />
+                    {renderTokens(box.tokens)}
+                  </span>
+                );
+              }}
               align={token.align}
             />
           </div>
         );
+      }
       case "link": {
         const target = !inLink && linkTarget(token.href);
         return target ? (

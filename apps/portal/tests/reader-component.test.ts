@@ -83,6 +83,29 @@ test("shared reader renders inert React elements with portal localization", asyn
     },
   );
   await t.test(
+    "renders only leading table markers as labelled boxes and retains inline formatting",
+    () => {
+      const html = render(
+        [
+          "| Item | Done | [x] |",
+          "| --- | --- | --- |",
+          "| Alpha | [ ] | - [X] **Ship** |",
+          "| Beta | ☑ [Guide](https://example.org) | ☐ |",
+          "| Gamma | [x](https://example.org) | `[ ]` |",
+          "| Delta | \\[x] | Status [ ] |",
+        ].join("\n"),
+      );
+      const boxes = html.match(/<input type="checkbox"[^>]*>/g) ?? [];
+      assert.equal(boxes.length, 4);
+      assert.ok(boxes.every((box) => box.includes('disabled=""')));
+      assert.equal(boxes.filter((box) => box.includes('checked=""')).length, 2);
+      assert.match(boxes[0], /aria-label="Incomplete · Done · Alpha"/);
+      assert.match(html, /<strong>Ship<\/strong>/);
+      assert.match(html, /<code>\[ \]<\/code>/);
+      assert.equal(html.match(/href="https:\/\/example.org\/?"/g)?.length, 2);
+    },
+  );
+  await t.test(
     "retains content around independent JSON panels and keeps invalid JSON readable",
     () => {
       const html = render(

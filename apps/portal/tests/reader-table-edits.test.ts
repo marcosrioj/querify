@@ -58,6 +58,61 @@ const pipeTable = [
   "| A\\|B | 90071992547409990 |",
 ].join("\r\n");
 
+test("table ticks preserve short rows, padding, other markers and escaped pipes", () => {
+  const table = [
+    "| First | Second | Third |",
+    "| --- | :---: | ---: |",
+    "| [x] |  - [ ] **A\\|B**  |",
+    "| [X] | ☑️ | ☐ Review |",
+  ].join("\r\n");
+  const prefix = "# 👋\n\n" + table + "\r\n\r\n";
+  const tail = "\n\nOriginal [ ]\r\n";
+  const { editor } = read(prefix + table + tail, 1);
+  assert.ok(editor);
+  for (const [row, column, from, to] of [
+    [1, 0, "[x]", "[ ]"],
+    [1, 1, "- [ ]", "- [x]"],
+    [2, 0, "[X]", "[ ]"],
+    [2, 1, "☑️", "☐️"],
+    [2, 2, "☐", "☑"],
+  ] as const)
+    assert.equal(
+      editor.change({ kind: "toggle", row, column }),
+      prefix + table.replace(from, to) + tail,
+    );
+});
+
+test("unchecked table boxes do not consume the JSON panel budget", () => {
+  const table = "| Item | Done |\n| --- | --- |\n" + "| A | [ ] |\n".repeat(40);
+  const action = { kind: "toggle", row: 40, column: 1 } as const;
+  const checked = read(table).editor?.change(action);
+  assert.equal(checked, table.replace(/\[ \] \|\n$/, "[x] |\n"));
+  assert.equal(read(checked).editor?.change(action), table);
+});
+
+test("headers, code, links, prose and non-Markdown cells cannot be toggled", () => {
+  const table = [
+    "| Item | [ ] |",
+    "| --- | --- |",
+    "| Link | [x](https://example.org) |",
+    "| Code | `[ ]` |",
+    "| Escaped | \\[x] |",
+    "| Text | Part [x] |",
+    "| JSON | [] |",
+    "| Reference | [x] |",
+    "| Would become a reference | [ ] |",
+    "",
+    "[x]: https://example.org",
+  ].join("\n");
+  const { editor, values } = read(table);
+  assert.ok(editor);
+  for (let row = 0; row < values.length; row++)
+    assert.equal(editor.change({ kind: "toggle", row, column: 1 }), undefined);
+  const csv = read("```csv\nName,Done\nA,[x]\n```").editor;
+  assert.ok(csv);
+  assert.equal(csv.change({ kind: "toggle", row: 1, column: 1 }), undefined);
+});
+
 test("edit only the selected table, leaving fenced examples, mixed newlines, literals and padding intact", () => {
   const prefix =
     "# Test 👋\n\n```text\n" + pipeTable + "\n```\n\n" + pipeTable + "\r\n\r\n";

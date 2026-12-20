@@ -146,7 +146,7 @@ The server retains `qna_assistant` and `tenant_assistant` prompts. Treat saved t
 | `qna_create_question` | `summary`, `contextNote` | Paragraphs describing the question's context |
 | `qna_create_answer` | `body`, `contextNote` | An explanation with embedded JSON |
 
-Use plain text for simple content. For longer text, the Portal displays supported Markdown headings, emphasis, lists, quotations, tables, safe links and code blocks. When useful, combine prose with complete JSON objects or arrays. For example, these `task_create` arguments keep the JSON inside the description string.
+Use plain text for simple content. For longer text, the Portal displays supported Markdown headings, emphasis, lists, quotations, tables, safe links and code blocks. Start a Markdown table body cell with `[ ]` or `[x]` for a checkbox, optionally followed by a space and a label. When useful, combine prose with complete JSON objects or arrays. For example, these `task_create` arguments keep the JSON inside the description string.
 
 ```json
 {
