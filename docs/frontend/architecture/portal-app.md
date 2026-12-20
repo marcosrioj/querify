@@ -112,6 +112,10 @@ API errors shown in toasts, confirmation failures, or page placeholders must go 
 - Keep the JavaScript shell breakpoint in `useIsMobile` aligned with the Tailwind breakpoint used by the sidebar and mobile header. Do not let React render one shell mode while CSS displays another.
 - The Portal must work down to a 320 CSS pixel viewport. Root, shell, and page flex containers must allow shrinking with `min-w-0`.
 
+## Formatted content
+
+Use the [shared reader](formatted-text.md) in the detail view and a controlled preview in the editor. Planning details use `useModuleWrite` for an editable occurrence's description. QnA details use [RecordText](../../../apps/portal/src/domains/qna/record-text.tsx) for summaries, answer bodies and context notes. Each write targets one [Portal text field](../../backend/architecture/dotnet-backend-overview.md#portal-text-edits). Refresh the affected workspace queries on settlement. Keep source metadata and read-only records free of write callbacks.
+
 ## Planning and Integrations
 
 The Tenant Portal host serves both modules at `/api/planning` and `/api/integrations`. Their request hooks use the Auth0 session and selected workspace ID. Query keys include the module, workspace and user. A changed workspace or account remounts the feature subtree and drops any open forms and selections.

@@ -7,6 +7,7 @@ using Querify.QnA.Portal.Business.Question.Commands.CreateQuestion;
 using Querify.QnA.Portal.Business.Question.Commands.DeleteQuestion;
 using Querify.QnA.Portal.Business.Question.Commands.RemoveSource;
 using Querify.QnA.Portal.Business.Question.Commands.RemoveTag;
+using Querify.QnA.Portal.Business.Question.Commands.UpdateQuestionText;
 using Querify.QnA.Portal.Business.Question.Commands.UpdateQuestion;
 using Querify.QnA.Portal.Business.Question.Queries.GetQuestion;
 using Querify.QnA.Portal.Business.Question.Queries.GetQuestionList;
@@ -37,6 +38,12 @@ public sealed class QuestionService(IMediator mediator) : IQuestionService
     {
         ArgumentNullException.ThrowIfNull(dto);
         return mediator.Send(new QuestionsUpdateQuestionCommand { Id = id, Request = dto }, token);
+    }
+
+    public Task<Guid> UpdateText(Guid id, QuestionTextUpdateRequestDto dto, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        return mediator.Send(new UpdateQuestionTextCommand(id, dto), token);
     }
 
     public Task Delete(Guid id, CancellationToken token)

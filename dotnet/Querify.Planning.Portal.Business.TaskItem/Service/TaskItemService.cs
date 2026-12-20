@@ -5,6 +5,7 @@ using Querify.Planning.Portal.Business.TaskItem.Queries.ListTask;
 using Querify.Planning.Portal.Business.TaskItem.Queries.GetTask;
 using Querify.Planning.Portal.Business.TaskItem.Commands.CreateTask;
 using Querify.Planning.Portal.Business.TaskItem.Commands.UpdateTask;
+using Querify.Planning.Portal.Business.TaskItem.Commands.UpdateTaskDescription;
 using Querify.Planning.Portal.Business.TaskItem.Commands.DeleteTask;
 using Querify.Planning.Portal.Business.TaskItem.Commands.SetTaskCompletion;
 using Querify.Planning.Portal.Business.TaskItem.Commands.CompleteTaskDay;
@@ -27,6 +28,9 @@ internal sealed class TaskItemService(ISender sender) : ITaskItemService
     public Task<Guid> Update(Guid id, TaskUpdateRequestDto dto, CancellationToken token, string source = "portal",
         string? details = null) =>
         sender.Send(new UpdateTaskCommand(id, dto, source, details), token);
+
+    public Task<Guid> UpdateDescription(Guid id, DescriptionUpdateRequestDto dto, CancellationToken token) =>
+        sender.Send(new UpdateTaskDescriptionCommand(id, dto), token);
 
     public Task<bool> Delete(Guid id, string etag, CancellationToken token, string source = "portal", string? details = null) =>
         sender.Send(new DeleteTaskCommand(id, etag, source, details), token);

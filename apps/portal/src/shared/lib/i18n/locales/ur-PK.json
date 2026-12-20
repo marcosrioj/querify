@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "آپ کی پروفائل محفوظ کرنے کے لیے ضروری ہے۔",
   "Use the language saved on this device, then the browser language, then English.": "پہلے اس آلے پر محفوظ زبان، پھر براؤزر کی زبان اور آخر میں انگریزی استعمال کریں۔",
   "Use up to {count} characters.": "زیادہ سے زیادہ {count} حروف استعمال کریں۔",
-  "Space generation failed.": "اسپیس نہیں بن سکی۔"
+  "Space generation failed.": "اسپیس نہیں بن سکی۔",
+  "Undo": "تبدیلی واپس لیں",
+  "Saving…": "محفوظ ہو رہا ہے…",
+  "Changes save automatically.": "تبدیلیاں خود بخود محفوظ ہوتی ہیں۔",
+  "Move up": "اوپر منتقل کریں",
+  "Move down": "نیچے منتقل کریں",
+  "Drag to reorder": "ترتیب بدلنے کے لیے گھسیٹیں",
+  "Checklist progress": "چیک لسٹ کی پیش رفت",
+  "Edit date": "تاریخ میں ترمیم کریں",
+  "Edit field": "فیلڈ میں ترمیم کریں",
+  "Filter rows": "قطاریں فلٹر کریں",
+  "Save order": "ترتیب محفوظ کریں",
+  "Edit cell": "خانے میں ترمیم کریں",
+  "Add row": "قطار شامل کریں",
+  "Delete row": "قطار حذف کریں",
+  "Delete this row?": "یہ قطار حذف کریں؟",
+  "Column {number}": "کالم {number}"
 }

@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "Bạn cần điền trường này để lưu hồ sơ.",
   "Use the language saved on this device, then the browser language, then English.": "Ưu tiên ngôn ngữ đã lưu trên thiết bị này, tiếp đến là ngôn ngữ của trình duyệt, sau cùng là tiếng Anh.",
   "Use up to {count} characters.": "Sử dụng tối đa {count} ký tự.",
-  "Space generation failed.": "Không thể tạo không gian."
+  "Space generation failed.": "Không thể tạo không gian.",
+  "Undo": "Hoàn tác",
+  "Saving…": "Đang lưu…",
+  "Changes save automatically.": "Các thay đổi được lưu tự động.",
+  "Move up": "Di chuyển lên",
+  "Move down": "Di chuyển xuống",
+  "Drag to reorder": "Kéo để sắp xếp lại",
+  "Checklist progress": "Tiến độ danh sách kiểm tra",
+  "Edit date": "Chỉnh sửa ngày",
+  "Edit field": "Chỉnh sửa trường",
+  "Filter rows": "Lọc hàng",
+  "Save order": "Lưu thứ tự",
+  "Edit cell": "Chỉnh sửa ô",
+  "Add row": "Thêm hàng",
+  "Delete row": "Xóa hàng",
+  "Delete this row?": "Xóa hàng này?",
+  "Column {number}": "Cột {number}"
 }

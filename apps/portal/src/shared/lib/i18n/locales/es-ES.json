@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "Necesario para guardar su perfil.",
   "Use the language saved on this device, then the browser language, then English.": "Use primero el idioma guardado en este dispositivo, luego el del navegador y, por último, el inglés.",
   "Use up to {count} characters.": "Use un máximo de {count} caracteres.",
-  "Space generation failed.": "No se ha podido generar el espacio."
+  "Space generation failed.": "No se ha podido generar el espacio.",
+  "Undo": "Deshacer",
+  "Saving…": "Guardando…",
+  "Changes save automatically.": "Los cambios se guardan automáticamente.",
+  "Move up": "Subir",
+  "Move down": "Bajar",
+  "Drag to reorder": "Arrastra para reordenar",
+  "Checklist progress": "Progreso de la lista de verificación",
+  "Edit date": "Editar fecha",
+  "Edit field": "Editar campo",
+  "Filter rows": "Filtrar filas",
+  "Save order": "Guardar orden",
+  "Edit cell": "Editar celda",
+  "Add row": "Añadir fila",
+  "Delete row": "Eliminar fila",
+  "Delete this row?": "¿Eliminar esta fila?",
+  "Column {number}": "Columna {number}"
 }

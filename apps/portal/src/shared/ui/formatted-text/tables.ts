@@ -18,6 +18,7 @@ function looksLikeData(rows: string[][], text: string) {
 export function delimitedRows(
   text: string,
   format?: "csv" | "tsv",
+  onField?: (raw: string, separator: string) => void,
 ): string[][] | null {
   if (text.length > 32_768) return null;
   const separator =
@@ -36,6 +37,8 @@ export function delimitedRows(
     const match = field.exec(text);
     if (!match) return null;
     const [, quoted, plain, end] = match;
+    // Retain original quoting and line endings for edits to adjacent cells.
+    onField?.(match[0].slice(0, match[0].length - end.length), end);
     row.push(plain ?? quoted.replaceAll('""', '"'));
     if (row.length > 20) return null;
     if (end === separator) continue;

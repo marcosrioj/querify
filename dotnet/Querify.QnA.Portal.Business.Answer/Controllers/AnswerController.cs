@@ -54,6 +54,11 @@ public class AnswerController(IAnswerService answerService) : ControllerBase
         return Accepted(await answerService.Archive(id, token));
     }
 
+    [HttpPatch("{id:guid}/text")]
+    [ProducesResponseType(typeof(Guid), StatusCodes.Status200OK)]
+    public Task<Guid> UpdateText(Guid id, [FromBody] AnswerTextUpdateRequestDto dto, CancellationToken token) =>
+        answerService.UpdateText(id, dto, token);
+
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken token)

@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "आपकी प्रोफ़ाइल सहेजने के लिए ज़रूरी है।",
   "Use the language saved on this device, then the browser language, then English.": "पहले इस डिवाइस पर सहेजी गई भाषा, फिर ब्राउज़र की भाषा और अंत में अंग्रेज़ी का उपयोग करें।",
   "Use up to {count} characters.": "अधिकतम {count} अक्षरों का उपयोग करें।",
-  "Space generation failed.": "स्पेस जनरेट नहीं हो सका।"
+  "Space generation failed.": "स्पेस जनरेट नहीं हो सका।",
+  "Undo": "पूर्ववत करें",
+  "Saving…": "सहेजा जा रहा है…",
+  "Changes save automatically.": "बदलाव अपने आप सहेजे जाते हैं।",
+  "Move up": "ऊपर ले जाएँ",
+  "Move down": "नीचे ले जाएँ",
+  "Drag to reorder": "क्रम बदलने के लिए खींचें",
+  "Checklist progress": "जाँच सूची की प्रगति",
+  "Edit date": "तारीख बदलें",
+  "Edit field": "फ़ील्ड संपादित करें",
+  "Filter rows": "पंक्तियाँ फ़िल्टर करें",
+  "Save order": "क्रम सहेजें",
+  "Edit cell": "सेल संपादित करें",
+  "Add row": "पंक्ति जोड़ें",
+  "Delete row": "पंक्ति हटाएँ",
+  "Delete this row?": "यह पंक्ति हटाएँ?",
+  "Column {number}": "कॉलम {number}"
 }

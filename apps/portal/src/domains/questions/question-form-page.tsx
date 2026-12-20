@@ -443,6 +443,12 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
                     <TextPreview
                       label="Summary"
                       text={setupValues.summary ?? ""}
+                      onChange={(value) =>
+                        form.setValue("summary", value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
                     />
                     <TextareaField
                       control={form.control}
@@ -454,6 +460,12 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
                     <TextPreview
                       label="Context note"
                       text={setupValues.contextNote ?? ""}
+                      onChange={(value) =>
+                        form.setValue("contextNote", value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
                     />
                   </div>
                   <FormSectionHeading

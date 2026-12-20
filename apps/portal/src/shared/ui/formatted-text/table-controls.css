@@ -1,0 +1,94 @@
+.reader-table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  font: 400 0.75rem/1.5 var(--portal-font-sans);
+  color: var(--muted-foreground);
+}
+.reader-table-controls input {
+  min-width: 0;
+  flex: 1 1 7rem;
+  max-width: 16rem;
+  margin-inline-end: auto;
+}
+.reader-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  /* Keep labels and actions together. The enclosing region scrolls locally. */
+  min-inline-size: max-content;
+}
+.reader-cell > div {
+  flex: 1;
+  max-inline-size: 21rem;
+  overflow-wrap: anywhere;
+}
+.reader-heading {
+  position: relative;
+}
+.reader-heading :is(a, button:not(.reader-sort)) {
+  position: relative;
+  z-index: 1;
+}
+.reader-sort {
+  position: static;
+  vertical-align: middle;
+  margin-inline-start: 0.25rem;
+  cursor: pointer;
+}
+@container (max-width: 26rem) {
+  .qf-reader .reader-table :is(th, td) {
+    padding-inline: 0.375rem;
+  }
+}
+.reader-sort::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.25rem;
+}
+.reader-sort:focus-visible::after,
+.reader-cell-action:focus-visible {
+  outline: 2px solid var(--ring);
+}
+.reader-cell-action {
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  min-width: 1.625rem;
+  min-height: 1.625rem;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.reader-cell-action:hover {
+  background-color: var(--muted);
+}
+.reader-sort,
+.reader-cell-action {
+  color: var(--muted-foreground);
+}
+.reader-sort svg,
+.reader-cell-action svg {
+  height: 0.875rem;
+  width: 0.875rem;
+}
+.reader-cell-action:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+.reader-table th[aria-sort] .reader-sort,
+.reader-heading:hover .reader-sort,
+.reader-cell-action:hover {
+  color: var(--color-primary-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reader-cell-action {
+    opacity: 0.5;
+  }
+  .reader-cell:hover .reader-cell-action,
+  .reader-cell:focus-within .reader-cell-action {
+    opacity: 1;
+  }
+}

@@ -9,6 +9,7 @@ public interface IQuestionService
     Task Delete(Guid id, CancellationToken token);
     Task<PagedResultDto<QuestionDto>> GetAll(QuestionGetAllRequestDto requestDto, CancellationToken token);
     Task<QuestionDetailDto> GetById(Guid id, CancellationToken token);
+    Task<Guid> UpdateText(Guid id, QuestionTextUpdateRequestDto dto, CancellationToken token);
     Task<Guid> Update(Guid id, QuestionUpdateRequestDto dto, CancellationToken token);
     Task<Guid> AddTag(QuestionTagCreateRequestDto dto, CancellationToken token);
     Task RemoveTag(Guid questionId, Guid tagId, CancellationToken token);

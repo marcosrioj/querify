@@ -40,6 +40,11 @@ public class QuestionController(IQuestionService questionService) : ControllerBa
         return Ok(await questionService.Update(id, dto, token));
     }
 
+    [HttpPatch("{id:guid}/text")]
+    [ProducesResponseType(typeof(Guid), StatusCodes.Status200OK)]
+    public Task<Guid> UpdateText(Guid id, [FromBody] QuestionTextUpdateRequestDto dto, CancellationToken token) =>
+        questionService.UpdateText(id, dto, token);
+
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken token)

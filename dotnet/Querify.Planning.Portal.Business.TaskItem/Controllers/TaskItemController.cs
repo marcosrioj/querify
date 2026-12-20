@@ -30,6 +30,11 @@ public sealed class TaskItemController(ITaskItemService service) : ControllerBas
     public Task<Guid> Update(Guid id, TaskUpdateRequestDto dto, CancellationToken token) =>
         service.Update(id, dto, token);
 
+    [HttpPatch("{id:guid}/description")]
+    [ProducesResponseType(typeof(Guid), 200)]
+    public Task<Guid> UpdateDescription(Guid id, DescriptionUpdateRequestDto dto, CancellationToken token) =>
+        service.UpdateDescription(id, dto, token);
+
     [HttpPatch("{id:guid}/completion")]
     [ProducesResponseType(typeof(bool), 200)]
     public Task<bool> SetCompletion(Guid id, CompletionRequestDto dto, CancellationToken token) =>

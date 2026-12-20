@@ -68,22 +68,11 @@ public sealed partial class TenantPortalHttpTests : IAsyncLifetime
         }
         await db.SaveChangesAsync();
 
-        var discovery = new OpenIdConnectConfiguration { Issuer = Issuer };
-        discovery.SigningKeys.Add(new RsaSecurityKey(signing) { KeyId = "fixture" });
         portal = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
-            builder.ConfigureLogging(logging => logging.ClearProviders());
+            ConfigurePortal(builder);
             builder.ConfigureTestServices(services =>
             {
-                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-                {
-                    options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(discovery);
-                    options.TokenValidationParameters.ValidAudience = Audience;
-                });
-                services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
-                services.Replace(ServiceDescriptor.Singleton(new DbContextOptionsBuilder<TenantDbContext>()
-                    .UseSqlite(db.Database.GetDbConnection()).Options));
                 services.Replace(ServiceDescriptor.Singleton(SqliteInMemoryDbContextFactory.CreateOptions<PlanningDbContext>(planning)));
                 services.Replace(ServiceDescriptor.Singleton(SqliteInMemoryDbContextFactory.CreateOptions<IntegrationsDbContext>(integrations)));
             });
@@ -91,6 +80,25 @@ public sealed partial class TenantPortalHttpTests : IAsyncLifetime
         await using var scope = portal.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<PlanningDbContext>().Database.EnsureCreatedAsync();
         await scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>().Database.EnsureCreatedAsync();
+    }
+
+    private void ConfigurePortal(IWebHostBuilder builder)
+    {
+        var discovery = new OpenIdConnectConfiguration { Issuer = Issuer };
+        discovery.SigningKeys.Add(new RsaSecurityKey(signing) { KeyId = "fixture" });
+        builder.UseEnvironment("Development");
+        builder.ConfigureLogging(logging => logging.ClearProviders());
+        builder.ConfigureTestServices(services =>
+        {
+            services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+            {
+                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(discovery);
+                options.TokenValidationParameters.ValidAudience = Audience;
+            });
+            services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+            services.Replace(ServiceDescriptor.Singleton(new DbContextOptionsBuilder<TenantDbContext>()
+                .UseSqlite(tenants.DbContext.Database.GetDbConnection()).Options));
+        });
     }
 
     public async Task DisposeAsync()
@@ -123,9 +131,11 @@ public sealed partial class TenantPortalHttpTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private HttpClient Client(Guid user, Guid? tenant)
+    private HttpClient Client(Guid user, Guid? tenant) => Client(portal, user, tenant);
+
+    private HttpClient Client<T>(WebApplicationFactory<T> host, Guid user, Guid? tenant) where T : class
     {
-        var client = portal.CreateClient(new() { AllowAutoRedirect = false });
+        var client = host.CreateClient(new() { AllowAutoRedirect = false });
         if (tenant != null) client.DefaultRequestHeaders.Add("X-Tenant-Id", tenant.ToString());
         var token = new JwtSecurityToken(Issuer, Audience, [
             new Claim("sub", user.ToString()), new Claim("name", "Tester"), new Claim("email", $"{user:N}@example.test")

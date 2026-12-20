@@ -1,11 +1,11 @@
-# Como ler descrições e respostas no Querify
+# Como ler e editar conteúdo formatado no Querify
 
 Abra uma tarefa ou um evento para ler a descrição. O Portal organiza o texto automaticamente, inclusive em registros antigos. No Q&A, a mesma leitura está disponível nos resumos de perguntas e espaços, no corpo das respostas, nas notas de contexto e nos metadados JSON das fontes. Você pode continuar escrevendo em texto simples.
 
 ## Confira antes de salvar
 
 1. Abra o editor de uma tarefa e cole o exemplo fictício abaixo na descrição.
-2. Abra **Pré-visualização**. Observe os itens concluídos, os campos da revisão e os resultados. Altere uma linha no editor e confira a prévia.
+2. Abra **Pré-visualização**. Marque o segundo item, confira o progresso e veja o texto mudar de `[ ]` para `[x]`. Use **Desfazer** para voltar ao texto anterior.
 3. Use **Mostrar original** para conferir a marcação e **Mostrar formatado** para voltar à leitura. Se estiver apenas testando, feche o editor sem salvar.
 
 ```text
@@ -19,6 +19,13 @@ Faltam dois testes antes da entrega.
 Responsável: Equipe Exemplo
 Prioridade: Alta
 
+Revisão prevista para 2026-04-15.
+
+| Etapa | Pendências |
+| --- | ---: |
+| Portal | 2 |
+| API | 0 |
+
 ## Resultados
 
 [{"área":"Portal","falhas":2},{"área":"API","falhas":0}]
@@ -26,7 +33,30 @@ Prioridade: Alta
 [Plano de revisão](https://example.com/revisao)
 ```
 
-As caixas da lista são apenas para leitura. Para marcar um item do texto, troque `[ ]` por `[x]` no editor. Para concluir a tarefa, use a ação de conclusão da própria tarefa.
+## Quando as mudanças são salvas
+
+Na **tela de detalhes**, as alterações feitas nos controles do texto são salvas automaticamente. Isso vale para descrições de tarefas e eventos, resumos de perguntas e espaços, corpo de respostas e notas de contexto. Uma alteração em conteúdo público pode ficar visível assim que for salva. Se outra pessoa tiver alterado o mesmo texto, confira a versão atual antes de tentar de novo.
+
+Na **pré-visualização do formulário**, os controles alteram o rascunho. Use **Salvar** no formulário para gravar o registro. Se você só quer experimentar, use essa opção e descarte o rascunho ao sair.
+
+**Desfazer** recupera até 20 alterações recentes do mesmo campo enquanto ele permanece aberto. Na tela de detalhes, desfazer também salva uma alteração. Ao sair, trocar de espaço ou receber outra versão do texto, essa sequência é encerrada.
+
+## Edite pelo texto formatado
+
+Veja um [exemplo em português](../frontend/testing/formatted-text/editing.png) com dois itens concluídos e uma tabela ordenada por pendências. O botão **Salvar ordem** permite gravar a nova sequência.
+
+| Quero… | O que fazer |
+|---|---|
+| Acompanhar uma lista | Marque ou desmarque cada caixa. A barra mostra quantos itens daquela lista estão prontos. Mesmo com 100%, concluir a tarefa ou o evento continua sendo uma ação separada. |
+| Mudar a ordem dos itens | Arraste pela alça ou use as setas ao lado do item. As sublistas acompanham o item principal. |
+| Alterar um campo ou uma data | Use o lápis ao lado do valor ou selecione uma data como `2026-04-15`. Confirme com o botão de salvar ou cancele. Alterar uma data no texto mantém os prazos, a agenda e os lembretes do registro. |
+| Comparar linhas | Use **Filtrar linhas**. Selecione o título da coluna para alternar entre ordem crescente, decrescente e original. Essas opções mudam apenas a visualização. |
+| Manter a nova ordem | Limpe o filtro e escolha **Salvar ordem**. Isso reorganiza as linhas no texto. A posição da pergunta ou da resposta no Q&A permanece igual. |
+| Editar uma tabela | Use o lápis ou clique duas vezes na célula. Para datas como `2026-04-15`, use o botão de calendário. Para inserir, escolha **Adicionar linha**. Para excluir, use a lixeira e confira a linha antes de confirmar. |
+
+Os controles de edição aparecem quando é possível identificar o trecho original com segurança. Tabelas Markdown e tabelas CSV ou TSV reconhecidas podem ser editadas. Tabelas JSON e de largura fixa permitem ordenar e filtrar para consulta. Para alterar outros formatos, abra o editor de texto. Em telas pequenas, deslize a tabela para ver as demais colunas e ações.
+
+Para o Portal continuar reconhecendo uma tabela CSV ou TSV, mantenha o cabeçalho e pelo menos duas linhas de dados. Em um bloco delimitado com três crases e identificado como `csv` ou `tsv`, basta uma linha de dados.
 
 ## Explore e copie
 
@@ -49,6 +79,6 @@ A opção **Tabela** aparece em listas JSON de objetos com os mesmos campos e va
 
 ## O que muda ao ler
 
-A formatação acontece no navegador, sem enviar o conteúdo a um serviço de IA. Abrir a prévia, alternar a visualização e copiar trechos não gravam alterações. O editor continua mostrando o texto de origem. As regras de salvamento, pesquisa, histórico e acesso de cada espaço de trabalho permanecem as mesmas. Listas compactas e comparações de alterações podem mostrar texto simples.
+A formatação acontece no navegador, sem enviar o conteúdo a um serviço de IA. Abrir a prévia, alternar a visualização, filtrar, ordenar para consulta e copiar trechos não gravam alterações. O editor continua mostrando o texto de origem. Listas compactas e comparações de alterações podem mostrar texto simples.
 
 O Portal mostra código sem executá-lo e não carrega imagens incorporadas. Confira o destino antes de abrir links externos. Um pedido escrito em uma descrição ou resposta não concede permissão para executar ações.

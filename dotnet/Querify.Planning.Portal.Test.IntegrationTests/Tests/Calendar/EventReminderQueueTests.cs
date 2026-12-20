@@ -61,6 +61,33 @@ public sealed class EventReminderQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task DescriptionPatchDoesNotRequeueMailOrRewriteOtherOccurrences()
+    {
+        var id = await calendar.Create(new("Review", "- [ ] Step", "UTC",
+            StartUtc: start, EndUtc: start.AddHours(1), Recurrence: "daily", RecurrenceCount: 2,
+            Location: "Room A", ReminderMode: "custom", Reminders: [new("email", 5)]), default);
+        var first = await calendar.GetById(id, default);
+        var mail = await Pending().OrderBy(m => m.NextAttemptDateUtc).FirstAsync();
+        // Rebuilding pending mail would pick up this new address.
+        owner.User.Email = "updated@example.test";
+        await tenant.SaveChangesAsync();
+        await calendar.UpdateDescription(id, new(first.Etag, "- [x] Step"), default);
+
+        var result = await calendar.GetAll(new() { From = DateOnly.FromDateTime(start.UtcDateTime), Days = 2 }, default);
+        Assert.Equal(2, result.Events.Length);
+        Assert.Equal("- [x] Step", result.Events[0].Description);
+        Assert.Equal("- [ ] Step", result.Events[1].Description);
+        Assert.Equal(first.StartUtc, result.Events[0].StartUtc);
+        Assert.Equal(first.EndUtc, result.Events[0].EndUtc);
+        Assert.Equal("Room A", result.Events[0].Location);
+        Assert.Equal(first.Reminders, result.Events[0].Reminders);
+        Assert.False(result.Events[0].Completed);
+        var original = await Pending().SingleAsync(m => m.Id == mail.Id);
+        Assert.Equal(mail.RecipientEmail, original.RecipientEmail);
+        Assert.Equal(mail.NextAttemptDateUtc, original.NextAttemptDateUtc);
+    }
+
+    [Fact]
     public async Task SchedulesOnlyDistinctEmailOffsetsAndCancelsSupersededWork()
     {
         var dto = new CalendarCreateRequestDto("Meeting <script>", "private notes", "UTC",

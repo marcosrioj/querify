@@ -67,10 +67,11 @@ function useWrites(module: Module) {
   return { scope, client, write, refresh };
 }
 
-export function useModuleWrite(module: Module) {
+export function useModuleWrite(module: Module, networkMode: "online" | "always" = "online") {
   const { scope, client, write, refresh } = useWrites(module);
   return useMutation({
     mutationKey: scope.key,
+    networkMode,
     gcTime: 0,
     mutationFn: write,
     onSettled: (_, error, action) => {

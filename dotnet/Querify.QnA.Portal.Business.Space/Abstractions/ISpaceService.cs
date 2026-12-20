@@ -9,6 +9,7 @@ public interface ISpaceService
     Task Delete(Guid id, CancellationToken token);
     Task<PagedResultDto<SpaceDto>> GetAll(SpaceGetAllRequestDto requestDto, CancellationToken token);
     Task<SpaceDetailDto> GetById(Guid id, CancellationToken token);
+    Task<Guid> UpdateText(Guid id, SpaceTextUpdateRequestDto dto, CancellationToken token);
     Task<Guid> Update(Guid id, SpaceUpdateRequestDto dto, CancellationToken token);
     Task<Guid> AddTag(SpaceTagCreateRequestDto dto, CancellationToken token);
     Task RemoveTag(Guid spaceId, Guid tagId, CancellationToken token);

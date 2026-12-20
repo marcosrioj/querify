@@ -1,4 +1,4 @@
-# Reading descriptions and answers
+# Reading and editing descriptions and answers
 
 The Portal renders stored strings on demand in the browser. Use the shared reader for task and event descriptions, question summaries, answer bodies, context notes, space summaries and source metadata. Keep titles, small list excerpts, change comparisons and audit history as plain text. See the [user walkthrough](../../business/leitura-de-conteudo.md) and [MCP authoring guidance](../../integrations/mcp-server.md#writing-for-readers-in-the-portal).
 
@@ -9,20 +9,33 @@ Use the [shared components](../../../apps/portal/src/shared/ui/formatted-text/in
 ```tsx
 import { FormattedText, TextPreview } from "@/shared/ui/formatted-text";
 
-<FormattedText text={record.description ?? ""} />
+<FormattedText text={record.description ?? ""} onSave={record.readOnly ? undefined : saveDescription} />
 
 <Textarea {...form.register("description")} />
-<TextPreview text={form.watch("description") ?? ""} label="Description" />
+<TextPreview
+  text={form.watch("description") ?? ""}
+  label="Description"
+  onChange={(value) => form.setValue("description", value, { shouldDirty: true, shouldValidate: true })}
+/>
 ```
 
-`className` is optional on both components. Supply a translated field key as `label` to distinguish multiple preview disclosures. A closed preview does no parsing. An open preview uses the deferred draft for display. The form remains the only owner of its input and save action. Keep the existing tenant and account boundary around the parent screen. The reader has no data client, persistent cache, stored preferences or write callback.
+`className` is optional on both components. Supply a translated field key as `label` to distinguish multiple preview disclosures. A closed preview does no parsing. A preview with `onChange` uses the current draft, so each edit applies to the exact text in the textarea. The enclosing form owns the draft and the explicit save action. A display-only preview can defer rendering.
+
+## Editing a record
+
+The reader defaults to read-only. In record details the owning screen can provide an asynchronous `onSave` callback. A confirmed edit passes the new source to that callback. The screen uses the authenticated [text and description PATCH routes](../../backend/architecture/dotnet-backend-overview.md#portal-text-edits) and refreshes the data. It never submits a full record for an inline edit. Keep the tenant and account boundary around the parent screen and key each editor by record and field. Avoid attaching a callback to source metadata, audit entries, links or read-only records.
+
+- Each field serializes changes while a request is pending. A failed write displays a localized error. A conflict triggers a refresh without replaying the stale change. Undo keeps up to 20 earlier source strings in memory per field and applies the previous value through the same callback. Unmounting or receiving an unrelated source invalidates this history.
+- Checklist progress counts direct checkboxes per list. Toggling edits the mark inside the brackets. Move sibling items with the drag handle or up/down buttons. Subitems move with their parent. Recognized dates and labelled values can be edited in place. Changing a date or completing a checklist has no scheduling or lifecycle effect.
+- The [source index](../../../apps/portal/src/shared/ui/formatted-text/document-edits.ts) maps lexer tokens to the original string. Preserve repeated labels, indentation and original line endings. Leave ambiguous spans read-only. Do not derive offsets from displayed text.
+- Sort by a column heading, cycle back to source order or filter across columns. These operations are local, including for paged JSON. On writable top-level Markdown, CSV and TSV tables, clear the filter and choose **Save order** to write a reordered table. Double-click or use the pencil to edit a cell. Add a row or confirm its removal. The [table editor](../../../apps/portal/src/shared/ui/formatted-text/table-actions.ts) reparses the candidate and requires the expected cells and shape. The minimum data row count is two for inferred CSV/TSV and one for labelled CSV/TSV fences. Fixed-width and JSON tables support viewing, sorting and filtering only.
 
 ## Recognition
 
 | Input | Reading behavior |
 |---|---|
 | Short prose | Preserve whitespace and offer safe links without a toolbar. A blank line can separate different formats. |
-| Markdown | `marked` provides GFM tokens with line breaks. React renders six heading levels, emphasis, strikeout, nested lists, disabled checkboxes, quotes, rules, inline and fenced code, links, references and aligned tables. Pasted bullets such as `•` and lines starting with `[x]` or `[ ]` also work. |
+| Markdown | `marked` provides GFM tokens with line breaks. React renders six heading levels, emphasis, strikeout, nested lists, checkboxes, quotes, rules, inline and fenced code, links, references and aligned tables. Pasted bullets such as `•` and lines starting with `[x]` or `[ ]` also work. |
 | Fields | Two or more consecutive lines with a letter-led name and a nonempty value, such as `Owner: Example` and `Priority=High`, form a definition list. Colons require a following space. |
 | CSV, TSV and aligned text | Unlabelled data needs a plausible header, consistent widths and at least two body rows. Tabs, quotes, single-token cells or consistent numeric data help distinguish tables from prose. Fixed-width columns require matching offsets with at least two separating spaces. A `csv` or `tsv` fence permits one data row. Quoted fields can contain newlines and doubled quotes. Cells stay strings. |
 | YAML and XML | Use a `yaml`, `yml` or `xml` fence for certainty. Document markers, indented YAML structures, XML declarations and matching tags can trigger a labelled code block. No YAML object creation, XML entity expansion, schema validation or syntax execution takes place. |
@@ -42,6 +55,6 @@ The original view and whole-text clipboard action use the exact prop. Block copy
 - The mixed-document budget is 32,768 UTF-16 code units, 1,200 line breaks, 2,500 markup characters from the preflight set, 3,000 tokens, 20 levels of tokens and 24 data, table or code panels. Tables are limited to 20 columns and 1,000 cells per delimited or aligned table, with a shared 1,000-cell budget for GFM tables. The lexer can decline excessive nesting before constructing the tree.
 - Standalone JSON accepts up to 262,144 UTF-16 code units, 32 container levels and 10,000 values. Root pages show 25 items. Groups over 128 values allow one child to open at a time and use five items per nested page.
 - Above 4,000 code units or 65 lines, a keyboard-accessible scrolling region can expand in place. Oversized original text remains readable in pages of roughly 32,768 code units. Page boundaries keep surrogate pairs and CRLF together. Copy original always covers the entire input. A failed parse or exceeded budget falls back to text.
-- No schema, API payload, storage, history, search, authorization or version changes are required. Existing save-time validation and normalization remain in their domain handlers.
+- The stored value remains a string. Reading, filtering, sorting for display and copying never write to the API. The owning module validates each explicit change and enforces access and concurrency. Keep all code and external instructions inert.
 
 See the [validation guide](../testing/validation-guide.md#formatted-content) for repeatable checks and synthetic screenshots.

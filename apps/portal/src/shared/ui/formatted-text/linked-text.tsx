@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { recognizedText } from "./links";
 
 export function TextLink({
@@ -20,7 +20,13 @@ export function TextLink({
   );
 }
 
-export function LinkedText({ text }: { text: string }) {
+export function LinkedText({
+  text,
+  renderDate,
+}: {
+  text: string;
+  renderDate?: (value: string, start: number) => ReactNode;
+}) {
   const parts: ReactNode[] = [];
   let at = 0;
   for (const part of recognizedText(text)) {
@@ -32,6 +38,8 @@ export function LinkedText({ text }: { text: string }) {
           {value}
         </TextLink>,
       );
+    else if (part.kind === "time" && value.length === 10 && renderDate)
+      parts.push(<Fragment key={start}>{renderDate(value, start)}</Fragment>);
     else if (part.kind === "time")
       parts.push(
         <time key={start} dateTime={value}>

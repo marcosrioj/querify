@@ -258,7 +258,16 @@ export function Editor({
             label="Details"
             description="Optional context"
           />
-          <TextPreview text={watch("description")} />
+          <TextPreview
+            text={watch("description")}
+            onChange={(value) => {
+              form.setValue("description", value, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              changed?.();
+            }}
+          />
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0 [&_input]:min-w-0">
             {task ? (
               <>

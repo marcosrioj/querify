@@ -13,6 +13,35 @@ public sealed class TaskCommandQueryTests
 {
     private static readonly DateOnly Today = new(2026, 12, 19);
 
+    [Fact]
+    public async Task DescriptionPatchPreservesCompletionAndDeadlineAndRecordsOnlyRealChanges()
+    {
+        using var setup = new PlanningFixture();
+        using var scope = setup.Open();
+        var tasks = scope.GetRequiredService<ITaskItemService>();
+        var log = scope.GetRequiredService<IActivityService>();
+        var id = await tasks.Create(new("inbox", "Review", "- [x] Step", Today, true,
+            Deadline: Today.AddDays(1)), default);
+        var before = await tasks.GetById(id, default);
+        foreach (var invalid in new[] { "bad\0data", new string('a', 8193) })
+            Assert.Equal(422, (await Assert.ThrowsAsync<ApiErrorException>(() =>
+                tasks.UpdateDescription(id, new(before.Etag, invalid), default))).ErrorCode);
+
+        await tasks.UpdateDescription(id, new(before.Etag, "- [ ] Step"), default);
+        var after = await tasks.GetById(id, default);
+        Assert.True(after.Completed);
+        Assert.Equal(before.CompletedUtc, after.CompletedUtc);
+        Assert.Equal(before.DueDate, after.DueDate);
+        Assert.Equal(before.Deadline, after.Deadline);
+        Assert.Equal(before.ListId, after.ListId);
+        Assert.Equal("- [ ] Step", after.Description);
+        await tasks.UpdateDescription(id, new(after.Etag, after.Description), default);
+        Assert.Equal(after.Etag, (await tasks.GetById(id, default)).Etag);
+        var update = Assert.Single((await log.GetAll(new() { RecordId = id, Action = "update" }, default)).Items);
+        Assert.Equal("portal", update.Source);
+        Assert.Equal("Description: - [x] Step → - [ ] Step", update.Details);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

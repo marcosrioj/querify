@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "Required to save your profile.",
   "Use the language saved on this device, then the browser language, then English.": "Use the language saved on this device, then the browser language, then English.",
   "Use up to {count} characters.": "Use up to {count} characters.",
-  "Space generation failed.": "Space generation failed."
+  "Space generation failed.": "Space generation failed.",
+  "Undo": "Undo",
+  "Saving…": "Saving…",
+  "Changes save automatically.": "Changes save automatically.",
+  "Move up": "Move up",
+  "Move down": "Move down",
+  "Drag to reorder": "Drag to reorder",
+  "Checklist progress": "Checklist progress",
+  "Edit date": "Edit date",
+  "Edit field": "Edit field",
+  "Filter rows": "Filter rows",
+  "Save order": "Save order",
+  "Edit cell": "Edit cell",
+  "Add row": "Add row",
+  "Delete row": "Delete row",
+  "Delete this row?": "Delete this row?",
+  "Column {number}": "Column {number}"
 }

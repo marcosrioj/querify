@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "נדרש לשמירת הפרופיל שלך.",
   "Use the language saved on this device, then the browser language, then English.": "תחילה תיבחר השפה שנשמרה במכשיר הזה, אחריה שפת הדפדפן ולבסוף אנגלית.",
   "Use up to {count} characters.": "אפשר להזין עד {count} תווים.",
-  "Space generation failed.": "יצירת המרחב נכשלה."
+  "Space generation failed.": "יצירת המרחב נכשלה.",
+  "Undo": "ביטול השינוי",
+  "Saving…": "מתבצעת שמירה…",
+  "Changes save automatically.": "השינויים נשמרים אוטומטית.",
+  "Move up": "העברה למעלה",
+  "Move down": "העברה למטה",
+  "Drag to reorder": "גרירה לשינוי הסדר",
+  "Checklist progress": "התקדמות ברשימת הבדיקה",
+  "Edit date": "עריכת תאריך",
+  "Edit field": "עריכת שדה",
+  "Filter rows": "סינון שורות",
+  "Save order": "שמירת הסדר",
+  "Edit cell": "עריכת תא",
+  "Add row": "הוספת שורה",
+  "Delete row": "מחיקת שורה",
+  "Delete this row?": "למחוק את השורה הזו?",
+  "Column {number}": "עמודה {number}"
 }

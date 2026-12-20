@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import type { MarkedToken, Token, Tokens } from "marked";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
 import { blockSource, fieldRows, tableData } from "./analysis";
@@ -7,20 +7,53 @@ import { JsonBlock } from "./json-view";
 import { CopyText, ReaderTable } from "./controls";
 import { LinkedText, TextLink } from "./linked-text";
 import { linkTarget } from "./links";
+import type { ReaderEdit } from "./editing";
+import {
+  indexDocument,
+  itemCheckbox,
+  moveItem,
+  replaceSpan,
+  type Span,
+} from "./document-edits";
+import { DocumentList } from "./document-list";
+import { EditableText, InlineEdit } from "./inline-edit";
 
 // Render only the elements below. No HTML parser, embedded resources or
 // attributes from the input. Each render has its own source cursor.
 export function DocumentBody({
   tokens,
   text,
+  edit,
 }: {
   tokens: Token[];
   text: string;
+  edit?: ReaderEdit;
 }) {
   const { t } = usePortalI18n();
   const source = blockSource(text);
-  function codeBlock({ text, lang, raw }: Tokens.Code) {
-    const value = source(raw, text);
+  const labels = new Map<Token, string>();
+  const editable = !!edit;
+  const index = useMemo(
+    () => (editable ? indexDocument(text, tokens) : undefined),
+    [text, tokens, editable],
+  );
+  function editAt(span?: Span): ReaderEdit | undefined {
+    if (!span || !edit) return;
+    return {
+      pending: edit.pending,
+      change: (value) => edit.change(replaceSpan(text, span, value)),
+    };
+  }
+
+  function tableSource(token: Token) {
+    return edit && tokens.includes(token)
+      ? { text, tokens, token, edit }
+      : undefined;
+  }
+
+  function codeBlock(token: Tokens.Code) {
+    const { lang, raw } = token;
+    const value = source(raw, token.text);
     const language = lang?.split(/\s/)[0].toLowerCase();
     if ((!language || language === "json") && parseJson(value))
       return <JsonBlock raw={value} />;
@@ -46,6 +79,8 @@ export function DocumentBody({
         </div>
         {data ? (
           <ReaderTable
+            values={data.rows}
+            source={tableSource(token)}
             rows={data.rows.map((row) =>
               row.map((cell) => <LinkedText text={cell} />),
             )}
@@ -59,21 +94,39 @@ export function DocumentBody({
     );
   }
 
-  function paragraph({ tokens }: Tokens.Paragraph) {
-    const fields = fieldRows(tokens);
+  function paragraph(token: Tokens.Paragraph) {
+    const fields = index?.fields.get(token) ?? fieldRows(token.tokens);
     if (fields)
       return (
         <dl className="reader-fields">
-          {fields.map(({ name, tokens }, index) => (
-            <div key={index}>
-              <dt>{name}</dt>
-              <dd>{prose(tokens)}</dd>
-            </div>
-          ))}
+          {fields.map((row, i) => {
+            const span = index?.values.get(row);
+            const field = editAt(span);
+            const content = prose(row.tokens);
+            return (
+              <div key={i}>
+                <dt>{row.name}</dt>
+                <dd>
+                  {span && field ? (
+                    <InlineEdit
+                      key={span.start + ":" + text.slice(span.start, span.end)}
+                      edit={field}
+                      field={row.name}
+                      value={text.slice(span.start, span.end)}
+                    >
+                      {content}
+                    </InlineEdit>
+                  ) : (
+                    content
+                  )}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       );
 
-    return prose(tokens);
+    return prose(token.tokens);
   }
 
   // A JSON panel between two pieces of prose must sit outside both paragraphs.
@@ -98,7 +151,7 @@ export function DocumentBody({
 
   type ReadingToken = MarkedToken | { type: "json"; raw: string };
 
-  function renderTokens(tokens: Token[], inLink = false): ReactNode {
+  function renderTokens(tokens: Token[], inLink = false): ReactNode[] {
     return tokens.map((token, index) => (
       <Fragment key={index}>
         {renderToken(token as ReadingToken, inLink)}
@@ -129,28 +182,49 @@ export function DocumentBody({
       case "br":
         return <br />;
       case "list": {
-        const items = renderTokens(token.items);
-        return token.ordered ? (
-          <ol start={Number(token.start)}>{items}</ol>
-        ) : (
-          <ul>{items}</ul>
+        const rows = index?.lists.get(token);
+        return (
+          <DocumentList
+            list={token}
+            edit={edit}
+            move={
+              rows && edit
+                ? (from, to) => edit.change(moveItem(text, rows, from, to))
+                : undefined
+            }
+          >
+            {token.items.map((item) => {
+              const box = itemCheckbox(item);
+              if (box) labels.set(box, item.text.split("\n", 1)[0].trim());
+              return renderTokens(item.tokens);
+            })}
+          </DocumentList>
         );
       }
-      case "list_item":
-        return (
-          <li dir="auto" className={token.task ? "reader-check" : undefined}>
-            {renderTokens(token.tokens)}
-          </li>
-        );
-      case "checkbox":
+      case "checkbox": {
+        const at = index?.markers.get(token);
         return (
           <input
             type="checkbox"
             checked={token.checked}
-            disabled
-            aria-label={t(token.checked ? "Completed" : "Incomplete")}
+            disabled={at === undefined || edit?.pending}
+            onChange={() => {
+              if (edit && at !== undefined)
+                edit.change(
+                  text.slice(0, at) +
+                    (token.checked ? " " : "x") +
+                    text.slice(at + 1),
+                );
+            }}
+            aria-label={[
+              t(token.checked ? "Completed" : "Incomplete"),
+              labels.get(token),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           />
         );
+      }
       case "code":
         return codeBlock(token);
       case "json":
@@ -174,6 +248,10 @@ export function DocumentBody({
               />
             </div>
             <ReaderTable
+              values={[token.header, ...token.rows].map((row) =>
+                row.map((cell) => cell.text),
+              )}
+              source={tableSource(token)}
               rows={[token.header, ...token.rows].map((row) =>
                 row.map((cell) => renderTokens(cell.tokens)),
               )}
@@ -195,7 +273,15 @@ export function DocumentBody({
         if (token.tokens?.some((item) => item.type === "json"))
           return prose(token.tokens);
         if (token.tokens) return renderTokens(token.tokens, inLink);
-        return inLink ? token.text : <LinkedText text={token.text} />;
+        return inLink ? (
+          token.text
+        ) : (
+          <EditableText
+            key={index?.values.get(token)?.start}
+            text={token.text}
+            edit={editAt(index?.values.get(token))}
+          />
+        );
       case "escape":
         return token.text;
       default:

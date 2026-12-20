@@ -84,7 +84,8 @@ import {
   SidebarSummarySkeleton,
   Textarea,
 } from "@/shared/ui";
-import { FormattedText, TextPreview } from "@/shared/ui/formatted-text";
+import { RecordText } from "@/domains/qna/record-text";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   ActivityKindBadge,
@@ -662,7 +663,12 @@ export function AnswerDetailPage() {
                     description:
                       "The full guidance, including steps, caveats, and nuance.",
                     value: answerQuery.data.body ? (
-                      <FormattedText text={answerQuery.data.body} />
+                      <RecordText
+                        kind="answer"
+                        field="body"
+                        id={answerQuery.data.id}
+                        text={answerQuery.data.body}
+                      />
                     ) : (
                       translateText("No body yet")
                     ),
@@ -672,7 +678,12 @@ export function AnswerDetailPage() {
                     description:
                       "Optional note explaining why, when, or how this answer applies.",
                     value: answerQuery.data.contextNote ? (
-                      <FormattedText text={answerQuery.data.contextNote} />
+                      <RecordText
+                        kind="answer"
+                        field="contextNote"
+                        id={answerQuery.data.id}
+                        text={answerQuery.data.contextNote}
+                      />
                     ) : (
                       translateText("No context note recorded.")
                     ),
@@ -1071,7 +1082,10 @@ export function AnswerDetailPage() {
                             aria-label={translateText("Summary")}
                             rows={3}
                           />
-                          <TextPreview text={newQuestionSummary} />
+                          <TextPreview
+                            text={newQuestionSummary}
+                            onChange={setNewQuestionSummary}
+                          />
                         </div>
                       </div>
                       <div className="flex items-end">

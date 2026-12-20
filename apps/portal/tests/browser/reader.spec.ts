@@ -253,3 +253,27 @@ test("bounds expansion of a large tree and preserves the complete JSON source", 
   await page.getByRole("button", { name: "Copy original" }).click();
   expect(await page.evaluate(() => window.copies)).toEqual([data]);
 });
+
+test("JSON sort and filtering include later pages and leave the exact source intact", async ({
+  page,
+}) => {
+  const data = JSON.stringify(
+    Array.from({ length: 35 }, (_, i) => ({
+      n: 35 - i,
+      item: "Example " + (35 - i),
+    })),
+  );
+  await open(page, data);
+  await page.getByRole("button", { name: "Table", exact: true }).click();
+  await page.getByRole("button", { name: "n", exact: true }).click();
+  await expect(
+    page.locator("tbody tr").first().locator("td").first(),
+  ).toHaveText("1");
+  await page.getByRole("searchbox", { name: "Filter rows" }).fill("Example 7");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody")).toContainText("Example 7");
+  await expect(page.getByRole("button", { name: "Edit cell" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save order" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show original" }).click();
+  expect(await page.locator(".reader-original").textContent()).toBe(data);
+});

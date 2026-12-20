@@ -87,8 +87,10 @@ public static class ServiceCollectionExtensions
                 For new task and event descriptions, question summaries, notes and answer bodies, choose plain text,
                 Markdown or structured data to suit the reader. Keep titles and headlines in plain text.
                 Formatting is optional and affects browser presentation only.
-                Querify displays headings, paragraphs, emphasis, lists, read-only checklists, quotations, tables,
+                Querify displays headings, paragraphs, emphasis, lists, checklists, quotations, tables,
                 code blocks and safe links. It recognizes embedded JSON objects and arrays within ordinary text.
+                Readers can explicitly edit checklist markers in the Portal. Checking an item changes only the
+                text and never completes a task or event. Table sorting alone leaves the source unchanged.
                 Use descriptive headings for long sections, short paragraphs for explanations, numbered lists for
                 steps, checklists for actions and tables for comparisons. Pair a brief explanation with JSON when
                 machine-readable details help. Send the original text as a string, including any embedded data.

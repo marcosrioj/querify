@@ -305,7 +305,15 @@ export function SpaceFormPage({ mode }: { mode: "create" | "edit" }) {
                         rows={4}
                         description="Explain what the space covers and when teams should route content here."
                       />
-                      <TextPreview text={setupValues.summary ?? ""} />
+                      <TextPreview
+                        text={setupValues.summary ?? ""}
+                        onChange={(value) =>
+                          form.setValue("summary", value, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
+                      />
                     </div>
                     <div className="lg:col-span-3">
                       <FormField

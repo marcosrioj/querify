@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "จำเป็นต้องกรอกเพื่อบันทึกโปรไฟล์",
   "Use the language saved on this device, then the browser language, then English.": "ใช้ภาษาที่บันทึกไว้ในอุปกรณ์นี้ก่อน ตามด้วยภาษาของเบราว์เซอร์ แล้วจึงใช้ภาษาอังกฤษ",
   "Use up to {count} characters.": "ใช้ได้สูงสุด {count} อักขระ",
-  "Space generation failed.": "สร้างสเปซไม่สำเร็จ"
+  "Space generation failed.": "สร้างสเปซไม่สำเร็จ",
+  "Undo": "เลิกทำ",
+  "Saving…": "กำลังบันทึก…",
+  "Changes save automatically.": "ระบบบันทึกการเปลี่ยนแปลงโดยอัตโนมัติ",
+  "Move up": "เลื่อนขึ้น",
+  "Move down": "เลื่อนลง",
+  "Drag to reorder": "ลากเพื่อจัดลำดับใหม่",
+  "Checklist progress": "ความคืบหน้าของรายการตรวจสอบ",
+  "Edit date": "แก้ไขวันที่",
+  "Edit field": "แก้ไขช่องข้อมูล",
+  "Filter rows": "กรองแถว",
+  "Save order": "บันทึกลำดับ",
+  "Edit cell": "แก้ไขเซลล์",
+  "Add row": "เพิ่มแถว",
+  "Delete row": "ลบแถว",
+  "Delete this row?": "ลบแถวนี้หรือไม่",
+  "Column {number}": "คอลัมน์ {number}"
 }

@@ -154,16 +154,20 @@ function Group({
         <div dir="ltr" className={root ? "qf-json-body" : undefined}>
           {tabular && table ? (
             <ReaderTable
-              rows={[
-                table.headers.map((header) => (
-                  <bdi dir="ltr" data-json="key">
-                    {header}
-                  </bdi>
-                )),
-                ...table.rows
-                  .slice(offset, offset + pageSize)
-                  .map((row) => row.map((value) => <Token value={value} />)),
+              values={[
+                table.headers.map((key) => JSON.parse(key) as string),
+                ...table.rows.map((row) => row.map((value) => value.raw)),
               ]}
+              page={{ size: pageSize, offset, setOffset }}
+              renderCell={(row, column) =>
+                row === 0 ? (
+                  <bdi dir="ltr" data-json="key">
+                    {table.headers[column]}
+                  </bdi>
+                ) : (
+                  <Token value={table.rows[row - 1][column]} />
+                )
+              }
             />
           ) : (
             <>
@@ -207,12 +211,14 @@ function Group({
               {comma}
             </>
           )}
-          <ReaderPages
-            count={count}
-            pageSize={pageSize}
-            offset={offset}
-            setOffset={setOffset}
-          />
+          {!(tabular && table) && (
+            <ReaderPages
+              count={count}
+              pageSize={pageSize}
+              offset={offset}
+              setOffset={setOffset}
+            />
+          )}
         </div>
       )}
     </div>

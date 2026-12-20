@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "保存个人资料时必须填写此项。",
   "Use the language saved on this device, then the browser language, then English.": "依次使用此设备上保存的语言、浏览器语言和英语。",
   "Use up to {count} characters.": "最多可输入 {count} 个字符。",
-  "Space generation failed.": "空间生成失败。"
+  "Space generation failed.": "空间生成失败。",
+  "Undo": "撤销",
+  "Saving…": "正在保存…",
+  "Changes save automatically.": "更改会自动保存。",
+  "Move up": "上移",
+  "Move down": "下移",
+  "Drag to reorder": "拖动以调整顺序",
+  "Checklist progress": "清单进度",
+  "Edit date": "编辑日期",
+  "Edit field": "编辑字段",
+  "Filter rows": "筛选行",
+  "Save order": "保存顺序",
+  "Edit cell": "编辑单元格",
+  "Add row": "添加行",
+  "Delete row": "删除行",
+  "Delete this row?": "要删除此行吗？",
+  "Column {number}": "第 {number} 列"
 }

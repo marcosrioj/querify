@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "Wajib diisi untuk menyimpan profil Anda.",
   "Use the language saved on this device, then the browser language, then English.": "Gunakan bahasa yang disimpan di perangkat ini, lalu bahasa peramban, lalu bahasa Inggris.",
   "Use up to {count} characters.": "Gunakan maksimal {count} karakter.",
-  "Space generation failed.": "Pembuatan ruang gagal."
+  "Space generation failed.": "Pembuatan ruang gagal.",
+  "Undo": "Urungkan",
+  "Saving…": "Menyimpan…",
+  "Changes save automatically.": "Perubahan disimpan secara otomatis.",
+  "Move up": "Pindahkan ke atas",
+  "Move down": "Pindahkan ke bawah",
+  "Drag to reorder": "Seret untuk mengubah urutan",
+  "Checklist progress": "Progres daftar periksa",
+  "Edit date": "Edit tanggal",
+  "Edit field": "Edit kolom isian",
+  "Filter rows": "Filter baris",
+  "Save order": "Simpan urutan",
+  "Edit cell": "Edit sel",
+  "Add row": "Tambahkan baris",
+  "Delete row": "Hapus baris",
+  "Delete this row?": "Hapus baris ini?",
+  "Column {number}": "Kolom {number}"
 }

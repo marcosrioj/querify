@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "Profilinizi kaydetmek için gereklidir.",
   "Use the language saved on this device, then the browser language, then English.": "Önce bu cihazda kayıtlı dili, ardından tarayıcı dilini, son olarak İngilizceyi kullanın.",
   "Use up to {count} characters.": "En fazla {count} karakter kullanın.",
-  "Space generation failed.": "Alan oluşturulamadı."
+  "Space generation failed.": "Alan oluşturulamadı.",
+  "Undo": "Geri al",
+  "Saving…": "Kaydediliyor…",
+  "Changes save automatically.": "Değişiklikler otomatik olarak kaydedilir.",
+  "Move up": "Yukarı taşı",
+  "Move down": "Aşağı taşı",
+  "Drag to reorder": "Yeniden sıralamak için sürükleyin",
+  "Checklist progress": "Kontrol listesi ilerlemesi",
+  "Edit date": "Tarihi düzenle",
+  "Edit field": "Alanı düzenle",
+  "Filter rows": "Satırları filtrele",
+  "Save order": "Sıralamayı kaydet",
+  "Edit cell": "Hücreyi düzenle",
+  "Add row": "Satır ekle",
+  "Delete row": "Satırı sil",
+  "Delete this row?": "Bu satır silinsin mi?",
+  "Column {number}": "Sütun {number}"
 }

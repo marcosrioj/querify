@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "আপনার প্রোফাইল সংরক্ষণ করতে এটি প্রয়োজন।",
   "Use the language saved on this device, then the browser language, then English.": "প্রথমে এই ডিভাইসে সংরক্ষিত ভাষা, তারপর ব্রাউজারের ভাষা এবং শেষে ইংরেজি ব্যবহার করুন।",
   "Use up to {count} characters.": "সর্বোচ্চ {count}টি অক্ষর ব্যবহার করুন।",
-  "Space generation failed.": "স্পেস তৈরি করা যায়নি।"
+  "Space generation failed.": "স্পেস তৈরি করা যায়নি।",
+  "Undo": "পূর্বাবস্থায় ফেরান",
+  "Saving…": "সংরক্ষণ করা হচ্ছে…",
+  "Changes save automatically.": "পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়।",
+  "Move up": "উপরে সরান",
+  "Move down": "নিচে সরান",
+  "Drag to reorder": "ক্রম বদলাতে টানুন",
+  "Checklist progress": "যাচাই তালিকার অগ্রগতি",
+  "Edit date": "তারিখ সম্পাদনা করুন",
+  "Edit field": "ক্ষেত্র সম্পাদনা করুন",
+  "Filter rows": "সারি ফিল্টার করুন",
+  "Save order": "ক্রম সংরক্ষণ করুন",
+  "Edit cell": "ঘর সম্পাদনা করুন",
+  "Add row": "সারি যোগ করুন",
+  "Delete row": "সারি মুছুন",
+  "Delete this row?": "এই সারি মুছবেন?",
+  "Column {number}": "কলাম {number}"
 }

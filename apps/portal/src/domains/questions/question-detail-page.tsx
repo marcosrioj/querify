@@ -90,7 +90,8 @@ import {
   SidebarSummarySkeleton,
   Textarea,
 } from "@/shared/ui";
-import { FormattedText, TextPreview } from "@/shared/ui/formatted-text";
+import { RecordText } from "@/domains/qna/record-text";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   ActivityKindBadge,
@@ -720,7 +721,12 @@ export function QuestionDetailPage() {
                     description:
                       "A compact explanation of the question before the full context.",
                     value: questionQuery.data.summary ? (
-                      <FormattedText text={questionQuery.data.summary} />
+                      <RecordText
+                        kind="question"
+                        field="summary"
+                        id={questionQuery.data.id}
+                        text={questionQuery.data.summary}
+                      />
                     ) : (
                       translateText("No summary provided.")
                     ),
@@ -730,7 +736,12 @@ export function QuestionDetailPage() {
                     description:
                       "Operational nuance that answer authors should understand.",
                     value: questionQuery.data.contextNote ? (
-                      <FormattedText text={questionQuery.data.contextNote} />
+                      <RecordText
+                        kind="question"
+                        field="contextNote"
+                        id={questionQuery.data.id}
+                        text={questionQuery.data.contextNote}
+                      />
                     ) : (
                       translateText("No context note recorded.")
                     ),
@@ -1331,7 +1342,10 @@ export function QuestionDetailPage() {
                             aria-label={translateText("Answer body")}
                             rows={5}
                           />
-                          <TextPreview text={newAnswerBody} />
+                          <TextPreview
+                            text={newAnswerBody}
+                            onChange={setNewAnswerBody}
+                          />
                         </div>
                         {!newAnswerText.success && (
                           <p role="alert" className="text-sm text-destructive">

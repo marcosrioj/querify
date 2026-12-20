@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "プロフィールを保存するには入力が必要です。",
   "Use the language saved on this device, then the browser language, then English.": "このデバイスに保存した言語、ブラウザーの言語、英語の順に使用します。",
   "Use up to {count} characters.": "{count}文字以内で入力してください。",
-  "Space generation failed.": "スペースの生成に失敗しました。"
+  "Space generation failed.": "スペースの生成に失敗しました。",
+  "Undo": "元に戻す",
+  "Saving…": "保存中…",
+  "Changes save automatically.": "変更は自動的に保存されます。",
+  "Move up": "上へ移動",
+  "Move down": "下へ移動",
+  "Drag to reorder": "ドラッグして並べ替え",
+  "Checklist progress": "チェックリストの進捗",
+  "Edit date": "日付を編集",
+  "Edit field": "項目を編集",
+  "Filter rows": "行を絞り込む",
+  "Save order": "並び順を保存",
+  "Edit cell": "セルを編集",
+  "Add row": "行を追加",
+  "Delete row": "行を削除",
+  "Delete this row?": "この行を削除しますか？",
+  "Column {number}": "列 {number}"
 }

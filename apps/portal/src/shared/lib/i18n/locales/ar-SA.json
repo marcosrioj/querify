@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "مطلوب لحفظ ملفك الشخصي.",
   "Use the language saved on this device, then the browser language, then English.": "استخدم اللغة المحفوظة على هذا الجهاز، ثم لغة المتصفح، ثم الإنجليزية.",
   "Use up to {count} characters.": "استخدم ما يصل إلى {count} حرفًا.",
-  "Space generation failed.": "فشل توليد المساحة."
+  "Space generation failed.": "فشل توليد المساحة.",
+  "Undo": "تراجع",
+  "Saving…": "جارٍ الحفظ…",
+  "Changes save automatically.": "تُحفظ التغييرات تلقائيًا.",
+  "Move up": "نقل لأعلى",
+  "Move down": "نقل لأسفل",
+  "Drag to reorder": "اسحب لإعادة الترتيب",
+  "Checklist progress": "التقدم في قائمة التحقق",
+  "Edit date": "تعديل التاريخ",
+  "Edit field": "تعديل الحقل",
+  "Filter rows": "تصفية الصفوف",
+  "Save order": "حفظ الترتيب",
+  "Edit cell": "تعديل الخلية",
+  "Add row": "إضافة صف",
+  "Delete row": "حذف الصف",
+  "Delete this row?": "هل تريد حذف هذا الصف؟",
+  "Column {number}": "العمود {number}"
 }

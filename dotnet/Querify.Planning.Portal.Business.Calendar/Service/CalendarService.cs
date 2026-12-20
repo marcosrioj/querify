@@ -1,10 +1,12 @@
 using MediatR;
+using Querify.Models.Planning.Dtos.TaskItem;
 using Querify.Models.Planning.Dtos.Calendar;
 using Querify.Planning.Portal.Business.Calendar.Abstractions;
 using Querify.Planning.Portal.Business.Calendar.Queries.ListEvent;
 using Querify.Planning.Portal.Business.Calendar.Queries.GetEvent;
 using Querify.Planning.Portal.Business.Calendar.Commands.CreateEvent;
 using Querify.Planning.Portal.Business.Calendar.Commands.UpdateEvent;
+using Querify.Planning.Portal.Business.Calendar.Commands.UpdateEventDescription;
 using Querify.Planning.Portal.Business.Calendar.Commands.DeleteEvent;
 using Querify.Planning.Portal.Business.Calendar.Commands.SetEventCompletion;
 
@@ -25,6 +27,9 @@ internal sealed class CalendarService(ISender sender) : ICalendarService
     public Task<Guid> Update(Guid id, CalendarUpdateRequestDto dto, CancellationToken token, string source = "portal",
         string? details = null) =>
         sender.Send(new UpdateEventCommand(id, dto, source, details), token);
+
+    public Task<Guid> UpdateDescription(Guid id, DescriptionUpdateRequestDto dto, CancellationToken token) =>
+        sender.Send(new UpdateEventDescriptionCommand(id, dto), token);
 
     public Task<bool> Delete(Guid id, string etag, CancellationToken token, string source = "portal", string? details = null) =>
         sender.Send(new DeleteEventCommand(id, etag, source, details), token);

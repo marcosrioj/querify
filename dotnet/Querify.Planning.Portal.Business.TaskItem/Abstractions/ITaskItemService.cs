@@ -10,6 +10,7 @@ public interface ITaskItemService
         string? details = null, string? externalId = null);
     Task<Guid> Update(Guid id, TaskUpdateRequestDto dto, CancellationToken token, string source = "portal",
         string? details = null);
+    Task<Guid> UpdateDescription(Guid id, DescriptionUpdateRequestDto dto, CancellationToken token);
     Task<bool> Delete(Guid id, string etag, CancellationToken token, string source = "portal", string? details = null);
     Task<bool> SetCompletion(Guid id, string etag, bool completed, CancellationToken token,
         string source = "portal", string? details = null);

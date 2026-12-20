@@ -206,6 +206,7 @@ public sealed class PortalArchitectureTests
             {
                 Add($"api/planning/{kind}", "GET POST");
                 Add($"api/planning/{kind}/{{id:guid}}", "GET PUT DELETE");
+                Add($"api/planning/{kind}/{{id:guid}}/description", "PATCH");
                 Add($"api/planning/{kind}/{{id:guid}}/completion", "PATCH");
             }
 
@@ -236,6 +237,8 @@ public sealed class PortalArchitectureTests
                 Add($"api/qna/{name}", "GET POST");
                 Add($"api/qna/{name}/{{id:guid}}", "GET PUT DELETE");
             }
+            foreach (var name in new[] { "question", "answer", "space" })
+                Add($"api/qna/{name}/{{id:guid}}/text", "PATCH");
             Add("api/qna/activity", "GET");
             Add("api/qna/activity/{id:guid}", "GET");
             Add("api/qna/answer/{id:guid}/activate", "POST");

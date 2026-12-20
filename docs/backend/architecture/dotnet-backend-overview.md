@@ -72,6 +72,18 @@ The client key scopes all public reads to one tenant. Space endpoints return act
 
 Public history includes creation, update and activation events and feedback or vote events for currently public records. It includes actor categories and current public titles. It omits actor identifiers, labels, IP addresses, user agents, notes and audit snapshots. Required private string fields stay empty in the shared DTO. [Citation rules](qna-domain-boundary.md#source-links-and-public-citations) also apply to nested answer sources.
 
+#### Portal text edits
+
+The QnA Portal API accepts `PATCH` on the following authenticated routes. Supply the selected workspace in `X-Tenant-Id`. Send one field per request, for example `{"field":"summary","original":"- [ ] Review","text":"- [x] Review"}`. The API compares `original` with the existing string exactly, including indentation, trailing spaces and line breaks. Use the normal create or edit form to populate an absent field.
+
+| Route | Allowed field names and maximum lengths |
+|---|---|
+| `/api/qna/question/{id}/text` | `summary` (500), `contextNote` (2,000) |
+| `/api/qna/answer/{id}/text` | `body` (6,000), `contextNote` (2,000) |
+| `/api/qna/space/{id}/text` | `summary` (2,000 at the API, 1,000 in the Portal) |
+
+The transaction protects the comparison and write. A stale source or serialization conflict returns 409. Reload the record before applying another change. An unsupported field, an oversized replacement or a null character returns 422. A missing or out-of-workspace record returns 404. A successful edit returns 200 with the record ID. Question and answer edits record the corresponding update activity. Status, visibility, accepted answers, follow-ups, tags and the record's own sort value stay unchanged. The [Portal reader](../../frontend/architecture/formatted-text.md) handles Markdown in the browser. These routes operate on strings and share the existing workspace authorization rules.
+
 ### Planning and Integrations
 
 The Tenant Portal host composes both modules on port 5002. Authenticated operations require the selected `X-Tenant-Id` and live membership. Only Tenant Public on port 5004 serves the [Gmail notification endpoint](../../integrations/gmail-openai.md#enable-incoming-mail). [MCP](../../integrations/mcp-server.md) shares the same feature services.
@@ -82,10 +94,13 @@ Planning uses a tenant-routed `PlanningDbContext`. Its `planning` schema default
 |---|---|
 | `tasks`, `events` | GET a page, POST a new item |
 | `tasks/{id}`, `events/{id}` | GET, PUT or DELETE with the current revision for changes |
+| `tasks/{id}/description`, `events/{id}/description` | PATCH one occurrence with `{"etag":"<current revision>","description":"- [x] Review"}` |
 | `tasks/{id}/completion`, `events/{id}/completion` | PATCH one occurrence with its etag and completion flag |
 | `tasks/{id}/complete-day` | POST the selected and next dates, list and etag. Check that the next task is open before completing the selected day |
 | `lists` | POST a list. The task page includes available lists and the default Inbox |
 | `activity`, `activity/{id}/notes` | GET filtered history or POST a linked note |
+
+The description PATCH preserves the supplied string including surrounding whitespace and line endings. The limit is 8,192 characters. A change advances the revision and records an update in the owner's activity. The response is 200 with the ID. Read the new etag before the next edit or undo. Other users' records return 404. An edit to the text leaves completion, recurrence, scheduling and reminder delivery unchanged.
 
 Task deadlines are independent of scheduled dates. The dashboard uses the earlier date. Timed events store UTC instants and the original zone. All-day events have an exclusive end date. A recurrence has independent occurrence IDs and a shared series ID. Updating one occurrence leaves the rest unchanged. A stale revision returns 409.
 

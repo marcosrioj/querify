@@ -1,7 +1,7 @@
 import { useClampedPage } from "@/shared/lib/use-clamped-page";
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { useModuleQuery } from "@/domains/modules/query-keys";
+import { useModuleQuery, useModuleWrite } from "@/domains/modules/query-keys";
 import { QueryState } from "@/domains/modules/controls";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
 import { usePortalTimeZone } from "@/domains/settings/settings-hooks";
@@ -108,6 +108,7 @@ export function RecordPage() {
     "/" + kind + "/" + encodeURIComponent(id!),
   );
   const { data: entry } = query;
+  const description = useModuleWrite("planning", "always");
   const back = location.state?.from?.startsWith("/app/planning/")
     ? location.state.from
     : "/app/planning/" + kind;
@@ -250,7 +251,26 @@ export function RecordPage() {
         </CardHeader>
         <CardContent className="min-w-0 text-sm leading-6">
           {entry.description ? (
-            <FormattedText text={entry.description} />
+            <FormattedText
+              key={kind + entry.id}
+              text={entry.description}
+              onSave={
+                entry.readOnly
+                  ? undefined
+                  : async (next) => {
+                      await description.mutateAsync({
+                        method: "PATCH",
+                        path:
+                          "/" +
+                          kind +
+                          "/" +
+                          encodeURIComponent(entry.id) +
+                          "/description",
+                        body: { etag: entry.etag, description: next },
+                      });
+                    }
+              }
+            />
           ) : (
             t("Not provided")
           )}

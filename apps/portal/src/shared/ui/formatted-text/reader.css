@@ -42,6 +42,27 @@
   margin-inline-end: auto;
 }
 
+.reader-tools > .reader-save-state {
+  margin-inline: auto 0;
+  font-weight: 500;
+}
+
+/* Plain headings, quoted code and uneditable tables have no save action. */
+.qf-reader:not(
+    :has(
+      .reader-move,
+      .reader-cell-action,
+      .reader-check input:enabled,
+      .reader-field-value,
+      button time,
+      .reader-inline-edit
+    )
+  )
+  > .reader-tools
+  .reader-save-state[data-hint] {
+  display: none;
+}
+
 .qf-reader [data-slot="button"] {
   max-width: 100%;
   min-height: 1.875rem;
@@ -146,7 +167,7 @@
 }
 
 .reader-check > input,
-.reader-check > p:first-child > input:first-child {
+.reader-check > p:first-of-type > input:first-child {
   appearance: none;
   border: 1px solid var(--muted-foreground);
   border-radius: 0.25rem;

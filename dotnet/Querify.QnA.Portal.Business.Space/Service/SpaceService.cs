@@ -7,6 +7,7 @@ using Querify.QnA.Portal.Business.Space.Commands.CreateSpace;
 using Querify.QnA.Portal.Business.Space.Commands.DeleteSpace;
 using Querify.QnA.Portal.Business.Space.Commands.RemoveCuratedSource;
 using Querify.QnA.Portal.Business.Space.Commands.RemoveTag;
+using Querify.QnA.Portal.Business.Space.Commands.UpdateSpaceText;
 using Querify.QnA.Portal.Business.Space.Commands.UpdateSpace;
 using Querify.QnA.Portal.Business.Space.Queries.GetSpace;
 using Querify.QnA.Portal.Business.Space.Queries.GetSpaceList;
@@ -38,6 +39,12 @@ public sealed class SpaceService(IMediator mediator) : ISpaceService
     {
         ArgumentNullException.ThrowIfNull(dto);
         return mediator.Send(new SpacesUpdateSpaceCommand { Id = id, Request = dto }, token);
+    }
+
+    public Task<Guid> UpdateText(Guid id, SpaceTextUpdateRequestDto dto, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        return mediator.Send(new UpdateSpaceTextCommand(id, dto), token);
     }
 
     public Task Delete(Guid id, CancellationToken token)

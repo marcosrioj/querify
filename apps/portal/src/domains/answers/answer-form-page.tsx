@@ -485,7 +485,16 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
                       rows={8}
                       description="The full guidance, including steps, caveats, and nuance."
                     />
-                    <TextPreview label="Body" text={setupValues.body ?? ""} />
+                    <TextPreview
+                      label="Body"
+                      text={setupValues.body ?? ""}
+                      onChange={(value) =>
+                        form.setValue("body", value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                    />
                   </div>
                   <FormSectionHeading
                     title="Follow-up questions"
@@ -606,6 +615,12 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
                       <TextPreview
                         label="Context note"
                         text={setupValues.contextNote ?? ""}
+                        onChange={(value) =>
+                          form.setValue("contextNote", value, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
                       />
                     </div>
                   </div>

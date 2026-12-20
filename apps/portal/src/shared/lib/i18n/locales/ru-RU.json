@@ -1159,5 +1159,21 @@
   "Required to save your profile.": "Обязательное поле для сохранения профиля.",
   "Use the language saved on this device, then the browser language, then English.": "Сначала использовать язык, сохранённый на устройстве, затем язык браузера, затем английский.",
   "Use up to {count} characters.": "Допустимое количество символов — до {count}.",
-  "Space generation failed.": "Не удалось сгенерировать пространство."
+  "Space generation failed.": "Не удалось сгенерировать пространство.",
+  "Undo": "Отменить изменение",
+  "Saving…": "Сохранение…",
+  "Changes save automatically.": "Изменения сохраняются автоматически.",
+  "Move up": "Переместить вверх",
+  "Move down": "Переместить вниз",
+  "Drag to reorder": "Перетащите для изменения порядка",
+  "Checklist progress": "Прогресс по контрольному списку",
+  "Edit date": "Изменить дату",
+  "Edit field": "Изменить поле",
+  "Filter rows": "Фильтровать строки",
+  "Save order": "Сохранить порядок",
+  "Edit cell": "Изменить ячейку",
+  "Add row": "Добавить строку",
+  "Delete row": "Удалить строку",
+  "Delete this row?": "Удалить эту строку?",
+  "Column {number}": "Столбец {number}"
 }

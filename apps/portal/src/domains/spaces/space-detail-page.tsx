@@ -81,7 +81,8 @@ import {
   SidebarSummarySkeleton,
   Textarea,
 } from "@/shared/ui";
-import { FormattedText, TextPreview } from "@/shared/ui/formatted-text";
+import { RecordText } from "@/domains/qna/record-text";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   ActivityKindBadge,
@@ -583,7 +584,12 @@ export function SpaceDetailPage() {
                     description:
                       "Explain what the space covers and when teams should route content here.",
                     value: spaceQuery.data.summary ? (
-                      <FormattedText text={spaceQuery.data.summary} />
+                      <RecordText
+                        kind="space"
+                        field="summary"
+                        id={spaceQuery.data.id}
+                        text={spaceQuery.data.summary}
+                      />
                     ) : (
                       translateText("No summary provided.")
                     ),
@@ -1032,7 +1038,10 @@ export function SpaceDetailPage() {
                             aria-label={translateText("Question summary")}
                             rows={3}
                           />
-                          <TextPreview text={newQuestionSummary} />
+                          <TextPreview
+                            text={newQuestionSummary}
+                            onChange={setNewQuestionSummary}
+                          />
                         </div>
                         {!newQuestionText.success && (
                           <p role="alert" className="text-sm text-destructive">

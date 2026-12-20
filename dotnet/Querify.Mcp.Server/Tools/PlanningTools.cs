@@ -55,7 +55,7 @@ internal sealed class PlanningTools(ITaskItemService tasks, ICalendarService eve
 
     [McpServerTool(Name = "task_create", ReadOnly = false, Destructive = false, OpenWorld = false)]
     [Description("Create a local task. Choose a list from tasks_list (inbox for Inbox). dueDate is the scheduled date or null. " +
-        "deadline is separate. Use parentId for subtasks. For task.description, consider numbered steps or a read-only checklist. " +
+        "deadline is separate. Use parentId for subtasks. For task.description, consider numbered steps or a checklist. " +
         ContentGuidance.NewText)]
     public Task<Guid> CreateTask(TaskCreateRequestDto task, [Description(McpInvocation.DetailHint)] string detail,
         CancellationToken ct) => tasks.Create(task, ct, "mcp", detail);
@@ -63,7 +63,8 @@ internal sealed class PlanningTools(ITaskItemService tasks, ICalendarService eve
     [McpServerTool(Name = "task_update", ReadOnly = false, Destructive = true, OpenWorld = false)]
     [Description("Edit a task from tasks_list using its latest etag and original listId. Preserve unchanged values. " +
         "A null dueDate clears the schedule. Use clearDeadline to remove the deadline. " +
-        "For new actions in task.description, consider a read-only checklist. " + ContentGuidance.EditText)]
+        "For new actions in task.description, consider a checklist. Checking an item does not complete the task. " +
+        ContentGuidance.EditText)]
     public Task<Guid> UpdateTask(Guid id, TaskUpdateRequestDto task, [Description(McpInvocation.DetailHint)] string detail,
         CancellationToken ct) => tasks.Update(id, task, ct, "mcp", detail);
 

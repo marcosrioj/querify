@@ -9,6 +9,7 @@ public interface IAnswerService
     Task Delete(Guid id, CancellationToken token);
     Task<PagedResultDto<AnswerDto>> GetAll(AnswerGetAllRequestDto requestDto, CancellationToken token);
     Task<AnswerDto> GetById(Guid id, CancellationToken token);
+    Task<Guid> UpdateText(Guid id, AnswerTextUpdateRequestDto dto, CancellationToken token);
     Task<Guid> Update(Guid id, AnswerUpdateRequestDto dto, CancellationToken token);
     Task<Guid> Activate(Guid id, CancellationToken token);
     Task<Guid> Archive(Guid id, CancellationToken token);

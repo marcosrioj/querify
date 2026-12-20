@@ -16,6 +16,10 @@ const ERROR_MESSAGES: Array<{
   message: string;
 }> = [
   {
+    pattern: /^Check the text field and length\.$/,
+    message: "The submitted data is invalid.",
+  },
+  {
     pattern: /^(invalid_google_client|google_unconfigured|google_reconnect)$/,
     message: "Check the Google client ID and secret.",
   },
