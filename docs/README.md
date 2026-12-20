@@ -18,8 +18,9 @@ These guides apply across the entire repository, regardless of whether the work 
 Documents for understanding what the product does, why each module exists, and where behavioral ownership lives. Read this before making decisions about which module should own a new behavior.
 
 - [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) — module split (Tenant, QnA, Planning, Integrations), value proposition, ownership rules, cross-module handoff model, and business flows.
+- [Gmail setup for users](business/gmail.md) — connect your mailbox in the selected workspace and verify incoming notifications.
 
-> This document is written in Portuguese (pt-BR). It describes the product domain, not the technical implementation.
+> Business and user guides are written in Brazilian Portuguese (pt-BR).
 
 ---
 

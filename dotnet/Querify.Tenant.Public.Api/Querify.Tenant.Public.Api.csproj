@@ -16,6 +16,7 @@
         <ProjectReference Include="..\Querify.Common.Infrastructure.Mvc\Querify.Common.Infrastructure.Mvc.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Sentry\Querify.Common.Infrastructure.Sentry.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Swagger\Querify.Common.Infrastructure.Swagger.csproj"/>
+        <ProjectReference Include="..\Querify.Integrations.Public.Business.Mail\Querify.Integrations.Public.Business.Mail.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.Public.Business.Billing\Querify.Tenant.Public.Business.Billing.csproj"/>
     </ItemGroup>
 

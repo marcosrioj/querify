@@ -1,4 +1,4 @@
-using Querify.Integrations.Portal.Business.Mail.Abstractions;
+using Querify.Integrations.Portal.Business.Mail.Google;
 using Querify.Integrations.Portal.Business.Mail.Sync;
 using Querify.Models.Integrations.Dtos.Mail;
 using MediatR;
@@ -6,7 +6,7 @@ using MediatR;
 namespace Querify.Integrations.Portal.Business.Mail.Queries.GetMailStatus;
 
 internal sealed class GetMailStatusQueryHandler(
-    IGoogleMailCredentials credentials,
+    GoogleMailCredentials credentials,
     MailStore store,
     TimeProvider clock
 ) : IRequestHandler<GetMailStatusQuery, MailStatusDto>
@@ -15,8 +15,9 @@ internal sealed class GetMailStatusQueryHandler(
     {
         var account = credentials.Account();
         var state = store.Read();
-        var endpoint = account == null ? null : store.Push;
-        var changed = state.Subscription != null && state.ConfiguredEndpoint != endpoint;
+        var clientId = credentials.ClientId;
+        var endpoint = clientId == null ? null : store.Push(state);
+        var changed = state.Subscription != null && (endpoint == null || state.ConfiguredEndpoint != endpoint);
         var watching =
             state.WatchEmail != null
             && state.HistoryId != null
@@ -26,7 +27,7 @@ internal sealed class GetMailStatusQueryHandler(
             new MailStatusDto(
                 account != null,
                 account,
-                endpoint != null && !changed
+                account != null && endpoint != null && !changed
                     && state.Topic != null
                     && state.Subscription != null
                     && state.ServiceAccount != null,
@@ -56,7 +57,11 @@ internal sealed class GetMailStatusQueryHandler(
                 account != null && credentials.CanModify(),
                 changed,
                 changed ? null : state.LastPushUtc,
-                changed ? null : state.VerificationRequestedUtc
+                changed ? null : state.VerificationRequestedUtc,
+                clientId ?? credentials.GrantClientId,
+                clientId != null,
+                state.PushOrigin,
+                credentials.RedirectUri
             )
         );
     }

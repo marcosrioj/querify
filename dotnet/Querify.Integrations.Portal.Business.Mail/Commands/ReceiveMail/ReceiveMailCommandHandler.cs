@@ -37,7 +37,7 @@ internal sealed class ReceiveMailCommandHandler(
     {
         var (user, settings) = await vault.Subscription<MailState>(
             command.TenantId, command.Id, MailStore.Key, ct);
-        if (store.Endpoint(command.TenantId, command.Id) is not { } audience ||
+        if (MailStore.Endpoint(settings.PushOrigin, command.TenantId, command.Id) is not { } audience ||
             settings.ConfiguredEndpoint != audience || settings.ServiceAccount == null ||
             settings.Subscription == null || command.Request.Subscription != settings.Subscription)
             throw new ApiErrorException("invalid_origin", 403);
@@ -49,8 +49,9 @@ internal sealed class ReceiveMailCommandHandler(
         using var session = await identity.Begin(command.TenantId, user, ct);
         await vault.Open(ct);
         var current = store.Read();
-        if (vault.Id(MailStore.Key) != command.Id || current.Subscription != settings.Subscription ||
-            current.ConfiguredEndpoint != audience || current.ServiceAccount != settings.ServiceAccount)
+        if (vault.Id(MailStore.Key) != command.Id || store.Push(current) != audience ||
+            current.ConfiguredEndpoint != audience || current.Subscription != settings.Subscription ||
+            current.ServiceAccount != settings.ServiceAccount)
             throw new ApiErrorException("invalid_origin", 403);
         if (!notice.EmailAddress.Equals(credentials.Account(), StringComparison.OrdinalIgnoreCase))
             return true;

@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bell, Copy, RefreshCw } from "lucide-react";
+import { Bell, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useModuleQuery, useModuleWrite } from "@/domains/modules/query-keys";
 import { Field, QueryState } from "@/domains/modules/controls";
@@ -23,80 +23,21 @@ import {
   SearchSelect,
   Switch,
 } from "@/shared/ui";
-import { useTenant } from "@/platform/tenant/use-tenant";
-import { Connect, Disconnect, IntegrationLayout } from "./connections";
+import { useAuth } from "@/platform/auth/use-auth";
+import { GoogleSettings, PushEndpoint } from "./google";
+import { routeFor } from "./oauth";
+import {
+  Connect,
+  CopyConnection,
+  Disconnect,
+  IntegrationLayout,
+} from "./connections";
 import { aiLabels } from "./types";
 import { awaitingPush, pushPollInterval } from "./push";
 import type { AiStatus, MailStatus, MailSettings } from "./types";
 import type { TaskPage } from "@/domains/planning/types";
 
 const zones = getTimeZoneOptions();
-
-function PushEndpoint({ status }: { status: MailStatus }) {
-  const { currentTenant } = useTenant();
-  const { t } = usePortalI18n();
-  const input = useRef<HTMLInputElement>(null);
-  const url = status.pushEndpoint;
-  if (!url)
-    return (
-      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        {status.connected
-          ? t(
-              "Set a public HTTPS address for Integrations__Google__PushOrigin to receive notifications.",
-            )
-          : t("Connect Gmail to get the push URL.")}
-      </p>
-    );
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t("Copied"));
-    } catch {
-      input.current?.focus();
-      input.current?.select();
-      toast.info(t("Copy the selected URL manually."));
-    }
-  };
-  return (
-    <div className="grid min-w-0 gap-2 text-sm">
-      <p className="break-words [overflow-wrap:anywhere]">
-        {currentTenant?.name} · <bdi>{status.email}</bdi>
-      </p>
-      {status.pushEndpointChanged && (
-        <p role="alert" className="font-medium">
-          {t(
-            "The URL changed. Update the endpoint and audience in Pub/Sub, save here, then renew notifications.",
-          )}
-        </p>
-      )}
-      <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-        <Field label="Push endpoint" hint="Google Cloud Pub/Sub">
-          <Input
-            ref={input}
-            readOnly
-            dir="ltr"
-            value={url}
-            onFocus={(e) => e.target.select()}
-          />
-        </Field>
-        <Button variant="outline" onClick={copy}>
-          <Copy />
-          {t("Copy")}
-        </Button>
-      </div>
-      <p>
-        {t(
-          "Use this URL for both the push endpoint and the OIDC audience in Google Cloud Pub/Sub.",
-        )}
-      </p>
-      <p className="text-muted-foreground">
-        {t(
-          "For the same mailbox, use one topic and a separate subscription for each workspace. Sorting in multiple workspaces may duplicate charges.",
-        )}
-      </p>
-    </div>
-  );
-}
 
 function Settings({ status }: { status: MailStatus }) {
   const { t } = usePortalI18n();
@@ -143,7 +84,7 @@ function Settings({ status }: { status: MailStatus }) {
   const cannotSave =
     edit.isPending ||
     partial ||
-    (provided > 0 && !status.connected) ||
+    (provided > 0 && (!status.connected || !status.pushEndpoint)) ||
     (draft.triageEnabled && !status.triageEnabled && !ai?.ready);
   return (
     <>
@@ -372,12 +313,21 @@ export function Gmail() {
     pushPollInterval,
   );
   const status = query.data;
+  const { user } = useAuth();
   return (
     <IntegrationLayout provider="mail">
       {!status ? (
         <QueryState query={query} />
       ) : (
-        <>
+        <GoogleSettings
+          key={JSON.stringify([
+            user?.id,
+            status.googleClientId,
+            status.googleClientSecretSet,
+            status.pushOrigin,
+          ])}
+          status={status}
+        >
           <Card>
             <CardHeader>
               <CardTitle>Gmail</CardTitle>
@@ -393,7 +343,13 @@ export function Gmail() {
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                <Connect provider="mail" />
+                <Connect
+                  provider="mail"
+                  disabled={
+                    status.googleRedirectUri !==
+                    window.location.origin + routeFor("mail")
+                  }
+                />
                 {status.connected && (
                   <Disconnect path="/mail" label={status.email ?? "Gmail"} />
                 )}
@@ -408,22 +364,34 @@ export function Gmail() {
                   />
                 </Button>
               </div>
+              <CopyConnection provider="mail" />
             </CardContent>
           </Card>
-          <Settings
-            key={JSON.stringify([
-              status.email,
-              status.pushEndpoint,
-              status.topic,
-              status.subscription,
-              status.serviceAccount,
-              status.taskListId,
-              status.zone,
-              status.triageEnabled,
-            ])}
-            status={status}
-          />
-        </>
+          {status.connected && (status.pushEndpoint || status.topic) ? (
+            <Settings
+              key={JSON.stringify([
+                status.email,
+                status.pushEndpoint,
+                status.topic,
+                status.subscription,
+                status.serviceAccount,
+                status.taskListId,
+                status.zone,
+                status.triageEnabled,
+              ])}
+              status={status}
+            />
+          ) : status.pushEndpoint ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Google Cloud Pub/Sub</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <PushEndpoint status={status} />
+              </CardContent>
+            </Card>
+          ) : null}
+        </GoogleSettings>
       )}
     </IntegrationLayout>
   );

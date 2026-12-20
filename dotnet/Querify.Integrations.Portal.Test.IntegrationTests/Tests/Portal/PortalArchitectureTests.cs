@@ -197,11 +197,10 @@ public sealed class PortalArchitectureTests
             }
 
             Add("api/integrations/mail", "GET DELETE");
+            Add("api/integrations/mail/google", "PUT DELETE");
             Add("api/integrations/mail/watch", "POST DELETE");
             foreach (var name in new[] { "messages", "callback", "connect" })
                 Add($"api/integrations/mail/{name}", "POST");
-            // Pub/Sub must pass the Google identity check independently of Portal authentication.
-            Add("api/integrations/mail/push/{tenantId:guid}/{id:guid}", "POST", "anonymous");
             Add("api/integrations/openai", "GET");
             Add("api/integrations/openai/models", "GET");
             Add("api/integrations/openai/platform/key", "PUT DELETE");

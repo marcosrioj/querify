@@ -27,5 +27,9 @@ public sealed record MailStatusDto(
     bool CanModify,
     bool PushEndpointChanged,
     DateTimeOffset? LastPushUtc,
-    DateTimeOffset? VerificationRequestedUtc
+    DateTimeOffset? VerificationRequestedUtc,
+    string? GoogleClientId,
+    bool GoogleClientSecretSet,
+    string? PushOrigin,
+    string? GoogleRedirectUri
 );

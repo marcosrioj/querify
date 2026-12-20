@@ -239,12 +239,14 @@ public sealed partial class TenantPortalHttpTests
         Check($"{Billing}/invoices", "get", true);
         Check(Tasks, "get", true);
         Check(Mail, "get", true);
+        Check(Mail + "/google", "put", true);
+        Check(Mail + "/google", "delete", true);
         Check(Profile, "get", false);
         Check(Profile, "put", false);
         Check($"{Workspaces}/get-all", "get", false);
         Check($"{Workspaces}/create", "post", false);
         Check("/version", "get", false);
-        Check(Mail + "/push/{tenantId}/{id}", "post", false);
+        Assert.False(paths.TryGetProperty(Mail + "/push/{tenantId}/{id}", out _));
         Assert.DoesNotContain("ContextHeader", document.GetRawText());
 
         void Check(string path, string method, bool required)

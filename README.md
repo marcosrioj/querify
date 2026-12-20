@@ -57,7 +57,7 @@ Choose **2** in Seed. Start each needed host separately with `dotnet run --proje
 |---|---|---|
 | `Querify.Tenant.BackOffice.Api` | Global tenant and user administration | 5000 |
 | `Querify.Tenant.Portal.Api` | Workspace, profile, billing, Planning and Integrations | 5002 |
-| `Querify.Tenant.Public.Api` | Stripe webhook ingress | 5004 |
+| `Querify.Tenant.Public.Api` | Stripe webhooks and Gmail push notifications | 5004 |
 | `Querify.QnA.Portal.Api` | Workspace QnA and SignalR notifications | 5010 |
 | `Querify.QnA.Public.Api` | Public QnA, votes and feedback | 5020 |
 | `Querify.QnA.Worker.Api` | Upload verification and expiry | No HTTP listener |
@@ -77,8 +77,8 @@ npm run dev
 - Both Portal APIs validate Auth0 bearer tokens and require one `X-Tenant-Id` by default. They check active membership on every workspace request. Invalid headers return 400. Unavailable workspaces return the same 403.
 - Profile, workspace discovery, creation and `/version` use account access without a workspace header. Use `POST /api/tenant/tenants/create` to become the owner of a new workspace or `POST /api/tenant/tenants/update` as the selected workspace's owner. Both accept only `name` and `edition`. See the [access table](docs/backend/architecture/dotnet-backend-overview.md).
 - Verify [token lifetimes and browser policy](docs/frontend/tools/portal-runtime.md#production-token-and-browser-checks) before deploying the Portal.
-- Public QnA requests use `X-Client-Key`. Stripe ingress validates the provider signature.
+- Public QnA requests use `X-Client-Key`. Tenant Public verifies Stripe signatures and Google Pub/Sub identity tokens.
 - Error reporting is opt-in. Only production API hosts with an external `Sentry__Dsn` register Sentry. Reports keep exception types and code locations. Request content, user context, breadcrumbs, traces and profiling are disabled.
 - Trace export requires `OpenTelemetry__Otlp__Endpoint` or the Compose override `OTEL_EXPORTER_OTLP_ENDPOINT`. New traces use 10% sampling.
-- See [Gmail and OpenAI](docs/integrations/gmail-openai.md) for credential management, push delivery and classification.
+- Each user sets up [Gmail](docs/integrations/gmail-openai.md#connect-gmail) in **Integrations → Gmail** for the selected workspace. The Portal generates a unique push URL for that user and workspace. See the [step-by-step guide in Brazilian Portuguese](docs/business/gmail.md).
 - See the [documentation index](docs/README.md), [execution guide](docs/execution-guide.md), [backend tests](docs/backend/testing/integration-testing-strategy.md) and [Portal validation](docs/frontend/testing/validation-guide.md) before contributing.

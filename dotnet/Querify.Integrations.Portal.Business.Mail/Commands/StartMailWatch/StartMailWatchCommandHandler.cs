@@ -20,7 +20,7 @@ internal sealed class StartMailWatchCommandHandler(
     {
         var settings = store.Read();
         if (
-            store.Push is not { } endpoint
+            store.Push(settings) is not { } endpoint
             || settings.ConfiguredEndpoint != endpoint
             || settings.Topic == null
             || settings.Subscription == null

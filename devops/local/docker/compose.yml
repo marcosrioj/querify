@@ -15,9 +15,6 @@ x-auth: &auth
 
 x-integrations: &integrations
   Integrations__PortalOrigin: ${Integrations__PortalOrigin:-http://localhost:5500}
-  Integrations__Google__ClientId: ${Integrations__Google__ClientId:-}
-  Integrations__Google__ClientSecret: ${Integrations__Google__ClientSecret:-}
-  Integrations__Google__PushOrigin: ${Integrations__Google__PushOrigin:-}
 
 x-storage: &storage
   MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}

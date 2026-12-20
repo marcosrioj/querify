@@ -6,13 +6,7 @@ import { useModuleWrite } from "@/domains/modules/query-keys";
 import { Field } from "@/domains/modules/controls";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
 import { PageHeader, SettingsLayout } from "@/shared/layout/page-layouts";
-import {
-  Button,
-  Card,
-  CardContent,
-  ConfirmAction,
-  SearchSelect,
-} from "@/shared/ui";
+import { Button, ConfirmAction, SearchSelect } from "@/shared/ui";
 import { aiLabels, type AiProvider, type Provider } from "./types";
 import { pathFor, redirect, routeFor, takeCallback } from "./oauth";
 
@@ -27,7 +21,7 @@ export function IntegrationLayout({
   children,
 }: PropsWithChildren<{ provider: Provider | "mcp" }>) {
   const { t } = usePortalI18n();
-  const { currentTenantId, tenants } = useTenant();
+  const { currentTenantId } = useTenant();
   const { mutate, isPending } = useModuleWrite("integrations");
   useEffect(() => {
     if (!currentTenantId || provider === "mcp") return;
@@ -50,24 +44,23 @@ export function IntegrationLayout({
     >
       {isPending && <p role="status">{t("Pending")}</p>}
       {children}
-      {provider === "mail" && tenants.length > 1 && (
-        <Card>
-          <CardContent className="p-5">
-            <CopyConnection provider="mail" />
-          </CardContent>
-        </Card>
-      )}
     </SettingsLayout>
   );
 }
 
-export function Connect({ provider }: { provider: Provider }) {
+export function Connect({
+  provider,
+  disabled,
+}: {
+  provider: Provider;
+  disabled?: boolean;
+}) {
   const { t } = usePortalI18n();
   const { currentTenantId } = useTenant();
   const write = useModuleWrite("integrations");
   return (
     <Button
-      disabled={write.isPending}
+      disabled={disabled || write.isPending}
       onClick={() =>
         write.mutate(
           { path: pathFor(provider) + "/connect", method: "POST" },
@@ -125,7 +118,11 @@ export function CopyConnection(
     <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <Field
         label={title}
-        hint="Credentials are encrypted at rest and are never returned by the API."
+        hint={
+          props.provider === "mail"
+            ? "Use the same client ID in both workspaces to copy a connection."
+            : "Credentials are encrypted at rest and are never returned by the API."
+        }
       >
         <SearchSelect
           placeholder="Select workspace"

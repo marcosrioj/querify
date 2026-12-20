@@ -1,19 +1,25 @@
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
+using Querify.Common.Infrastructure.Core.Constants;
 using System.Net;
 
 namespace Querify.Tenant.Public.Api.Infrastructure;
 
-public sealed class TenantPublicSessionService : ISessionService
+public sealed class TenantPublicSessionService(IHttpContextAccessor accessor) : ISessionService
 {
+    // Only a verified delivery can establish the owner. Public headers never select a workspace.
     public Guid GetTenantId()
     {
+        if (accessor.HttpContext?.Items[TenantContextKeys.TenantIdItemKey] is Guid tenantId &&
+            tenantId != Guid.Empty && GetUserId() != Guid.Empty)
+            return tenantId;
         throw new ApiErrorException(
-            "Tenant session context is not available in Querify.Tenant.Public.Api. Public billing ingress must not depend on request-bound tenant headers.",
+            "A verified workspace session is required.",
             (int)HttpStatusCode.InternalServerError);
     }
 
-    public Guid GetUserId() => Guid.Empty;
+    public Guid GetUserId() => accessor.HttpContext?.Items[TenantContextKeys.UserIdItemKey] is Guid userId
+        ? userId : Guid.Empty;
 
     public string? GetUserName() => "public";
 }

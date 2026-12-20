@@ -21,7 +21,7 @@ Follow the [solution and namespace layout](repository-rules.md#solution-and-name
 | Tenant and User | `TenantDbContext` owns users, workspaces, memberships, module routes, public client keys, billing, entitlements, inbox and outbox. | Tenant Portal, BackOffice and Public APIs. The optional Tenant worker processes queues. |
 | QnA | `QnADbContext` owns workspace knowledge, sources, generation runs, links, workflow, signals and activity. Object storage holds files. | QnA Portal and Public APIs. The QnA worker verifies uploads and expires abandoned intents. |
 | Planning | `PlanningDbContext` owns personal task lists, occurrences, calendars and activity. | Tenant Portal API and the shared MCP adapter. |
-| Integrations | `IntegrationsDbContext` owns user and workspace credentials, provider registrations, subscriptions and triage settings. | Tenant Portal API receives Gmail push deliveries. MCP reuses the authorized provider services. |
+| Integrations | `IntegrationsDbContext` owns user and workspace credentials, provider registrations, subscriptions and triage settings. | Tenant Portal API manages personal OAuth settings. Tenant Public API receives Gmail pushes. MCP reuses the authorized provider services. |
 
 Tenant and User share a control plane. The same user can hold different membership roles in different workspaces. Product data uses the authenticated workspace ID. Planning and Integrations also require the authenticated user ID. A module selects the store and business rules for an operation. It does not create another workspace identity.
 

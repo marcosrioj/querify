@@ -7,5 +7,5 @@ internal sealed class DisconnectGmailCommandHandler(GoogleMailCredentials accoun
     : IRequestHandler<DisconnectGmailCommand, bool>
 {
     public Task<bool> Handle(DisconnectGmailCommand command, CancellationToken ct) =>
-        Task.FromResult(account.Disconnect());
+        Task.FromResult(account.Disconnect(command.RemoveGoogle));
 }

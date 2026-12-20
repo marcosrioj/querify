@@ -57,6 +57,11 @@ server {
         proxy_set_header Authorization "";
     }
 
+    # Signed Pub/Sub requests go to Tenant Public, including the original path and bearer token.
+    location ^~ /api/integrations/mail/push/ {
+        proxy_pass http://127.0.0.1:${TENANT_PUBLIC_PORT};
+    }
+
     location ~ ^/api/(tenant|user|planning|integrations)/ {
         proxy_pass http://127.0.0.1:${TENANT_PORTAL_PORT};
     }

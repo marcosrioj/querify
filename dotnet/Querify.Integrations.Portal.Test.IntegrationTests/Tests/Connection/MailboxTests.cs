@@ -35,8 +35,11 @@ public sealed class MailboxTests : IDisposable
         fixture.Dispose();
     }
 
-    private async Task Connect() =>
+    private async Task Connect()
+    {
+        await mail.ConfigureGoogle(IntegrationFixture.Google, default);
         Assert.True(await mail.CompleteGmail(await IntegrationFlowTests.Begin(mail), default));
+    }
 
     private async Task<HttpResponseMessage> Respond(HttpRequestMessage request, CancellationToken token)
     {

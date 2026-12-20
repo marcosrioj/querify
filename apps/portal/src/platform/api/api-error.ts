@@ -16,6 +16,19 @@ const ERROR_MESSAGES: Array<{
   message: string;
 }> = [
   {
+    pattern: /^(invalid_google_client|google_unconfigured|google_reconnect)$/,
+    message: "Check the Google client ID and secret.",
+  },
+  {
+    pattern: /^invalid_google_push_origin$/,
+    message:
+      "Use a public HTTPS base URL without the push route, credentials, query or fragment.",
+  },
+  {
+    pattern: /^google_client_mismatch$/,
+    message: "Use the same client ID in both workspaces to copy a connection.",
+  },
+  {
     pattern: /^mail_subscription_in_use$/,
     message:
       "This subscription is already in use. Create a separate subscription for this workspace.",

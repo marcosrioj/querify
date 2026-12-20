@@ -137,7 +137,7 @@ public sealed partial class TenantPortalHttpTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task MailPushRequiresBothRouteIdsAndNeverAcceptsAPortalIdentityAsGoogle()
+    public async Task MailPushIsNotExposedByThePortal()
     {
         var envelope = new { subscription = "projects/sample/subscriptions/one", message = new { data = "e30=" } };
         var profile = Guid.NewGuid();
@@ -145,8 +145,49 @@ public sealed partial class TenantPortalHttpTests : IAsyncLifetime
         using var member = Client(owner, workspace);
         var route = $"{Mail}/push/{workspace}/{profile}";
         Assert.Equal(HttpStatusCode.NotFound, (await google.PostAsJsonAsync($"{Mail}/push/{profile}", envelope)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await google.PostAsJsonAsync(route, envelope)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsJsonAsync(route, envelope)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await google.PostAsJsonAsync(route, envelope)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await member.PostAsJsonAsync(route, envelope)).StatusCode);
+    }
+
+    [Fact]
+    public async Task GoogleSettingsArePrivateToEachMemberAndWorkspaceEvenBeforeAuthorization()
+    {
+        var settings = new GoogleSettingsRequestDto("123-test.apps.googleusercontent.com",
+            "synthetic-client-secret", "https://public.example.test/gateway");
+        var endpoint = Mail + "/google";
+        using var noTenant = Client(owner, null);
+        using var forbidden = Client(colleague, alternate);
+        Assert.Equal(HttpStatusCode.BadRequest, (await noTenant.PutAsJsonAsync(endpoint, settings)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await forbidden.PutAsJsonAsync(endpoint, settings)).StatusCode);
+
+        var routes = new HashSet<Guid>();
+        foreach (var (user, tenant) in new[] { (owner, workspace), (colleague, workspace), (owner, alternate) })
+        {
+            using var client = Client(user, tenant);
+            var empty = await client.GetFromJsonAsync<MailStatusDto>(Mail);
+            Assert.Null(empty!.GoogleClientId);
+            Assert.False(empty.GoogleClientSecretSet);
+            Assert.Null(empty.PushOrigin);
+            Assert.Null(empty.PushEndpoint);
+            using var saved = await client.PutAsJsonAsync(endpoint, settings);
+            Assert.True(await saved.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<bool>());
+            using var response = await client.GetAsync(Mail);
+            Assert.DoesNotContain(settings.ClientSecret!, await response.Content.ReadAsStringAsync());
+            var status = await response.Content.ReadFromJsonAsync<MailStatusDto>();
+            Assert.False(status!.Connected);
+            Assert.Equal(settings.ClientId, status.GoogleClientId);
+            Assert.True(status.GoogleClientSecretSet);
+            Assert.Equal(settings.PushOrigin, status.PushOrigin);
+            Assert.StartsWith($"{settings.PushOrigin}{Mail}/push/{tenant:D}/", status.PushEndpoint!);
+            var id = Guid.Parse(status.PushEndpoint!.Split('/').Last());
+            Assert.NotEqual(user, id);
+            Assert.True(routes.Add(id));
+        }
+        using var member = Client(colleague, workspace);
+        using var primary = Client(owner, workspace);
+        Assert.Equal(HttpStatusCode.OK, (await member.DeleteAsync(endpoint)).StatusCode);
+        Assert.False((await member.GetFromJsonAsync<MailStatusDto>(Mail))!.GoogleClientSecretSet);
+        Assert.True((await primary.GetFromJsonAsync<MailStatusDto>(Mail))!.GoogleClientSecretSet);
     }
 
     [Fact]

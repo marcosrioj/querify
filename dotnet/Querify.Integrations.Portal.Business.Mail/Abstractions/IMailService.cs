@@ -6,6 +6,8 @@ namespace Querify.Integrations.Portal.Business.Mail.Abstractions;
 public interface IMailService
 {
     Task<MailStatusDto> Status(CancellationToken ct);
+    Task<bool> ConfigureGoogle(GoogleSettingsRequestDto request, CancellationToken ct);
+    Task<bool> RemoveGoogle(CancellationToken ct);
     Task<string> SendMessage(MailSendRequestDto request, CancellationToken ct);
     Task<bool> Configure(MailSettingsRequestDto request, CancellationToken ct);
     Task<bool> Watch(CancellationToken ct);

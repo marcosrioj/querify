@@ -69,7 +69,7 @@ Use `dotnet run --project dotnet/<project>` natively. The corresponding Compose 
 |---|---|---|
 | `Querify.Tenant.BackOffice.Api` | 5000 | Administrative operations |
 | `Querify.Tenant.Portal.Api` | 5002 | User, tenant, billing, Planning and Integrations |
-| `Querify.Tenant.Public.Api` | 5004 | Stripe webhook intake |
+| `Querify.Tenant.Public.Api` | 5004 | Stripe webhook and Gmail push intake |
 | `Querify.QnA.Portal.Api` | 5010 | QnA authoring, upload intents and SignalR |
 | `Querify.QnA.Public.Api` | 5020 | Published content with `X-Client-Key` |
 | `Querify.QnA.Worker.Api` | None | RabbitMQ consumer and pending upload expiry |
@@ -81,6 +81,7 @@ The Portal runs at `http://localhost:5500`. For Swagger sign-in, register `http:
 ## Optional services
 
 - Add `--profile mcp` for the MCP server. Set `VITE_AUTH0_DOMAIN` and `VITE_MCP_URL` for Compose. For native MCP configure `ConnectionStrings__TenantDb`, `JwtAuthentication__Authority` and `JwtAuthentication__Audience` explicitly. See [MCP operator setup](../../integrations/mcp-server.md#operator-setup). Write tools require `McpServer__EnableWriteTools=true` and corresponding authorization. Follow [Gmail and OpenAI](../../integrations/gmail-openai.md) for provider setup.
+- Set up Gmail in **Integrations → Gmail** per user and workspace. To [test signed delivery](../../integrations/gmail-openai.md#enable-incoming-mail), route the public HTTPS push path to Tenant Public on port 5004, preserving the path and `Authorization` header. Compose binds to loopback. Supply a reachable HTTPS gateway or tunnel for external delivery.
 - Add `--profile tenant-worker` for the [Tenant worker](../architecture/querify-tenant-worker.md). Its Compose configuration enables billing intake processing by default. Configure `TenantPublic__Billing__Stripe__WebhookSecret` on Tenant Public API for webhook verification.
 - For local Querify system notifications, enable `PLANNING_EMAIL_REMINDERS_ENABLED=true` and add both `--profile tenant-worker` and `--profile smtp`. Set `BILLING_WEBHOOK_INBOX_ENABLED=false` for reminders alone. SMTP4Dev accepts mail on port 1025 and shows it at `http://localhost:4590`. Schedule an email reminder with a test account and check that the recipient is that account's Querify address. The local sink can display notifications for every workspace, so use synthetic data. Personal Gmail messages use the Gmail API independently.
 - Set `OTEL_EXPORTER_OTLP_ENDPOINT` for QnA Portal and worker telemetry only when a collector is available.

@@ -4,9 +4,12 @@ using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Common.Infrastructure.MediatR.Extensions;
 using Querify.Common.Infrastructure.Mvc.Filters;
 using Querify.Common.Infrastructure.Sentry.Extensions;
+using Querify.Common.Infrastructure.Swagger.Controller;
 using Querify.Common.Infrastructure.Swagger.Extensions;
+using Querify.Integrations.Public.Business.Mail.Controllers;
 using Querify.Tenant.Public.Api.Extensions;
 using Querify.Tenant.Public.Api.Infrastructure;
+using Querify.Tenant.Public.Business.Billing.Controllers;
 
 namespace Querify.Tenant.Public.Api;
 
@@ -39,7 +42,12 @@ public class Program
         builder.Services.AddMediatRLogging();
         builder.AddConfiguredSentry();
 
-        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); });
+        // Mail processing reuses Portal services. Only discover the shared version and public controllers.
+        builder.Services.AddControllers(options => options.Filters.Add(new StringTrimmingActionFilter()))
+            .ConfigureApplicationPartManager(parts => parts.ApplicationParts.Clear())
+            .AddApplicationPart(typeof(VersionController).Assembly)
+            .AddApplicationPart(typeof(BillingWebhookController).Assembly)
+            .AddApplicationPart(typeof(MailPushController).Assembly);
 
         var app = builder.Build();
 

@@ -1,10 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
+using Querify.Integrations.Common.Persistence.IntegrationsDb.Storage;
 using Querify.Integrations.Portal.Business.Mail.Abstractions;
+using Querify.Integrations.Portal.Business.Mail.Google;
+using Querify.Integrations.Portal.Business.Mail.Sync;
 using Querify.Models.Integrations.Dtos.Mail;
 using Xunit;
 
@@ -13,7 +18,6 @@ namespace Querify.Integrations.Portal.Test.IntegrationTests.Tests.Connection;
 public sealed class MailPushRoutingTests
 {
     private const string OtherSubscription = IntegrationFixture.Subscription + "-second";
-    private const string Origin = "Integrations:Google:PushOrigin";
 
     private static MailSettingsRequestDto Settings(string subscription = IntegrationFixture.Subscription,
         string topic = IntegrationFixture.Topic) =>
@@ -23,6 +27,7 @@ public sealed class MailPushRoutingTests
     {
         using var scope = fixture.SessionScope(fixture.First, fixture.Owner);
         var mail = scope.ServiceProvider.GetRequiredService<IMailService>();
+        await mail.ConfigureGoogle(IntegrationFixture.Google, default);
         await mail.CompleteGmail(await IntegrationFlowTests.Begin(mail), default);
         await mail.Configure(Settings(), default);
         await mail.Watch(default);
@@ -44,6 +49,36 @@ public sealed class MailPushRoutingTests
     {
         using var scope = fixture.SessionScope(tenant, fixture.Owner);
         return await scope.ServiceProvider.GetRequiredService<IMailService>().Status(default);
+    }
+
+    [Fact]
+    public async Task PublicApiAcceptsOnlySignedPushForTheSavedTenantAndProfile()
+    {
+        using var fixture = new IntegrationFixture();
+        var url = new Uri((await Listen(fixture)).PushEndpoint!);
+        await using var host = fixture.PublicHost();
+        using var client = host.CreateClient(new() { AllowAutoRedirect = false });
+        var routes = host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
+        Assert.Contains(routes, route => route.RoutePattern.RawText == "version");
+        Assert.Contains(routes, route => route.RoutePattern.RawText == "api/public/billing/webhooks/stripe");
+        var push = Assert.Single(routes, route =>
+            route.RoutePattern.RawText!.StartsWith("api/integrations/") ||
+            route.RoutePattern.RawText.StartsWith("api/planning/"));
+        Assert.Equal("api/integrations/mail/push/{tenantId:guid}/{id:guid}", push.RoutePattern.RawText);
+        Assert.NotNull(push.Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.Equal("POST", Assert.Single(push.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods));
+        var data = JsonSerializer.SerializeToUtf8Bytes(new { emailAddress = "owner@example.test", historyId = 100 });
+        var notice = new MailPushRequestDto(new(Convert.ToBase64String(data)), IntegrationFixture.Subscription);
+        var wrongTenant = url.AbsolutePath.Replace(fixture.First.ToString(), fixture.Second.ToString());
+        var noTenant = url.AbsolutePath.Replace($"{fixture.First}/", "");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(noTenant, notice)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(url, notice)).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Tenant-Id", fixture.Second.ToString());
+        client.DefaultRequestHeaders.Add("Authorization", fixture.Sign(url.AbsoluteUri));
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(wrongTenant, notice)).StatusCode);
+        Assert.Null((await Status(fixture, fixture.First)).LastPushUtc);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(url, notice)).StatusCode);
+        Assert.NotNull((await Status(fixture, fixture.First)).LastPushUtc);
     }
 
     [Fact]
@@ -111,6 +146,7 @@ public sealed class MailPushRoutingTests
             Deliver(fixture, fixture.First, original.PushEndpoint!))).ErrorCode);
         using var second = fixture.SessionScope(fixture.Second, fixture.Owner);
         var copy = second.ServiceProvider.GetRequiredService<IMailService>();
+        await copy.ConfigureGoogle(IntegrationFixture.Google, default);
         await copy.CopyGmail(new(fixture.First), default);
         Assert.True(await copy.Configure(Settings(), default));
     }
@@ -146,6 +182,7 @@ public sealed class MailPushRoutingTests
         using (var scope = fixture.SessionScope(fixture.Second, fixture.Owner))
         {
             var mail = scope.ServiceProvider.GetRequiredService<IMailService>();
+            await mail.ConfigureGoogle(IntegrationFixture.Google, default);
             await mail.CopyGmail(new(fixture.First), default);
             var copy = await mail.Status(default);
             Assert.Null(copy.Subscription);
@@ -182,6 +219,64 @@ public sealed class MailPushRoutingTests
     }
 
     [Fact]
+    public async Task LegacyGrantNeedsItsMatchingClientAndSubscriptionConfirmation()
+    {
+        using var fixture = new IntegrationFixture();
+        var original = (await Listen(fixture)).PushEndpoint!;
+        using (var scope = fixture.SessionScope(fixture.First, fixture.Owner))
+        {
+            // Before per-user configuration, only the grant and configured endpoint were saved.
+            var vault = scope.ServiceProvider.GetRequiredService<IntegrationVault>();
+            await vault.Open(default);
+            vault.Remove(GoogleClient.Key);
+            scope.ServiceProvider.GetRequiredService<MailStore>().Update(state => state with { PushOrigin = null });
+            await vault.Commit(default);
+        }
+        var legacy = await Status(fixture, fixture.First);
+        Assert.False(legacy.Connected);
+        Assert.False(legacy.GoogleClientSecretSet);
+        Assert.Equal(IntegrationFixture.Google.ClientId, legacy.GoogleClientId);
+        Assert.Null(legacy.PushEndpoint);
+        Assert.Equal(403, (await Assert.ThrowsAsync<ApiErrorException>(() =>
+            Deliver(fixture, fixture.First, original))).ErrorCode);
+        using var session = fixture.SessionScope(fixture.First, fixture.Owner);
+        var mail = session.ServiceProvider.GetRequiredService<IMailService>();
+        await mail.ConfigureGoogle(IntegrationFixture.Google, default);
+        var restored = await mail.Status(default);
+        Assert.True(restored.Connected);
+        Assert.Equal(original, restored.PushEndpoint);
+        Assert.True(restored.PushEndpointChanged);
+        Assert.False(restored.PushConfigured);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemovingOrReplacingClientInvalidatesTheGrantAndItsPushRoute(bool remove)
+    {
+        using var fixture = new IntegrationFixture();
+        var old = (await Listen(fixture)).PushEndpoint!;
+        using (var scope = fixture.SessionScope(fixture.First, fixture.Owner))
+        {
+            var mail = scope.ServiceProvider.GetRequiredService<IMailService>();
+            if (remove)
+                await mail.RemoveGoogle(default);
+            else
+                await mail.ConfigureGoogle(IntegrationFixture.Google with
+                    { ClientId = "replacement.apps.googleusercontent.com", ClientSecret = "new-secret" }, default);
+        }
+        var status = await Status(fixture, fixture.First);
+        Assert.False(status.Connected);
+        Assert.False(status.Watching);
+        Assert.Null(status.Subscription);
+        Assert.Equal(!remove, status.GoogleClientSecretSet);
+        Assert.Equal(remove, status.PushEndpoint == null);
+        Assert.NotEqual(old, status.PushEndpoint);
+        Assert.Equal(403, (await Assert.ThrowsAsync<ApiErrorException>(() =>
+            Deliver(fixture, fixture.First, old))).ErrorCode);
+    }
+
+    [Fact]
     public async Task ChangedPublicOriginRequiresSavingAndVerifyingTheNewAudience()
     {
         using var fixture = new IntegrationFixture();
@@ -190,13 +285,8 @@ public sealed class MailPushRoutingTests
         using (var scope = fixture.SessionScope(fixture.First, fixture.Owner))
         {
             var mail = scope.ServiceProvider.GetRequiredService<IMailService>();
-            var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-            foreach (var invalid in new[] { "https://localhost", "http://example.test", "https://example.test/?x=1", "" })
-            {
-                config[Origin] = invalid;
-                Assert.Null((await mail.Status(default)).PushEndpoint);
-            }
-            config[Origin] = "https://new.example.test/gateway/";
+            await mail.ConfigureGoogle(IntegrationFixture.Google with
+                { ClientSecret = null, PushOrigin = "https://new.example.test/gateway/" }, default);
             var changed = await mail.Status(default);
             Assert.True(changed.PushEndpointChanged);
             Assert.False(changed.PushConfigured);
@@ -235,11 +325,14 @@ public sealed class MailPushRoutingTests
             var mail = scope.ServiceProvider.GetRequiredService<IMailService>();
             if (user == fixture.Owner)
                 await mail.DisconnectGmail(default);
-            Assert.Null((await mail.Status(default)).PushEndpoint);
+            else
+                await mail.ConfigureGoogle(IntegrationFixture.Google, default);
+            var endpoint = (await mail.Status(default)).PushEndpoint;
+            Assert.NotNull(endpoint);
+            Assert.NotEqual(old, endpoint);
             await mail.CompleteGmail(await IntegrationFlowTests.Begin(mail), default);
             var current = await mail.Status(default);
-            Assert.NotNull(current.PushEndpoint);
-            Assert.NotEqual(old, current.PushEndpoint);
+            Assert.Equal(endpoint, current.PushEndpoint);
             Assert.Null(current.Subscription);
             await mail.CompleteGmail(await IntegrationFlowTests.Begin(mail), default);
             Assert.Equal(current.PushEndpoint, (await mail.Status(default)).PushEndpoint);

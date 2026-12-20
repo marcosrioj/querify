@@ -8,6 +8,10 @@ export type MailSettings = {
   zone: string;
 };
 export type MailStatus = MailSettings & {
+  googleClientId: string | null;
+  googleClientSecretSet: boolean;
+  googleRedirectUri: string | null;
+  pushOrigin: string | null;
   connected: boolean;
   email: string | null;
   pushConfigured: boolean;

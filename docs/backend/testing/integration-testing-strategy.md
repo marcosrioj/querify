@@ -145,7 +145,7 @@ Run `devops/local/verify-databases.sh` on a Unix host with Bash, .NET 10 and loc
 
 Run `dotnet test Querify.sln` for the complete suite. The Planning tests default to isolated SQLite. To repeat the Planning database scenarios against PostgreSQL, point `QUERIFY_PLANNING_TEST_DB` at a disposable database with the Planning migrations already applied. Each run creates personal records under unique tenant and user IDs. Do not point the tests at a shared database.
 
-The Integrations tests exercise the Tenant Portal HTTP pipeline with signed synthetic JWTs. They cover access revocation, user and workspace isolation, notification signatures, deduplication and mail classification with local provider responses. The MCP suite uses its own synthetic issuer. Neither suite needs live provider credentials.
+The Integrations tests exercise Tenant Portal with signed synthetic JWTs and Tenant Public with signed Pub/Sub deliveries. They cover access revocation, Google client isolation by user and workspace, tenant and profile routing, notification signatures, deduplication and mail classification with local provider responses. The MCP suite uses its own synthetic issuer. Neither suite needs live provider credentials.
 
 Run the current service integration suites individually.
 

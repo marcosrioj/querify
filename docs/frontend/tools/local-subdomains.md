@@ -43,10 +43,13 @@ Open `https://dev.portal.querify.net`. HTTP requests to this name redirect to HT
 
 | Portal path | Upstream | Port override |
 |---|---|---|
-| `/api/tenant/`, `/api/user/`, `/api/planning/`, `/api/integrations/` | Tenant Portal API on 5002 | `TENANT_PORTAL_PORT` |
+| `/api/integrations/mail/push/` | Tenant Public API on 5004 | `TENANT_PUBLIC_PORT` |
+| `/api/tenant/`, `/api/user/`, `/api/planning/` and other `/api/integrations/` paths | Tenant Portal API on 5002 | `TENANT_PORTAL_PORT` |
 | `/api/qna/`, including the SignalR hub | QnA Portal API on 5010 | `QNA_PORTAL_PORT` |
 | `/s3/` | MinIO on 5900 | `MINIO_PORT` |
 | Other paths | Vite on 5500 | `PORTAL_APP_PORT` |
+
+The proxy preserves the Gmail push route and the Google bearer token. Local DNS and the self-signed certificate work only on your machine. For [live Pub/Sub](../../integrations/gmail-openai.md#enable-incoming-mail), route a publicly reachable HTTPS address to Tenant Public.
 
 The S3 proxy strips the prefix and sends the signed host `localhost:5900`. Keep the port aligned with the public endpoint used for presigning.
 

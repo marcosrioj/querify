@@ -7,8 +7,8 @@ This guide maps each entry point to the identity it accepts and the records it m
 | Host | Identity and responsibility |
 |---|---|
 | `Querify.Tenant.BackOffice.Api` | Auth0 subject mapped to an existing administrator. Manages tenants, users and billing. |
-| `Querify.Tenant.Portal.Api` | Authenticated user profile, workspace membership, billing, Planning and Integrations. Provider push has a separate identity check. |
-| `Querify.Tenant.Public.Api` | Stripe signature over the exact webhook body. Stores verified provider events for processing. |
+| `Querify.Tenant.Portal.Api` | Authenticated user profile, workspace membership, billing, Planning and Integrations, including Google client settings and sign-in. |
+| `Querify.Tenant.Public.Api` | Verifies Stripe webhook signatures before storing billing events. Authenticates Gmail notifications via Google Pub/Sub. |
 | `Querify.QnA.Portal.Api` | Authenticated workspace operations on knowledge, source uploads, generation and activity. Hosts the user notification hub. |
 | `Querify.QnA.Public.Api` | Public client key for published QnA, search, feedback and votes. |
 | `Querify.Mcp.Server` | OAuth subject, audience, scopes and workspace membership. |
@@ -18,7 +18,7 @@ This guide maps each entry point to the identity it accepts and the records it m
 ## Tenant and user resolution
 
 1. Authentication validates the bearer token. `UserResolutionMiddleware` maps the external subject to a local `User.Id`. Creating a user on first Portal sign-in requires a verified email. BackOffice checks the global administrator role.
-2. The Tenant and QnA Portal hosts require authentication and apply `WorkspaceRequired` to every controller by default. `[AccountScoped]` overrides the workspace requirement while keeping authentication. The `[AllowAnonymous]` Gmail push endpoint validates Google's identity separately.
+2. The Tenant and QnA Portal hosts require authentication and apply `WorkspaceRequired` to every controller by default. `[AccountScoped]` overrides the workspace requirement while keeping authentication.
 3. For workspace operations, `TenantResolutionMiddleware` requires exactly one nonempty GUID in `X-Tenant-Id`. A missing or repeated header, an invalid GUID or the all-zero GUID returns 400. `ITenantMembership` checks the active workspace, user and membership on every request. A nonexistent, inactive or deleted workspace and a workspace the caller has not joined all return 403 with `The selected workspace is not available for the current user.`
 4. `ISessionService.GetTenantId()` returns the authorized workspace and fails without a resolved context. `GetUserId()` supplies the local user identity. A query parameter cannot override the workspace. Swagger marks the header as required only for workspace operations.
 5. Scoped EF registration resolves the module's connection using the authorized workspace. Tenant filters continue to apply even when many workspaces share the same PostgreSQL database. Planning and Integrations additionally enforce the user boundary.
@@ -42,7 +42,7 @@ Transfer ownership before removing an owner or deleting their account. The Porta
 
 - QnA Public requires exactly one `X-Client-Key`. `ClientKeyResolutionMiddleware` resolves the active tenant through `ITenantClientKeyResolver` before QnA handlers run. Public access uses the same tenant filters plus the public visibility rules.
 - Stripe webhook ingress validates the provider signature. The worker checks saved provider bindings and rejects conflicting tenant metadata.
-- Gmail push ingress checks the Google identity, subscription and mailbox, then revalidates membership for the owner of the stored subscription. Caller-supplied workspace fields cannot change that owner.
+- Tenant Public accepts `POST /api/integrations/mail/push/{tenantId}/{id}` for the selected tenant and mail profile. It validates the signed Google identity, exact audience, subscription and mailbox, and rechecks the owner's active membership. A tenant header or payload cannot select a different owner.
 - [MCP](../../integrations/mcp-server.md) authorizes each invocation and dispatches into the same feature implementations used by the APIs. MCP clients use `/api/mcp` with `X-Tenant-Id` or `/api/mcp/w/{workspaceId}` with an explicit OAuth audience. Both routes use the same MCP audience and membership checks. Each advertises its own protected resource URI.
 
 ### Database routing
@@ -61,7 +61,7 @@ QnA stores spaces, questions, accepted answers, follow-up links, tags, sources, 
 
 ### Planning and Integrations
 
-The existing Tenant Portal host composes both modules on port 5002. Authenticated operations require the selected `X-Tenant-Id` and live membership. The [Gmail notification endpoint](../../integrations/gmail-openai.md) authenticates the Google push separately. [MCP](../../integrations/mcp-server.md) shares the same feature services.
+The Tenant Portal host composes both modules on port 5002. Authenticated operations require the selected `X-Tenant-Id` and live membership. Only Tenant Public on port 5004 serves the [Gmail notification endpoint](../../integrations/gmail-openai.md#enable-incoming-mail). [MCP](../../integrations/mcp-server.md) shares the same feature services.
 
 Planning uses a tenant-routed `PlanningDbContext`. Its `planning` schema defaults to the same physical database as QnA, with its own migration history. The session supplies the tenant and user. Both are part of the query filters, relationship checks and keys. Task lists and calendar records remain private, including when another member has access to the workspace. Each mutation and its activity commit together. The HTTP routes are under `/api/planning`.
 

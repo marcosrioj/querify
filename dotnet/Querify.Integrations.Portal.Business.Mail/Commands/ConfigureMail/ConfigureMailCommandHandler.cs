@@ -33,8 +33,10 @@ internal sealed class ConfigureMailCommandHandler(
         if (request.Topic != null && account == null)
             throw new ApiErrorException("gmail_disconnected", 422);
 
-        var endpoint = request.Topic != null ? store.Push : null;
         var previous = store.Read();
+        var endpoint = request.Topic != null ? store.Push(previous) : null;
+        if (request.Topic != null && endpoint == null)
+            throw new ApiErrorException("mail_push_unconfigured", 422);
         if (previous.StartingUntilUtc > clock.GetUtcNow())
             throw new ApiErrorException("mail_sync_busy", 409);
         if (request.TriageEnabled && !previous.TriageEnabled)

@@ -7,6 +7,7 @@ internal sealed record MailState
     public const int HandledLimit = 500;
     public const int FailureLimit = 20;
 
+    public string? PushOrigin { get; init; }
     public string? ConfiguredEndpoint { get; init; }
     public DateTimeOffset? LastPushUtc { get; init; }
     public DateTimeOffset? VerificationRequestedUtc { get; init; }

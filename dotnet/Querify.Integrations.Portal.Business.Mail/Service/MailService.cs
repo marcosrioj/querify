@@ -6,6 +6,7 @@ using Querify.Models.Integrations.Dtos.Connection;
 using Querify.Integrations.Common.Persistence.IntegrationsDb.Telemetry;
 using Querify.Integrations.Portal.Business.Mail.Abstractions;
 using Querify.Integrations.Portal.Business.Mail.Commands.ConfigureMail;
+using Querify.Integrations.Portal.Business.Mail.Commands.ConfigureGoogle;
 using Querify.Integrations.Portal.Business.Mail.Commands.CreateMailDraft;
 using Querify.Integrations.Portal.Business.Mail.Commands.CreateMailLabel;
 using Querify.Integrations.Portal.Business.Mail.Commands.DeleteMailDraft;
@@ -40,6 +41,19 @@ public sealed class MailService(ISender sender) : IMailService
     {
         using var activity = FeatureTelemetry.Start("Mail.Status");
         return await sender.Send(new GetMailStatusQuery(), ct);
+    }
+
+    public async Task<bool> ConfigureGoogle(GoogleSettingsRequestDto request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var activity = FeatureTelemetry.Start("Mail.ConfigureGoogle");
+        return await sender.Send(new ConfigureGoogleCommand(request), ct);
+    }
+
+    public async Task<bool> RemoveGoogle(CancellationToken ct)
+    {
+        using var activity = FeatureTelemetry.Start("Mail.RemoveGoogle");
+        return await sender.Send(new DisconnectGmailCommand(RemoveGoogle: true), ct);
     }
 
     public async Task<string> SendMessage(MailSendRequestDto request, CancellationToken ct)

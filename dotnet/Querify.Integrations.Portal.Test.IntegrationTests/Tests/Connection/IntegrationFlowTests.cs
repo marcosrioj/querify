@@ -20,11 +20,13 @@ public sealed class IntegrationFlowTests
 {
     private const string SampleKey = "sk-synthetic-test-credential-1234";
 
-    internal static async Task<AuthorizationRequestDto> Begin(IMailService mail)
+    internal static async Task<AuthorizationRequestDto> Begin(IMailService mail, string? clientId = null)
     {
         var authorization = new Uri(await mail.ConnectGmail(default));
         var query = QueryHelpers.ParseQuery(authorization.Query);
         Assert.Equal("accounts.google.com", authorization.Host);
+        Assert.Equal(clientId ?? IntegrationFixture.Google.ClientId, query["client_id"]);
+        Assert.False(query.ContainsKey("client_secret"));
         Assert.Equal("S256", query["code_challenge_method"]);
         Assert.DoesNotContain("calendar", query["scope"].ToString());
         Assert.DoesNotContain("tasks", query["scope"].ToString());
@@ -38,7 +40,11 @@ public sealed class IntegrationFlowTests
         using var fixture = new IntegrationFixture();
         AuthorizationRequestDto callback;
         using (var session = fixture.SessionScope(fixture.First, fixture.Owner))
-            callback = await Begin(session.ServiceProvider.GetRequiredService<IMailService>());
+        {
+            var mail = session.ServiceProvider.GetRequiredService<IMailService>();
+            await mail.ConfigureGoogle(IntegrationFixture.Google, default);
+            callback = await Begin(mail);
+        }
 
         foreach (var (tenant, user) in new[] { (fixture.Second, fixture.Owner), (fixture.First, fixture.Other) })
         {
@@ -55,7 +61,7 @@ public sealed class IntegrationFlowTests
             var error = await Assert.ThrowsAsync<ApiErrorException>(() => mail.Trash(new(true, "m1"), default));
             Assert.Equal("gmail_modify_denied", error.Message);
             await Assert.ThrowsAsync<ApiErrorException>(() => mail.CompleteGmail(callback, default));
-            Assert.Equal(1, fixture.Exchanges);
+            Assert.Single(fixture.GoogleExchanges);
         }
     }
 
@@ -64,6 +70,7 @@ public sealed class IntegrationFlowTests
         using var session = fixture.SessionScope(fixture.First, fixture.Owner);
         var mail = session.ServiceProvider.GetRequiredService<IMailService>();
         var ai = session.ServiceProvider.GetRequiredService<IOpenAiService>();
+        await mail.ConfigureGoogle(IntegrationFixture.Google, default);
         await mail.CompleteGmail(await Begin(mail), default);
         await ai.SavePlatformKey(new(SampleKey), default);
         await ai.Configure(new("platform", "gpt-5-mini", "low"), default);
@@ -85,6 +92,7 @@ public sealed class IntegrationFlowTests
         {
             var service = session.ServiceProvider.GetRequiredService<IMailService>();
             Assert.False((await service.Status(default)).Connected);
+            await service.ConfigureGoogle(IntegrationFixture.Google, default);
             await Assert.ThrowsAsync<ApiErrorException>(() => service.CopyGmail(new(fixture.First), default));
         }
         using (var session = fixture.SessionScope(fixture.Second, fixture.Owner))
@@ -100,13 +108,21 @@ public sealed class IntegrationFlowTests
             Assert.Null(copy.Platform.Model);
             Assert.Equal("1234", copy.Platform.KeyHint);
             Assert.DoesNotContain(SampleKey, JsonSerializer.Serialize(copy));
+            Assert.Equal("google_unconfigured", (await Assert.ThrowsAsync<ApiErrorException>(
+                () => mail.CopyGmail(new(fixture.First), default))).Message);
+            await mail.ConfigureGoogle(IntegrationFixture.Google with { ClientId = "different.apps.googleusercontent.com" }, default);
+            Assert.Equal("google_client_mismatch", (await Assert.ThrowsAsync<ApiErrorException>(
+                () => mail.CopyGmail(new(fixture.First), default))).Message);
+            await mail.ConfigureGoogle(IntegrationFixture.Google with { PushOrigin = "https://second.example.test" }, default);
             Assert.True(await mail.CopyGmail(new(fixture.First), default));
             Assert.False((await mail.Status(default)).Watching);
-            Assert.NotEqual(status.PushEndpoint, (await mail.Status(default)).PushEndpoint);
+            Assert.StartsWith($"https://second.example.test/api/integrations/mail/push/{fixture.Second:D}/",
+                (await mail.Status(default)).PushEndpoint!);
             var stored = await session.ServiceProvider.GetRequiredService<IntegrationsDbContext>()
                 .Profiles.IgnoreQueryFilters().AsNoTracking().Select(row => row.ProtectedValue).ToArrayAsync();
             Assert.Equal(stored.Length, stored.Distinct().Count());
-            Assert.DoesNotContain(stored, value => value.Contains(SampleKey) || value.Contains("fixture-refresh"));
+            Assert.DoesNotContain(stored, value => value.Contains(SampleKey) || value.Contains("fixture-refresh")
+                || value.Contains(IntegrationFixture.Google.ClientSecret!));
             Assert.Equal(403, (await Assert.ThrowsAsync<ApiErrorException>(
                 () => ai.CopyOpenAi(new(fixture.Inactive, "platform"), default))).ErrorCode);
             await mail.DisconnectGmail(default);

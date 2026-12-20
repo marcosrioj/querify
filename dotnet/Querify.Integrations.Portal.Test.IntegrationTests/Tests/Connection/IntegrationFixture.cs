@@ -7,10 +7,15 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Querify.Common.Architecture.Test.IntegrationTests.Shared.Database;
@@ -25,16 +30,20 @@ using Querify.Integrations.Portal.Business.Mail.Extensions;
 using Querify.Integrations.Portal.Business.Mail.Google;
 using Querify.Integrations.Portal.Business.OpenAi.Inference;
 using Querify.Models.Common.Enums;
+using Querify.Models.Integrations.Dtos.Mail;
 using Querify.Models.Tenant.Enums;
 using Querify.Planning.Common.Persistence.PlanningDb.DbContext;
 using Querify.Planning.Portal.Business.TaskItem.Extensions;
 using Xunit;
 using TenantEntity = Querify.Common.EntityFramework.Tenant.Entities.Tenant;
+using PublicApi = Querify.Tenant.Public.Api.Program;
 
 namespace Querify.Integrations.Portal.Test.IntegrationTests.Tests.Connection;
 
 internal sealed class IntegrationFixture : IDisposable
 {
+    public static readonly GoogleSettingsRequestDto Google = new(
+        "123456789-sample.apps.googleusercontent.com", "GOCSPX-synthetic-client-secret", "https://api.example.test");
     public const string ServiceAccount = "push@sample-project.iam.gserviceaccount.com";
     public const string Subscription = "projects/sample-project/subscriptions/sample-push";
     public const string Topic = "projects/sample-project/topics/sample-topic";
@@ -48,7 +57,9 @@ internal sealed class IntegrationFixture : IDisposable
     public int Inferences { get; private set; }
     public List<(string Provider, string Model, string? Effort)> Responses { get; } = [];
     public bool OutOfQuota { get; set; }
-    public int Exchanges { get; private set; }
+    public List<(string ClientId, string ClientSecret)> GoogleExchanges { get; } = [];
+    public int GoogleTokenLifetime { get; init; } = 3600;
+    public Func<Task>? OnGoogleExchange { get; set; }
     public int Sends { get; private set; }
     public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? Mailbox { get; init; }
 
@@ -67,9 +78,6 @@ internal sealed class IntegrationFixture : IDisposable
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Integrations:Google:ClientId"] = "sample-client",
-            ["Integrations:Google:ClientSecret"] = "fixture",
-            ["Integrations:Google:PushOrigin"] = "https://api.example.test",
             ["Integrations:PortalOrigin"] = localPort == null ? "https://portal.example.test" : "http://localhost:5500",
             ["Integrations:ChatGpt:Local"] = "true"
         }).Build();
@@ -112,6 +120,24 @@ internal sealed class IntegrationFixture : IDisposable
         scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>().Database.EnsureCreated();
         scope.ServiceProvider.GetRequiredService<PlanningDbContext>().Database.EnsureCreated();
     }
+
+    // Use the public host's actual session and authorization flow with the same vault as the portal.
+    public WebApplicationFactory<PublicApi> PublicHost() =>
+        new WebApplicationFactory<PublicApi>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("TenantPublic:Billing:Stripe:WebhookSecret", "synthetic");
+            builder.ConfigureLogging(logging => logging.ClearProviders());
+            builder.ConfigureTestServices(collection =>
+            {
+                collection.AddSingleton(services.GetRequiredService<IDataProtectionProvider>());
+                collection.AddSingleton(services.GetRequiredService<PushToken>());
+                collection.Replace(ServiceDescriptor.Singleton(new DbContextOptionsBuilder<TenantDbContext>()
+                    .UseSqlite(tenant.DbContext.Database.GetDbConnection()).Options));
+                collection.Replace(ServiceDescriptor.Singleton(SqliteInMemoryDbContextFactory.CreateOptions<IntegrationsDbContext>(profiles)));
+                collection.Replace(ServiceDescriptor.Singleton(SqliteInMemoryDbContextFactory.CreateOptions<PlanningDbContext>(planning)));
+            });
+        });
 
     public IServiceScope SessionScope(Guid tenantId, Guid userId)
     {
@@ -156,9 +182,14 @@ internal sealed class IntegrationFixture : IDisposable
         }
         if (uri.Host == "oauth2.googleapis.com" && uri.AbsolutePath == "/token")
         {
-            Exchanges++;
-            Assert.Contains("code_verifier=", await request.Content!.ReadAsStringAsync(ct));
-            return Json(new { access_token = "access", refresh_token = "fixture-refresh", expires_in = 3600,
+            var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(ct));
+            if (form["grant_type"] == "refresh_token")
+                Assert.Equal("fixture-refresh", form["refresh_token"]);
+            else
+                Assert.True(form.ContainsKey("code_verifier"));
+            GoogleExchanges.Add((form["client_id"].ToString(), form["client_secret"].ToString()));
+            if (OnGoogleExchange != null) await OnGoogleExchange();
+            return Json(new { access_token = "access", refresh_token = "fixture-refresh", expires_in = GoogleTokenLifetime,
                 scope = "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly" +
                     (Mailbox == null ? "" : " https://www.googleapis.com/auth/gmail.modify") });
         }

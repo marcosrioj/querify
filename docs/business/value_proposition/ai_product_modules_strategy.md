@@ -6,7 +6,7 @@ Consulte a [proposta de valor](value_proposition.md) para os limites de cada mó
 
 Cada usuário escolhe ChatGPT ou OpenAI Platform por espaço de trabalho. Os dois fazem a mesma classificação. Conectar ou copiar credenciais preserva a escolha. Em caso de falha, o Querify mantém o provedor escolhido. O Gmail fornece as mensagens novas. A classificação avalia a solicitação atual e ignora conteúdo sem ação. Planning valida e salva cada tarefa ou compromisso. O identificador externo evita repetir a criação quando a entrega é reenviada.
 
-A URL de entrega identifica o espaço e a conexão do Gmail. Ao usar a mesma caixa em vários espaços, mantenha o tópico e crie uma assinatura por destino. A classificação em mais de um espaço pode gerar cobranças separadas. [Consulte como configurar e testar a entrega](../../integrations/gmail-openai.md).
+Cada pessoa configura seu cliente OAuth do Google e, se quiser notificações, a URL pública da API em cada espaço de trabalho. O Querify gera um endereço de entrega exclusivo com o ID do espaço e o ID do perfil de e-mail. Ao usar a mesma caixa em vários espaços, mantenha o tópico e crie uma assinatura por destino. A classificação em mais de um espaço pode gerar cobranças separadas. [Consulte como configurar e testar a entrega](../gmail.md).
 
 ## Propostas para o QnA
 
