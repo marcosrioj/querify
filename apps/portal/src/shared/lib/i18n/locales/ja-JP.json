@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "接続をコピーするには、両方のワークスペースで同じクライアント ID を使用してください。",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "同じプロジェクトで Pub/Sub トピックを作成し、Gmail のサービス アカウントに「Pub/Sub パブリッシャー」ロールを付与します。",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "専用のサービス アカウントで認証付きのプッシュ サブスクリプションを作成します。このアカウントに代わって Pub/Sub がトークンに署名できるようにします。",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "下の 3 項目を入力して保存し、通知を開始します。配信が検証済みになったことを確認します。"
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "下の 3 項目を入力して保存し、通知を開始します。配信が検証済みになったことを確認します。",
+  "Tree": "ツリー",
+  "Table": "表",
+  "Properties": "プロパティ",
+  "Copy original": "原文をコピー",
+  "Copy formatted": "整形してコピー",
+  "Show original": "原文を表示",
+  "Show formatted": "整形して表示",
+  "Preview": "プレビュー",
+  "Show more": "さらに表示",
+  "Show less": "表示を減らす",
+  "Original text": "原文",
+  "Code block": "コードブロック",
+  "Copy code": "コードをコピー",
+  "Copy data": "データをコピー",
+  "Copy the selected text manually.": "選択したテキストを手動でコピーしてください。"
 }

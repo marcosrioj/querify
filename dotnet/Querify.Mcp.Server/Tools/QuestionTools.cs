@@ -30,7 +30,10 @@ internal sealed class QuestionTools(ISender sender)
         {
             Request = new TagGetAllRequestDto
             {
-                SearchText = search, SkipCount = offset, MaxResultCount = limit, Sorting = "name"
+                SearchText = search,
+                SkipCount = offset,
+                MaxResultCount = limit,
+                Sorting = "name"
             }
         }, ct);
         return new(page.Items.Select(t => new Tag(t.Name, t.QuestionUsageCount)).ToArray(),
@@ -52,12 +55,16 @@ internal sealed class QuestionTools(ISender sender)
         ?? throw new McpException("Question not found.");
 
     [McpServerTool(Name = "question_create", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Save one internal QnA draft at the user's request. Use spaceId from qna_list_spaces, question, answer (up to 6000 characters or null) and up to 12 tags.")]
+    [Description("Save one internal QnA draft at the user's request. Use spaceId from qna_list_spaces, question, " +
+        "answer (up to 6000 characters or null) and up to 12 tags. Keep the question in plain text. " +
+        "For entry.answer, consider short paragraphs or a comparison table. " + ContentGuidance.NewText)]
     public Task<Guid> Create(GuidanceCreateRequestDto entry, [Description(McpInvocation.DetailHint)] string detail,
         CancellationToken ct) => sender.Send(new CreateGuidanceCommand(entry), ct);
 
     [McpServerTool(Name = "question_update", ReadOnly = false, Destructive = true, OpenWorld = false)]
-    [Description("Edit an internal draft with at most one draft answer. Include its latest version and all retained fields. A null answer reopens the question.")]
+    [Description("Edit an internal draft with at most one draft answer. Include its latest version and all retained fields. " +
+        "A null answer reopens the question. For new sections in entry.answer, consider descriptive headings. " +
+        ContentGuidance.EditText)]
     public Task<bool> Update(Guid id, GuidanceUpdateRequestDto entry,
         [Description(McpInvocation.DetailHint)] string detail, CancellationToken ct) =>
         sender.Send(new UpdateGuidanceCommand(id, entry), ct);

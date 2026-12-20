@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "Чтобы скопировать подключение, используйте один и тот же идентификатор клиента в обоих рабочих пространствах.",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "В том же проекте создайте тему Pub/Sub и назначьте сервисному аккаунту Gmail роль Pub/Sub Publisher.",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "Создайте push-подписку с аутентификацией и отдельным сервисным аккаунтом. Разрешите Pub/Sub подписывать токены для этого аккаунта.",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Введите три значения ниже, сохраните настройки и включите уведомления. Убедитесь, что доставка подтверждена."
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Введите три значения ниже, сохраните настройки и включите уведомления. Убедитесь, что доставка подтверждена.",
+  "Tree": "Дерево",
+  "Table": "Таблица",
+  "Properties": "Свойства",
+  "Copy original": "Копировать оригинал",
+  "Copy formatted": "Копировать с форматированием",
+  "Show original": "Показать оригинал",
+  "Show formatted": "Показать с форматированием",
+  "Preview": "Предпросмотр",
+  "Show more": "Показать больше",
+  "Show less": "Показать меньше",
+  "Original text": "Исходный текст",
+  "Code block": "Блок кода",
+  "Copy code": "Копировать код",
+  "Copy data": "Копировать данные",
+  "Copy the selected text manually.": "Скопируйте выделенный текст вручную."
 }

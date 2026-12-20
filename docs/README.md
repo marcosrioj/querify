@@ -19,6 +19,7 @@ Documents for understanding what the product does, why each module exists, and w
 
 - [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) — module split (Tenant, QnA, Planning, Integrations), value proposition, ownership rules, cross-module handoff model, and business flows.
 - [Gmail setup for users](business/gmail.md) — connect your mailbox in the selected workspace and verify incoming notifications.
+- [Reading formatted content](business/leitura-de-conteudo.md) — preview descriptions and answers, inspect structured data and copy the original text.
 
 > Business and user guides are written in Brazilian Portuguese (pt-BR).
 
@@ -58,6 +59,7 @@ Operational guides for running, seeding and migrating the backend.
 Technical reference for how `apps/portal` is organized, what it consumes from the backend, and what patterns keep the UI coherent.
 
 - [`frontend/architecture/portal-app.md`](frontend/architecture/portal-app.md) — Portal scope, tech stack, backend contracts, shell architecture, and app-level conventions.
+- [`frontend/architecture/formatted-text.md`](frontend/architecture/formatted-text.md) — shared browser reader, format detection, safety limits and reuse.
 - [`frontend/architecture/portal-app-ui-prompt-guidance.md`](frontend/architecture/portal-app-ui-prompt-guidance.md) — shared UI patterns and composition rules: layouts, forms, relationships, actions, state handling, visual hierarchy, and responsive behavior.
 - [`frontend/architecture/portal-getting-started-guidance.md`](frontend/architecture/portal-getting-started-guidance.md) — Getting Started, setup-progress, empty-state, page-hint, and recommended-next-action logic with implementation links.
 - [`frontend/architecture/portal-localization.md`](frontend/architecture/portal-localization.md) — language resolution order, RTL/LTR behavior, locale ownership, translation implementation, and API error localization.

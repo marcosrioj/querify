@@ -18,6 +18,7 @@ import {
   Input,
   FormSectionHeading,
 } from "@/shared/ui";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import {
   TextField,
   TextareaField,
@@ -257,6 +258,7 @@ export function Editor({
             label="Details"
             description="Optional context"
           />
+          <TextPreview text={watch("description")} />
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0 [&_input]:min-w-0">
             {task ? (
               <>

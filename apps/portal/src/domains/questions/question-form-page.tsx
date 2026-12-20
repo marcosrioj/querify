@@ -49,6 +49,7 @@ import {
   hasSetupValue,
   SidebarSummarySkeleton,
 } from "@/shared/ui";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   SearchSelectField,
@@ -151,6 +152,12 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
     ? buildSpaceOption(selectedSpace)
     : null;
   const setupValues = form.watch();
+  // The required parent is read-only in edit mode. Wait for reset to fill it
+  // before mounting selects so draft defaults cannot clear the saved status.
+  const loadingEditor =
+    mode === "edit" &&
+    (questionQuery.isLoading ||
+      (questionQuery.isSuccess && !setupValues.spaceId));
   const setupSteps = [
     {
       id: "space",
@@ -253,7 +260,7 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
         />
       }
       sidebar={
-        mode === "edit" && questionQuery.isLoading ? (
+        loadingEditor ? (
           <SidebarSummarySkeleton />
         ) : (
           <Card>
@@ -299,7 +306,7 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
           error={questionQuery.error}
           retry={() => void questionQuery.refetch()}
         />
-      ) : mode === "edit" && questionQuery.isLoading ? (
+      ) : loadingEditor ? (
         <FormCardSkeleton fields={12} />
       ) : (
         <>
@@ -430,12 +437,20 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
                       rows={3}
                       description="A compact explanation of the question before the full context."
                     />
+                    <TextPreview
+                      label="Summary"
+                      text={setupValues.summary ?? ""}
+                    />
                     <TextareaField
                       control={form.control}
                       name="contextNote"
                       label="Context note"
                       rows={4}
                       description="Operational nuance that answer authors should understand."
+                    />
+                    <TextPreview
+                      label="Context note"
+                      text={setupValues.contextNote ?? ""}
                     />
                   </div>
                   <FormSectionHeading

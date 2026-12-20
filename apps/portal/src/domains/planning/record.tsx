@@ -20,11 +20,11 @@ import {
   CardTitle,
   ChildListPagination,
 } from "@/shared/ui";
+import { FormattedText } from "@/shared/ui/formatted-text";
 import { displayWhen, eventDays } from "./dates";
 import { Activity } from "./history";
 import { CreateDialog, Editor } from "./editor";
 import { Row, EntryActions } from "./rows";
-import { LinkedText } from "./linked-text";
 import { useTasks } from "./hooks";
 import type { Entry, Task } from "./types";
 
@@ -248,8 +248,12 @@ export function RecordPage() {
         <CardHeader>
           <CardTitle>{t("Details")}</CardTitle>
         </CardHeader>
-        <CardContent className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
-          <LinkedText text={entry.description || t("Not provided")} />
+        <CardContent className="min-w-0 text-sm leading-6">
+          {entry.description ? (
+            <FormattedText text={entry.description} />
+          ) : (
+            t("Not provided")
+          )}
         </CardContent>
       </Card>
       {task && !entry.parentId && <Subtasks key={id} task={entry} />}

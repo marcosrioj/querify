@@ -50,6 +50,7 @@ import {
   SearchSelect,
   SidebarSummarySkeleton,
 } from "@/shared/ui";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   SearchSelectField,
@@ -203,6 +204,12 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
     ? buildQuestionOption(selectedFollowUpQuestion)
     : null;
   const setupValues = form.watch();
+  // The required parent is read-only in edit mode. Wait for reset to fill it
+  // before mounting selects so defaults cannot clear the saved answer kind.
+  const loadingEditor =
+    mode === "edit" &&
+    (answerQuery.isLoading ||
+      (answerQuery.isSuccess && !setupValues.questionId));
   const setupSteps = [
     {
       id: "question",
@@ -336,7 +343,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
         />
       }
       sidebar={
-        mode === "edit" && answerQuery.isLoading ? (
+        loadingEditor ? (
           <SidebarSummarySkeleton />
         ) : (
           <Card>
@@ -378,7 +385,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
           error={answerQuery.error}
           retry={() => void answerQuery.refetch()}
         />
-      ) : mode === "edit" && answerQuery.isLoading ? (
+      ) : loadingEditor ? (
         <FormCardSkeleton fields={12} />
       ) : (
         <>
@@ -478,6 +485,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
                       rows={8}
                       description="The full guidance, including steps, caveats, and nuance."
                     />
+                    <TextPreview label="Body" text={setupValues.body ?? ""} />
                   </div>
                   <FormSectionHeading
                     title="Follow-up questions"
@@ -594,6 +602,10 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
                         label="Context note"
                         rows={4}
                         description="Optional note explaining why, when, or how this answer applies."
+                      />
+                      <TextPreview
+                        label="Context note"
+                        text={setupValues.contextNote ?? ""}
                       />
                     </div>
                   </div>

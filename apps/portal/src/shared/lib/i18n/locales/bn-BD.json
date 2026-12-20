@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "সংযোগ কপি করতে দুই ওয়ার্কস্পেসে একই ক্লায়েন্ট আইডি ব্যবহার করুন।",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "একই প্রজেক্টে একটি Pub/Sub বিষয় তৈরি করুন এবং Gmail-এর সেবা অ্যাকাউন্টকে Pub/Sub Publisher ভূমিকা দিন।",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "একটি নির্দিষ্ট সেবা অ্যাকাউন্ট দিয়ে পরিচয় যাচাইসহ পুশ সাবস্ক্রিপশন তৈরি করুন। এই অ্যাকাউন্টের টোকেনগুলোতে স্বাক্ষর করার অনুমতি Pub/Sub-কে দিন।",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "নিচের তিনটি মান লিখে সংরক্ষণ করুন এবং বিজ্ঞপ্তি চালু করুন। যাচাই করা বিজ্ঞপ্তি পৌঁছেছে কি না দেখুন।"
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "নিচের তিনটি মান লিখে সংরক্ষণ করুন এবং বিজ্ঞপ্তি চালু করুন। যাচাই করা বিজ্ঞপ্তি পৌঁছেছে কি না দেখুন।",
+  "Tree": "ট্রি",
+  "Table": "টেবিল",
+  "Properties": "বৈশিষ্ট্য",
+  "Copy original": "মূল লেখা কপি করুন",
+  "Copy formatted": "ফরম্যাট করা লেখা কপি করুন",
+  "Show original": "মূল লেখা দেখুন",
+  "Show formatted": "ফরম্যাট করা লেখা দেখুন",
+  "Preview": "প্রিভিউ",
+  "Show more": "আরও দেখুন",
+  "Show less": "কম দেখুন",
+  "Original text": "মূল লেখা",
+  "Code block": "কোড ব্লক",
+  "Copy code": "কোড কপি করুন",
+  "Copy data": "ডেটা কপি করুন",
+  "Copy the selected text manually.": "নির্বাচিত লেখাটি নিজে কপি করুন।"
 }

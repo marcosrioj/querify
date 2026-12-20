@@ -187,7 +187,14 @@ public sealed partial class McpOAuthTests
         var secondPath = $"{BasePath}/w/{second:D}";
         foreach (var (path, title) in new[] { (WorkspacePath, "Primary task"), (secondPath, "Second task") })
         {
-            var task = new { listId = "inbox", title, description = "", completed = false, dueDate = (string?)null };
+            var task = new
+            {
+                listId = "inbox",
+                title,
+                description = path == WorkspacePath ? ExampleText : "Plain text",
+                completed = false,
+                dueDate = (string?)null
+            };
             var result = await Read(await SendTo(path, "task_create", new { task, detail = "Requested reminder" }));
             Assert.False(result.TryGetProperty("isError", out var error) && error.GetBoolean(), result.ToString());
         }
@@ -200,6 +207,8 @@ public sealed partial class McpOAuthTests
             var tasks = await Read(await SendTo(path, "tasks_list"));
             Assert.Contains(expected, tasks.ToString());
             Assert.DoesNotContain(hidden, tasks.ToString());
+            var task = Assert.Single(Data(tasks).GetProperty("tasks").EnumerateArray());
+            Assert.Equal(id == tenant ? ExampleText : "Plain text", task.GetProperty("description").GetString());
             var members = Data(await Read(await SendTo(path, "tenant_list_members")));
             Assert.Equal(id, Assert.Single(members.EnumerateArray()).GetProperty("tenantId").GetGuid());
             var spaces = await Read(await SendTo(path, "qna_list_spaces"));

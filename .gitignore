@@ -19,3 +19,5 @@
 **/appsettings.Development.json
 
 Querify.sln.DotSettings.user
+
+/output/playwright/

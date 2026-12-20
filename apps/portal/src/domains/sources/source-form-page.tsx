@@ -45,6 +45,7 @@ import {
   SidebarSummarySkeleton,
   Textarea,
 } from "@/shared/ui";
+import { TextPreview } from "@/shared/ui/formatted-text";
 import { ErrorState } from "@/shared/ui/placeholder-state";
 import {
   SearchSelectField,
@@ -472,6 +473,7 @@ function MetadataJsonEditor({
             {translateText(metadataDescription)}
           </FormDescription>
           <FormMessage />
+          <TextPreview label="Metadata JSON" text={field.value ?? ""} />
         </FormItem>
       )}
     />
@@ -1029,6 +1031,10 @@ export function SourceFormPage({ mode }: { mode: "create" | "edit" }) {
                         label="Context note"
                         rows={4}
                         description="Internal note describing why this source matters or where it applies."
+                      />
+                      <TextPreview
+                        label="Context note"
+                        text={setupValues.contextNote ?? ""}
                       />
                     </div>
                   </div>

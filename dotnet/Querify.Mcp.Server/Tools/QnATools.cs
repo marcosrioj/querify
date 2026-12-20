@@ -263,7 +263,8 @@ public sealed class QnATools(
         ReadOnly = false,
         Destructive = false,
         OpenWorld = false)]
-    [Description("Creates a Draft/Internal QnA question through the QnA Question command boundary. Requires write tools to be enabled.")]
+    [Description("Creates a Draft/Internal QnA question through the QnA Question command boundary. Requires write tools to be enabled. " +
+        "Keep the title in plain text. Use short paragraphs in summary or contextNote when useful. " + ContentGuidance.NewText)]
     public Task<string> CreateQuestion(
         [Description("Space id that will own the question.")]
         Guid spaceId,
@@ -307,7 +308,9 @@ public sealed class QnATools(
         ReadOnly = false,
         Destructive = false,
         OpenWorld = false)]
-    [Description("Creates a Draft/Internal QnA answer through the QnA Answer command boundary. Requires write tools to be enabled.")]
+    [Description("Creates a Draft/Internal QnA answer through the QnA Answer command boundary. Requires write tools to be enabled. " +
+        "Keep the headline in plain text. In body or contextNote, consider short explanations alongside machine-readable data. " +
+        ContentGuidance.NewText)]
     public Task<string> CreateAnswer(
         [Description("Question id that will own the answer.")]
         Guid questionId,

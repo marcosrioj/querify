@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "Para copiar una conexión, utilice el mismo ID de cliente en ambos espacios de trabajo.",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "En el mismo proyecto, cree un tema de Pub/Sub y asigne el rol Pub/Sub Publisher a la cuenta de servicio de Gmail.",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "Cree una suscripción push autenticada con una cuenta de servicio específica. Permita que Pub/Sub firme tokens para esa cuenta.",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Introduzca los tres valores siguientes, guarde la configuración e inicie las notificaciones. Compruebe que se haya verificado la entrega."
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Introduzca los tres valores siguientes, guarde la configuración e inicie las notificaciones. Compruebe que se haya verificado la entrega.",
+  "Tree": "Árbol",
+  "Table": "Tabla",
+  "Properties": "Propiedades",
+  "Copy original": "Copiar original",
+  "Copy formatted": "Copiar con formato",
+  "Show original": "Mostrar original",
+  "Show formatted": "Mostrar con formato",
+  "Preview": "Vista previa",
+  "Show more": "Mostrar más",
+  "Show less": "Mostrar menos",
+  "Original text": "Texto original",
+  "Code block": "Bloque de código",
+  "Copy code": "Copiar código",
+  "Copy data": "Copiar datos",
+  "Copy the selected text manually.": "Copia el texto seleccionado manualmente."
 }

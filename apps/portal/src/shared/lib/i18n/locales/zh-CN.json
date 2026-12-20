@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "如需复制连接，请在两个工作区中使用同一客户端 ID。",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "在同一项目中创建 Pub/Sub 主题，并向 Gmail 服务账号授予 Pub/Sub 发布者角色。",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "使用专用服务账号创建经过身份验证的推送订阅，并允许 Pub/Sub 代表该账号为令牌签名。",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "填写下方三项内容，保存后开启通知。检查通知投递是否已通过验证。"
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "填写下方三项内容，保存后开启通知。检查通知投递是否已通过验证。",
+  "Tree": "树形视图",
+  "Table": "表格",
+  "Properties": "属性",
+  "Copy original": "复制原文",
+  "Copy formatted": "复制格式化内容",
+  "Show original": "显示原文",
+  "Show formatted": "显示格式化内容",
+  "Preview": "预览",
+  "Show more": "显示更多",
+  "Show less": "收起",
+  "Original text": "原文",
+  "Code block": "代码块",
+  "Copy code": "复制代码",
+  "Copy data": "复制数据",
+  "Copy the selected text manually.": "请手动复制所选文本。"
 }

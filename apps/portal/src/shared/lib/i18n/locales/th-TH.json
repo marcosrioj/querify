@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "ใช้รหัสไคลเอ็นต์เดียวกันในทั้งสองเวิร์กสเปซเพื่อคัดลอกการเชื่อมต่อ",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "สร้างหัวข้อ Pub/Sub ในโปรเจกต์เดียวกัน แล้วมอบบทบาท Pub/Sub Publisher ให้บัญชีบริการ Gmail",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "สร้างการสมัครรับข้อมูลแบบพุชที่ใช้บัญชีบริการเฉพาะในการตรวจสอบสิทธิ์ อนุญาตให้ Pub/Sub ลงนามในโทเค็นแทนบัญชีนี้",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "ป้อนทั้งสามค่าด้านล่าง บันทึก แล้วเริ่มรับการแจ้งเตือน ตรวจสอบว่าการนำส่งได้รับการยืนยันแล้ว"
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "ป้อนทั้งสามค่าด้านล่าง บันทึก แล้วเริ่มรับการแจ้งเตือน ตรวจสอบว่าการนำส่งได้รับการยืนยันแล้ว",
+  "Tree": "แผนผังต้นไม้",
+  "Table": "ตาราง",
+  "Properties": "คุณสมบัติ",
+  "Copy original": "คัดลอกต้นฉบับ",
+  "Copy formatted": "คัดลอกแบบจัดรูปแบบ",
+  "Show original": "แสดงต้นฉบับ",
+  "Show formatted": "แสดงแบบจัดรูปแบบ",
+  "Preview": "ดูตัวอย่าง",
+  "Show more": "แสดงเพิ่มเติม",
+  "Show less": "แสดงน้อยลง",
+  "Original text": "ข้อความต้นฉบับ",
+  "Code block": "บล็อกโค้ด",
+  "Copy code": "คัดลอกโค้ด",
+  "Copy data": "คัดลอกข้อมูล",
+  "Copy the selected text manually.": "โปรดคัดลอกข้อความที่เลือกด้วยตนเอง"
 }

@@ -329,7 +329,7 @@ public sealed partial class McpOAuthTests : IAsyncLifetime
         var range = new { from = "2026-04-01", to = "2026-04-05", zone = "UTC" };
         var calendar = new
         {
-            title = "Review", description = "", zone = "UTC", dueDate = range.from,
+            title = "Review", description = ExampleText, zone = "UTC", dueDate = range.from,
             recurrence = "daily", recurrenceCount = 2
         };
         await Call("event_create", new { @event = calendar, detail = "Schedule two reviews" });
@@ -342,6 +342,7 @@ public sealed partial class McpOAuthTests : IAsyncLifetime
         var updated = Data(await Call("events_list", range)).GetProperty("events");
         Assert.True(updated[0].GetProperty("completed").GetBoolean());
         Assert.False(updated[1].GetProperty("completed").GetBoolean());
+        Assert.All(updated.EnumerateArray(), item => Assert.Equal(ExampleText, item.GetProperty("description").GetString()));
     }
 
     private static JsonElement Data(JsonElement result) =>

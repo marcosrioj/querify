@@ -47,6 +47,7 @@ import {
   DetailPageSkeleton,
   SidebarSummarySkeleton,
 } from "@/shared/ui";
+import { FormattedText } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   AnswerStatus,
@@ -877,7 +878,14 @@ export function SourceDetailPage() {
                 items={[
                   {
                     label: "Context note",
-                    value: sourceQuery.data.contextNote || "Not set",
+                    value: sourceQuery.data.contextNote ? (
+                      <FormattedText
+                        className="text-left font-normal"
+                        text={sourceQuery.data.contextNote}
+                      />
+                    ) : (
+                      "Not set"
+                    ),
                   },
                   {
                     label: "Media type",
@@ -898,9 +906,7 @@ export function SourceDetailPage() {
                 ]}
               />
               {sourceQuery.data.metadataJson ? (
-                <pre className="overflow-x-auto rounded-lg border border-border bg-muted/10 p-4 text-sm">
-                  {sourceQuery.data.metadataJson}
-                </pre>
+                <FormattedText text={sourceQuery.data.metadataJson} />
               ) : (
                 <EmptyState
                   title="No metadata JSON"

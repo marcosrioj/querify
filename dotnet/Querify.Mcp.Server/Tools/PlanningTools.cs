@@ -27,7 +27,9 @@ internal sealed class PlanningTools(ITaskItemService tasks, ICalendarService eve
         ValidatePage(offset, limit);
         var page = await tasks.GetAll(new TaskGetAllRequestDto
         {
-            Offset = offset, PageSize = limit, ListId = listId
+            Offset = offset,
+            PageSize = limit,
+            ListId = listId
         }, ct);
         return new(true, page.Lists, page.Tasks, page.TotalCount - offset > limit);
     }
@@ -41,7 +43,10 @@ internal sealed class PlanningTools(ITaskItemService tasks, ICalendarService eve
         ValidateRange(from, to);
         var page = await tasks.GetAll(new TaskGetAllRequestDto
         {
-            Offset = offset, PageSize = limit, From = from, To = to
+            Offset = offset,
+            PageSize = limit,
+            From = from,
+            To = to
         }, ct);
         return new(true, page.Tasks.Select(task => new Occurrence("mcp/" + task.Id, task.Title,
             task.DueDate, task.Completed, task.Recurrence, task.NextDate, true)).ToArray(),
@@ -49,12 +54,16 @@ internal sealed class PlanningTools(ITaskItemService tasks, ICalendarService eve
     }
 
     [McpServerTool(Name = "task_create", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Create a local task. Choose a list from tasks_list (inbox for Inbox). dueDate is the scheduled date or null. deadline is separate. Use parentId for subtasks.")]
+    [Description("Create a local task. Choose a list from tasks_list (inbox for Inbox). dueDate is the scheduled date or null. " +
+        "deadline is separate. Use parentId for subtasks. For task.description, consider numbered steps or a read-only checklist. " +
+        ContentGuidance.NewText)]
     public Task<Guid> CreateTask(TaskCreateRequestDto task, [Description(McpInvocation.DetailHint)] string detail,
         CancellationToken ct) => tasks.Create(task, ct, "mcp", detail);
 
     [McpServerTool(Name = "task_update", ReadOnly = false, Destructive = true, OpenWorld = false)]
-    [Description("Edit a task from tasks_list using its latest etag and original listId. Preserve unchanged values. A null dueDate clears the schedule. Use clearDeadline to remove the deadline.")]
+    [Description("Edit a task from tasks_list using its latest etag and original listId. Preserve unchanged values. " +
+        "A null dueDate clears the schedule. Use clearDeadline to remove the deadline. " +
+        "For new actions in task.description, consider a read-only checklist. " + ContentGuidance.EditText)]
     public Task<Guid> UpdateTask(Guid id, TaskUpdateRequestDto task, [Description(McpInvocation.DetailHint)] string detail,
         CancellationToken ct) => tasks.Update(id, task, ct, "mcp", detail);
 
@@ -88,18 +97,25 @@ internal sealed class PlanningTools(ITaskItemService tasks, ICalendarService eve
         ValidateRange(from, to);
         var page = await events.GetAll(new CalendarGetAllRequestDto
         {
-            Offset = offset, PageSize = limit, From = from, Days = to.DayNumber - from.DayNumber, Zone = zone
+            Offset = offset,
+            PageSize = limit,
+            From = from,
+            Days = to.DayNumber - from.DayNumber,
+            Zone = zone
         }, ct);
         return new(true, page.Events, page.TotalCount - offset > limit);
     }
 
     [McpServerTool(Name = "event_create", ReadOnly = false, Destructive = false, OpenWorld = false)]
-    [Description("Create a local event. Use UTC startUtc/endUtc or all-day dueDate and exclusive endDate, and an IANA zone. Recurrence can be none, daily, weekly, monthly or yearly.")]
+    [Description("Create a local event. Use UTC startUtc/endUtc or all-day dueDate and exclusive endDate, and an IANA zone. " +
+        "Recurrence can be none, daily, weekly, monthly or yearly. For event.description, consider headings and a numbered agenda. " +
+        ContentGuidance.NewText)]
     public Task<Guid> CreateEvent(CalendarCreateRequestDto @event, [Description(McpInvocation.DetailHint)] string detail,
         CancellationToken ct) => events.Create(@event, ct, "mcp", detail);
 
     [McpServerTool(Name = "event_update", ReadOnly = false, Destructive = true, OpenWorld = false)]
-    [Description("Edit one occurrence using its id and latest etag from events_list. Preserve the schedule and unchanged settings.")]
+    [Description("Edit one occurrence using its id and latest etag from events_list. Preserve the schedule and unchanged settings. " +
+        "For new agenda items in event.description, consider a numbered list. " + ContentGuidance.EditText)]
     public Task<Guid> UpdateEvent(Guid id, CalendarUpdateRequestDto @event,
         [Description(McpInvocation.DetailHint)] string detail, CancellationToken ct) =>
         events.Update(id, @event, ct, "mcp", detail);

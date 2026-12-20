@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "Gunakan ID klien yang sama di kedua ruang kerja untuk menyalin koneksi.",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "Di project yang sama, buat topik Pub/Sub dan berikan peran Pub/Sub Publisher kepada akun layanan Gmail.",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "Buat langganan push yang diautentikasi dengan akun layanan khusus. Izinkan Pub/Sub menandatangani token atas nama akun tersebut.",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Masukkan tiga nilai di bawah, simpan, lalu aktifkan notifikasi. Periksa apakah pengiriman sudah diverifikasi."
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Masukkan tiga nilai di bawah, simpan, lalu aktifkan notifikasi. Periksa apakah pengiriman sudah diverifikasi.",
+  "Tree": "Pohon",
+  "Table": "Tabel",
+  "Properties": "Properti",
+  "Copy original": "Salin teks asli",
+  "Copy formatted": "Salin teks berformat",
+  "Show original": "Tampilkan teks asli",
+  "Show formatted": "Tampilkan teks berformat",
+  "Preview": "Pratinjau",
+  "Show more": "Tampilkan lebih banyak",
+  "Show less": "Tampilkan lebih sedikit",
+  "Original text": "Teks asli",
+  "Code block": "Blok kode",
+  "Copy code": "Salin kode",
+  "Copy data": "Salin data",
+  "Copy the selected text manually.": "Salin teks yang dipilih secara manual."
 }

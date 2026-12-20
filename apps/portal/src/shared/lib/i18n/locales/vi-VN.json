@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "Để sao chép kết nối, hãy dùng cùng một mã ứng dụng khách trong cả hai không gian làm việc.",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "Trong cùng dự án, tạo một chủ đề Pub/Sub và cấp vai trò Pub/Sub Publisher cho tài khoản dịch vụ Gmail.",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "Tạo một gói đăng ký nhận thông báo đẩy có xác thực bằng tài khoản dịch vụ riêng. Cho phép Pub/Sub ký mã thông báo thay mặt tài khoản này.",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Nhập ba giá trị bên dưới, lưu rồi bật thông báo. Kiểm tra xem việc gửi thông báo đã được xác minh chưa."
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Nhập ba giá trị bên dưới, lưu rồi bật thông báo. Kiểm tra xem việc gửi thông báo đã được xác minh chưa.",
+  "Tree": "Dạng cây",
+  "Table": "Bảng",
+  "Properties": "Thuộc tính",
+  "Copy original": "Sao chép bản gốc",
+  "Copy formatted": "Sao chép bản đã định dạng",
+  "Show original": "Hiển thị bản gốc",
+  "Show formatted": "Hiển thị bản đã định dạng",
+  "Preview": "Xem trước",
+  "Show more": "Hiển thị thêm",
+  "Show less": "Hiển thị ít hơn",
+  "Original text": "Văn bản gốc",
+  "Code block": "Khối mã",
+  "Copy code": "Sao chép mã",
+  "Copy data": "Sao chép dữ liệu",
+  "Copy the selected text manually.": "Hãy sao chép thủ công văn bản đã chọn."
 }

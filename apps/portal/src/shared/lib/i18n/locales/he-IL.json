@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "כדי להעתיק חיבור, השתמשו באותו מזהה לקוח בשתי סביבות העבודה.",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "באותו פרויקט, צרו נושא ב־Pub/Sub והעניקו לחשבון השירות של Gmail את התפקיד Pub/Sub Publisher.",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "צרו מינוי דחיפה עם אימות באמצעות חשבון שירות ייעודי. אפשרו ל־Pub/Sub לחתום על אסימונים עבור החשבון הזה.",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "הזינו את שלושת הערכים שלמטה, שמרו והפעילו את ההתראות. ודאו שהתקבלה התראה מאומתת."
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "הזינו את שלושת הערכים שלמטה, שמרו והפעילו את ההתראות. ודאו שהתקבלה התראה מאומתת.",
+  "Tree": "עץ",
+  "Table": "טבלה",
+  "Properties": "מאפיינים",
+  "Copy original": "העתקת המקור",
+  "Copy formatted": "העתקה עם עיצוב",
+  "Show original": "הצגת המקור",
+  "Show formatted": "הצגה עם עיצוב",
+  "Preview": "תצוגה מקדימה",
+  "Show more": "הצגת עוד",
+  "Show less": "הצגת פחות",
+  "Original text": "הטקסט המקורי",
+  "Code block": "בלוק קוד",
+  "Copy code": "העתקת הקוד",
+  "Copy data": "העתקת הנתונים",
+  "Copy the selected text manually.": "יש להעתיק את הטקסט שנבחר באופן ידני."
 }

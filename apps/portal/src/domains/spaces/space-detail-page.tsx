@@ -80,6 +80,7 @@ import {
   SidebarSummarySkeleton,
   Textarea,
 } from "@/shared/ui";
+import { FormattedText, TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   ActivityKindBadge,
@@ -576,10 +577,11 @@ export function SpaceDetailPage() {
                     label: "Summary",
                     description:
                       "Explain what the space covers and when teams should route content here.",
-                    value:
-                      spaceQuery.data.summary ||
-                      translateText("No summary provided."),
-                    valueClassName: "whitespace-pre-wrap",
+                    value: spaceQuery.data.summary ? (
+                      <FormattedText text={spaceQuery.data.summary} />
+                    ) : (
+                      translateText("No summary provided.")
+                    ),
                   },
                 ]}
               />
@@ -1025,6 +1027,7 @@ export function SpaceDetailPage() {
                             aria-label={translateText("Question summary")}
                             rows={3}
                           />
+                          <TextPreview text={newQuestionSummary} />
                         </div>
                       </div>
                       <div className="flex items-end">

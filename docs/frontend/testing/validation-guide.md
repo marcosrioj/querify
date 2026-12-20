@@ -21,6 +21,19 @@ npm run build
 
 Use `npm run dev` for the browser verification pass. Set `CHOKIDAR_USEPOLLING=1` only on hosts that need polling.
 
+## Formatted content
+
+From `apps/portal`, run `npx playwright install chromium` once if the matching browser is missing, then `npm run test:reader-browser`. The test fixture starts a loopback Vite server without environment files. It mounts the shared reader and the real Planning and QnA pages with synthetic authentication and intercepted HTTP calls. No user account, public callback, AI service or database is needed. Generated screenshots go to `output/playwright/results` at the repository root.
+
+- `npm test` covers detection, safety budgets, exact JSON lexemes, tabular recognition, link validation and rendered components. The [reader design](../architecture/formatted-text.md) documents the fallback rules.
+- The browser suite checks both themes, keyboard controls, headings, disabled checkboxes, right-to-left UI, local table scrolling and widths from 320 to 1,440 pixels. It checks the clipboard argument before OS newline conversion and simulates a denied clipboard.
+- Open the same synthetic record under two workspace IDs. Confirm the content changes, no stale text appears, a draft stays intact when previewing, and no writes occur until explicit save. Verify the outgoing text and workspace header. No image, embed or link should load automatically.
+- Run `dotnet test dotnet/Querify.Mcp.Test.IntegrationTests` from the repository root for discovery by scope, server instructions, original content, versions and isolation.
+
+### Synthetic screenshots
+
+Compare a [desktop task](formatted-text/task.png), [mobile event](formatted-text/event.png), [desktop question](formatted-text/question.png) and [mobile answer](formatted-text/answer.png). The [JSON table](formatted-text/json-mobile.png) shows a Portuguese mobile interface and the [RTL example](formatted-text/rtl.png) shows an Arabic interface with an English record. These screenshots contain only test data.
+
 ## Manual regression matrix
 
 ### Auth and session changes

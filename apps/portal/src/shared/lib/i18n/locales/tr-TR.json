@@ -1090,5 +1090,20 @@
   "Use the same client ID in both workspaces to copy a connection.": "Bağlantıyı kopyalamak için iki çalışma alanında da aynı istemci kimliğini kullanın.",
   "In the same project, create a Pub/Sub topic and grant Pub/Sub Publisher to the Gmail service account.": "Aynı projede bir Pub/Sub konusu oluşturun ve Gmail hizmet hesabına Pub/Sub Yayıncısı rolünü verin.",
   "Create an authenticated push subscription with a dedicated service account. Allow Pub/Sub to sign tokens for it.": "Özel bir hizmet hesabıyla kimlik doğrulamalı bir push aboneliği oluşturun. Pub/Sub'ın bu hesap adına jeton imzalamasına izin verin.",
-  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Aşağıdaki üç değeri girin, kaydedin ve bildirimleri başlatın. Teslimatın doğrulandığını kontrol edin."
+  "Enter the three values below, save and start notifications. Check for a verified delivery.": "Aşağıdaki üç değeri girin, kaydedin ve bildirimleri başlatın. Teslimatın doğrulandığını kontrol edin.",
+  "Tree": "Ağaç",
+  "Table": "Tablo",
+  "Properties": "Özellikler",
+  "Copy original": "Özgün metni kopyala",
+  "Copy formatted": "Biçimlendirilmiş metni kopyala",
+  "Show original": "Özgün metni göster",
+  "Show formatted": "Biçimlendirilmiş metni göster",
+  "Preview": "Önizleme",
+  "Show more": "Daha fazla göster",
+  "Show less": "Daha az göster",
+  "Original text": "Özgün metin",
+  "Code block": "Kod bloğu",
+  "Copy code": "Kodu kopyala",
+  "Copy data": "Verileri kopyala",
+  "Copy the selected text manually.": "Seçili metni elle kopyalayın."
 }

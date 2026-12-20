@@ -87,6 +87,7 @@ import {
   SidebarSummarySkeleton,
   Textarea,
 } from "@/shared/ui";
+import { FormattedText, TextPreview } from "@/shared/ui/formatted-text";
 import { EmptyState, ErrorState } from "@/shared/ui/placeholder-state";
 import {
   ActivityKindBadge,
@@ -677,18 +678,21 @@ export function QuestionDetailPage() {
                     label: "Summary",
                     description:
                       "A compact explanation of the question before the full context.",
-                    value:
-                      questionQuery.data.summary ||
-                      translateText("No summary provided."),
+                    value: questionQuery.data.summary ? (
+                      <FormattedText text={questionQuery.data.summary} />
+                    ) : (
+                      translateText("No summary provided.")
+                    ),
                   },
                   {
                     label: "Context note",
                     description:
                       "Operational nuance that answer authors should understand.",
-                    value:
-                      questionQuery.data.contextNote ||
-                      translateText("No context note recorded."),
-                    valueClassName: "whitespace-pre-wrap",
+                    value: questionQuery.data.contextNote ? (
+                      <FormattedText text={questionQuery.data.contextNote} />
+                    ) : (
+                      translateText("No context note recorded.")
+                    ),
                   },
                 ]}
               />
@@ -1279,6 +1283,7 @@ export function QuestionDetailPage() {
                             aria-label={translateText("Answer body")}
                             rows={5}
                           />
+                          <TextPreview text={newAnswerBody} />
                         </div>
                       </div>
                       <div className="flex items-end">
