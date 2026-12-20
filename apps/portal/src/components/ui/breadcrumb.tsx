@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Slot as SlotPrimitive } from "radix-ui";
 import { translateRenderableNode } from "@/shared/lib/translate-renderable-node";
 
@@ -58,21 +58,6 @@ function BreadcrumbLink({
   );
 }
 
-function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="breadcrumb-page"
-      role="link"
-      aria-disabled="true"
-      aria-current="page"
-      className={cn("min-w-0 truncate font-normal text-foreground", className)}
-      {...props}
-    >
-      {translateRenderableNode(props.children)}
-    </span>
-  );
-}
-
 const BreadcrumbSeparator = ({
   children,
   className,
@@ -92,28 +77,10 @@ const BreadcrumbSeparator = ({
   </li>
 );
 
-const BreadcrumbEllipsis = ({
-  className,
-  ...props
-}: React.ComponentProps<"span">) => (
-  <span
-    data-slot="breadcrumb-ellipsis"
-    role="presentation"
-    aria-hidden="true"
-    className={cn("flex h-9 w-9 items-center justify-center", className)}
-    {...props}
-  >
-    <MoreHorizontal className="h-4 w-4" />
-    <span className="sr-only">{translateRenderableNode("More")}</span>
-  </span>
-);
-
 export {
   Breadcrumb,
-  BreadcrumbEllipsis,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 };

@@ -1,4 +1,3 @@
-using Querify.Common.Infrastructure.Core.Attributes;
 using Querify.Models.Common.Dtos;
 using Querify.Models.QnA.Dtos.Question;
 using Querify.QnA.Public.Business.Question.Abstractions;
@@ -8,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 namespace Querify.QnA.Public.Business.Question.Controllers;
 
 [ApiController]
-[SkipTenantAccessValidation]
 [Route("api/qna/question")]
 public class QuestionController(IQuestionService questionService) : ControllerBase
 {

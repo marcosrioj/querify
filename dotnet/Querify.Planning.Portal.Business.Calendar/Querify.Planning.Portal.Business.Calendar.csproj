@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <PackageId>Querify.Planning.Portal.Business.Calendar</PackageId>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Querify.Common.Infrastructure.Core\Querify.Common.Infrastructure.Core.csproj"/>
+        <ProjectReference Include="..\Querify.Common.Infrastructure.MediatR\Querify.Common.Infrastructure.MediatR.csproj"/>
+        <ProjectReference Include="..\Querify.Planning.Common.Domain\Querify.Planning.Common.Domain.csproj"/>
+        <ProjectReference Include="..\Querify.Planning.Common.Persistence.PlanningDb\Querify.Planning.Common.Persistence.PlanningDb.csproj"/>
+        <ProjectReference Include="..\Querify.Planning.Portal.Business.Activity\Querify.Planning.Portal.Business.Activity.csproj"/>
+        <ProjectReference Include="..\Querify.Models.Planning\Querify.Models.Planning.csproj"/>
+    </ItemGroup>
+
+</Project>

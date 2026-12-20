@@ -11,10 +11,9 @@ For the extended companion — folder ownership rules, handler slicing guideline
 These rules apply to:
 
 - `Querify.QnA.*`
-- `Querify.Direct.*`
-- `Querify.Broadcast.*`
+- `Querify.Planning.*`
+- `Querify.Integrations.*`
 - `Querify.Tenant.*`
-- `Querify.Trust.*`
 
 ## Rule 1: commands return simple values
 
@@ -133,7 +132,7 @@ When backend work belongs to a Querify module:
 
 ## Rule 9: module contract projects stay feature-organized
 
-When the work belongs to a module contract project such as `Querify.Models.QnA`, `Querify.Models.Direct`, `Querify.Models.Broadcast`, or `Querify.Models.Tenant`:
+When the work belongs to a module contract project such as `Querify.Models.QnA`, `Querify.Models.Planning`, `Querify.Models.Integrations`, or `Querify.Models.Tenant`:
 
 - keep DTO folders feature-scoped such as `Dtos/Question/QuestionDto.cs`
 - keep DTOs in real feature folders rather than aggregate `*Dtos.cs` files
@@ -147,7 +146,7 @@ When the work belongs to a module contract project such as `Querify.Models.QnA`,
 
 ## Rule 10: Product persistence entities stay anemic
 
-When the work belongs to a module entity folder such as `Querify.QnA.Common.Domain/Entities`, `DirectDb/Entities`, or `BroadcastDb/Entities`:
+When the work belongs to a module entity folder such as `Querify.QnA.Common.Domain/Entities`, `Planning.Common.Domain/Entities`, or `Integrations.Common.Domain/Entities`:
 
 - keep entities as state-only persistence models
 - do not add behavior methods, factory methods, or transition methods

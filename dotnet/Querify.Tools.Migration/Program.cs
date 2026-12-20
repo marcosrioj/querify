@@ -1,8 +1,9 @@
+using System.Data.Common;
+using System.Security.Cryptography;
 using Querify.Tools.Migration.Configuration;
 using Querify.Tools.Migration.Prompts;
 using Querify.Tools.Migration.Runners;
 using Querify.Tools.Migration.Utilities;
-using Querify.Models.Common.Enums;
 
 namespace Querify.Tools.Migration;
 
@@ -10,88 +11,37 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        if (IsEfDesignTimeInvocation(args))
-        {
-            return 0;
-        }
-
-        MigrationCliArguments cliArguments;
         try
         {
-            cliArguments = MigrationCliArguments.Parse(args);
-        }
-        catch (ArgumentException ex)
-        {
-            Console.Error.WriteLine(ex.Message);
-            return 1;
-        }
+            var request = args.Length == 0 ? MigrationPrompt.Read() : MigrationCliArguments.Parse(args);
+            var solutionRoot = SolutionRootLocator.Find();
 
-        var cliMode = args.Length > 0;
-
-        var module = cliMode
-            ? cliArguments.Module ?? ModuleEnum.QnA
-            : MigrationPrompt.SelectModule();
-        MigrationCommand command;
-
-        if (cliMode)
-        {
-            if (cliArguments.Command is null)
+            if (request.Command == MigrationCommand.MigrationsAdd)
             {
-                Console.Error.WriteLine("Missing --command in CLI mode.");
-                return 1;
+                if (solutionRoot is null)
+                    throw new InvalidOperationException("Unable to locate Querify.sln.");
+
+                return EfMigrationsRunner.AddMigration(solutionRoot, request.MigrationName!, request.Module);
             }
 
-            command = cliArguments.Command.Value;
+            var configuration = MigrationsConfiguration.Build(solutionRoot);
+            TenantMigrationUpdater.ApplyAll(configuration, request.Module);
+            return 0;
         }
-        else
+        catch (CryptographicException)
         {
-            command = MigrationPrompt.SelectCommand();
+            Console.Error.WriteLine("Cannot decrypt workspace routes. Check DataProtection__KeyRingPath.");
+            return 1;
         }
-
-        var solutionRoot = SolutionRootLocator.Find();
-        var configuration = MigrationsConfiguration.Build(solutionRoot);
-
-        string tenantDbConnectionString;
-        try
+        catch (DbException ex)
         {
-            tenantDbConnectionString = MigrationsConfiguration.GetTenantDbConnectionString(configuration);
+            Console.Error.WriteLine($"PostgreSQL operation failed (SQLSTATE {ex.SqlState ?? "unavailable"}).");
+            return 1;
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             Console.Error.WriteLine(ex.Message);
             return 1;
         }
-
-        if (command == MigrationCommand.DatabaseUpdate)
-        {
-            TenantMigrationUpdater.ApplyAll(configuration, tenantDbConnectionString, module);
-            return 0;
-        }
-
-        if (solutionRoot is null)
-        {
-            Console.Error.WriteLine("Unable to locate solution root (Querify.sln).");
-            return 1;
-        }
-
-        var migrationName = cliMode
-            ? cliArguments.MigrationName
-            : MigrationPrompt.ReadMigrationName();
-
-        if (string.IsNullOrWhiteSpace(migrationName))
-        {
-            Console.Error.WriteLine("Migration name is required for migrations-add command.");
-            return 1;
-        }
-
-        return EfMigrationsRunner.AddMigration(solutionRoot, migrationName, module);
-    }
-
-    private static bool IsEfDesignTimeInvocation(string[] args)
-    {
-        return args.Any(arg =>
-            string.Equals(arg, "--applicationName", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(arg, "--projectDir", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(arg, "--rootnamespace", StringComparison.OrdinalIgnoreCase));
     }
 }

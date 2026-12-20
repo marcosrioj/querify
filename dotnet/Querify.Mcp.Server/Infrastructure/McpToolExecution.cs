@@ -17,9 +17,9 @@ public static class McpToolExecution
         {
             throw new McpException(exception.Message, exception);
         }
-        catch (InvalidOperationException exception)
+        catch (InvalidOperationException)
         {
-            throw new McpException(exception.Message, exception);
+            throw new McpException("The operation could not be completed.");
         }
     }
 }

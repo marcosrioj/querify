@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getUserProfile } from '@/domains/settings/settings-api';
+import { useUserProfile } from '@/domains/settings/settings-hooks';
+import { loadMessages } from '@/shared/lib/i18n/messages';
 import { useAuth } from '@/platform/auth/use-auth';
 import {
   getCurrentPortalLanguage,
@@ -22,21 +23,23 @@ import {
 } from '@/shared/lib/portal-i18n-context';
 
 export function PortalI18nProvider({ children }: PropsWithChildren) {
-  const { session, status } = useAuth();
+  const { status } = useAuth();
   const browserLanguage = useMemo(() => getBrowserPortalLanguage(), []);
   const [localLanguage, setLocalLanguage] = useState(() =>
     getStoredPortalLanguage() ?? browserLanguage,
   );
-  const profileQuery = useQuery({
-    queryKey: ['portal', 'settings', 'profile'],
-    queryFn: () => getUserProfile(session?.accessToken),
-    enabled: status === 'ready' && Boolean(session?.accessToken),
-    staleTime: 60_000,
-  });
+  const profileQuery = useUserProfile();
   const profileLanguage = profileQuery.data?.language?.trim()
     ? normalizePortalLanguage(profileQuery.data.language)
     : null;
   const language = profileLanguage ?? localLanguage ?? getCurrentPortalLanguage();
+
+  const catalog = useQuery({
+    queryKey: ['portal', 'locale', language],
+    queryFn: () => loadMessages(language),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
 
   const direction = getLanguageDirection(language);
   const contextValue = useMemo<PortalI18nContextValue>(
@@ -74,7 +77,7 @@ export function PortalI18nProvider({ children }: PropsWithChildren) {
     document.body.dir = direction;
   }, [direction, language]);
 
-  if (status === 'ready' && profileQuery.isPending) {
+  if (catalog.isPending || (status === 'ready' && profileQuery.isPending)) {
     return <div className="min-h-screen bg-muted" aria-busy="true" />;
   }
 

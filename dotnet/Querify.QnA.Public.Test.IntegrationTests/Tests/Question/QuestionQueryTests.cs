@@ -20,8 +20,6 @@ public class QuestionQueryTests
         var space = await TestDataFactory.SeedSpaceAsync(context.DbContext, context.TenantId);
         var handler = new QuestionsCreateQuestionCommandHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
             context.SessionService,
             new ClaimService(context.HttpContextAccessor),
             context.HttpContextAccessor);
@@ -85,9 +83,7 @@ public class QuestionQueryTests
 
         var handler = new QuestionsGetQuestionQueryHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
-            context.HttpContextAccessor);
+            context.SessionService);
         var result = await handler.Handle(new QuestionsGetQuestionQuery
         {
             Id = question.Id,
@@ -127,9 +123,7 @@ public class QuestionQueryTests
 
         var handler = new QuestionsGetQuestionQueryHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
-            context.HttpContextAccessor);
+            context.SessionService);
         var result = await handler.Handle(new QuestionsGetQuestionQuery
         {
             Id = followUpQuestion.Id,
@@ -180,9 +174,7 @@ public class QuestionQueryTests
 
         var handler = new QuestionsGetQuestionListQueryHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
-            context.HttpContextAccessor);
+            context.SessionService);
         var result = await handler.Handle(new QuestionsGetQuestionListQuery
         {
             Request = new QuestionGetAllRequestDto

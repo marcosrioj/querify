@@ -760,17 +760,6 @@ public sealed class QnASeedService : IQnASeedService
         return JsonSerializer.Serialize(metadata);
     }
 
-    private static DateTime BuildVerifiedAtUtc(SeedQuestionDefinition item)
-    {
-        return SeedBaseTimeUtc.AddDays(-(BuildStableOffset(item.SourceUrl, 21) + 1));
-    }
-
-    private static int BuildStableOffset(string value, int modulo)
-    {
-        var hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(value));
-        return hash[0] % Math.Max(1, modulo);
-    }
-
     private static string BuildQuestionContextNote(SeedQuestionDefinition item)
     {
         return $"Imported from {item.SourceName} for {ResolveBusinessArea(item)}. Snapshot refreshed on {SeedBaseTimeUtc:yyyy-MM-dd}; active answer confidence is {item.AiConfidenceScore}%.";

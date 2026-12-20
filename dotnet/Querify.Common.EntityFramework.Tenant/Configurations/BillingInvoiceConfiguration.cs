@@ -36,9 +36,6 @@ public sealed class BillingInvoiceConfiguration : BaseConfiguration<BillingInvoi
         builder.Property(entry => entry.PdfUrl)
             .HasMaxLength(BillingInvoice.MaxPdfUrlLength);
 
-        builder.Property(entry => entry.RawSnapshotJson)
-            .HasColumnType("text");
-
         builder.HasOne(entry => entry.TenantSubscription)
             .WithMany(entry => entry.Invoices)
             .HasForeignKey(entry => entry.TenantSubscriptionId)

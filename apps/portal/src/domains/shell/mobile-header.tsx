@@ -29,7 +29,7 @@ export function MobileHeader() {
         <Link
           to="/app/dashboard"
           className="inline-flex items-center gap-2"
-          aria-label="Querify QnA Portal"
+          aria-label="Querify Portal"
         >
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <MessageSquareText className="size-4" />

@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Answers;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -16,7 +15,7 @@ public sealed class AnswersAddSourceCommandHandler(
 {
     public async Task<Guid> Handle(AnswersAddSourceCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId().ToString();
         var answer = await dbContext.Answers
             .Include(entity => entity.Question)

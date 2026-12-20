@@ -21,7 +21,7 @@ export function RouterErrorPage() {
   const error = useRouteError();
 
   useEffect(() => {
-    captureException(error, { source: 'react-router' });
+    captureException(error);
   }, [error]);
 
   return (

@@ -1,3 +1,5 @@
+using Querify.Common.EntityFramework.Tenant.Helpers;
+using Querify.Tools.Seed.Configuration;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.EntityFramework.Tenant.Entities;
@@ -21,6 +23,9 @@ public sealed class BillingSeedService : IBillingSeedService
     private static readonly Guid MapleForgeId          = new("00000001-0001-0001-0001-000000000003");
     private static readonly Guid AuroraClinicId        = new("00000001-0001-0001-0001-000000000004");
     private static readonly Guid BlueHarborId          = new("00000001-0001-0001-0001-000000000005");
+
+    private static readonly Guid[] DemoTenantIds =
+        [NorthPeakTenantId, PacificTrailTenantId, MapleForgeId, AuroraClinicId, BlueHarborId];
 
     // BillingCustomer IDs
     private static readonly Guid BcSeedTenantId   = new("00000002-0001-0001-0001-000000000010");
@@ -81,27 +86,28 @@ public sealed class BillingSeedService : IBillingSeedService
     private static readonly Guid Wh4Id = new("00000008-0001-0001-0001-000000000004");
     private static readonly Guid Wh5Id = new("00000008-0001-0001-0001-000000000005");
 
-    // EmailOutbox IDs
-    private static readonly Guid Email1Id = new("00000009-0001-0001-0001-000000000001");
-    private static readonly Guid Email2Id = new("00000009-0001-0001-0001-000000000002");
-    private static readonly Guid Email3Id = new("00000009-0001-0001-0001-000000000003");
-
     public bool HasBillingData(TenantDbContext dbContext, Guid seedTenantId)
     {
         return HasSeedTenantBillingData(dbContext, seedTenantId) &&
                HasScenarioBillingData(dbContext);
     }
 
-    public void SeedBillingData(TenantDbContext dbContext, Guid seedTenantId, string productConnectionString)
+    public void SeedBillingData(TenantDbContext dbContext, EssentialSeedResult workspace, string productConnectionString)
     {
-        SeedPrimarySeedTenantScenario(dbContext, seedTenantId, productConnectionString);
+        SeedPrimarySeedTenantScenario(dbContext, workspace.TenantId, productConnectionString);
         SeedScenarioA_NorthPeakAnalytics(dbContext, productConnectionString);
         SeedScenarioB_PacificTrailStudio(dbContext, productConnectionString);
         SeedScenarioC_MapleForgeMedia(dbContext, productConnectionString);
         SeedScenarioD_AuroraClinicSystems(dbContext, productConnectionString);
         SeedScenarioE_BlueHarborLegal(dbContext, productConnectionString);
         SeedWebhookInboxScenarios(dbContext);
-        SeedEmailOutboxScenarios(dbContext);
+        // Keep existing ownership intact. New demo workspaces share the seed owner,
+        // so changing workspaces exercises the normal private module boundaries.
+        foreach (var tenant in dbContext.Tenants.Local.Where(t => DemoTenantIds.Contains(t.Id)))
+        {
+            if (!tenant.TenantUsers.Any(m => !m.IsDeleted))
+                TenantUserHelper.SetOwner(tenant.TenantUsers, tenant.Id, workspace.OwnerId);
+        }
         dbContext.SaveChanges();
     }
 
@@ -670,52 +676,6 @@ public sealed class BillingSeedService : IBillingSeedService
     }
 
     // -------------------------------------------------------------------------
-    // Email outbox scenarios: Pending, Completed, Failed.
-    // -------------------------------------------------------------------------
-
-    private static void SeedEmailOutboxScenarios(TenantDbContext dbContext)
-    {
-        // 1) Pending — invoice receipt for BlueHarbor
-        EnsureEmailOutbox(dbContext, Email1Id,
-            recipientEmail: "it@blueharborlegal.com",
-            subject: "Your Querify invoice receipt — April 2026",
-            htmlBody: "<p>Hi BlueHarbor Legal,</p><p>Your Querify Business monthly subscription renewed successfully. Invoice amount: CAD $299.00. Thank you for your continued trust in Querify.</p>",
-            textBody: "Your Querify Business monthly subscription renewed successfully. Invoice amount: CAD $299.00.",
-            fromEmail: "billing@querify.net",
-            fromName: "Querify Billing",
-            status: ControlPlaneMessageStatus.Pending,
-            queuedDate: SeedNow.AddDays(-2),
-            nextAttemptDate: SeedNow.AddMinutes(15));
-
-        // 2) Completed — payment failure notification for MapleForge
-        EnsureEmailOutbox(dbContext, Email2Id,
-            recipientEmail: "finance@mapleforge.io",
-            subject: "Payment issue on your Querify subscription",
-            htmlBody: "<p>Hi MapleForge Media,</p><p>We were unable to process your latest Querify subscription payment. Please update your payment method to avoid interruption to your service. Your account remains active during the grace period ending April 17, 2026.</p>",
-            textBody: "We were unable to process your latest Querify subscription payment. Please update your payment method to avoid interruption.",
-            fromEmail: "billing@querify.net",
-            fromName: "Querify Billing",
-            status: ControlPlaneMessageStatus.Completed,
-            queuedDate: SeedNow.AddDays(-5),
-            processedDate: SeedNow.AddDays(-5));
-
-        // 3) Failed retryable — payment method reminder for PacificTrail
-        EnsureEmailOutbox(dbContext, Email3Id,
-            recipientEmail: "ops@pacifictrailstudio.com",
-            subject: "Action required: add a payment method before your Querify trial ends",
-            htmlBody: "<p>Hi Pacific Trail Studio,</p><p>Your Querify trial is active and will end on May 15, 2026. To avoid losing access, please add a payment method to continue on the Starter plan at CAD $29.00/month.</p>",
-            textBody: "Your Querify trial is active and will end on May 15, 2026. Please add a payment method to continue.",
-            fromEmail: "billing@querify.net",
-            fromName: "Querify Billing",
-            status: ControlPlaneMessageStatus.Failed,
-            queuedDate: SeedNow.AddDays(-3),
-            attemptCount: 2,
-            lastAttemptDate: SeedNow.AddDays(-1),
-            nextAttemptDate: SeedNow.AddHours(6),
-            lastError: "SMTP delivery failed: Connection refused (host.docker.internal:1025). Delivery will be retried automatically.");
-    }
-
-    // -------------------------------------------------------------------------
     // Ensure helpers
     // -------------------------------------------------------------------------
 
@@ -729,6 +689,7 @@ public sealed class BillingSeedService : IBillingSeedService
     {
         var tenant = dbContext.Tenants
             .IgnoreQueryFilters()
+            .Include(t => t.TenantUsers)
             .FirstOrDefault(t => t.Id == id);
 
         if (tenant is null)
@@ -794,17 +755,12 @@ public sealed class BillingSeedService : IBillingSeedService
     private static bool HasScenarioBillingData(TenantDbContext dbContext)
     {
         return dbContext.Tenants
-                   .IgnoreQueryFilters()
                    .AsNoTracking()
-                   .Any(entry => entry.Id == NorthPeakTenantId) &&
+                   .Count(t => DemoTenantIds.Contains(t.Id) && t.TenantUsers.Any()) == DemoTenantIds.Length &&
                dbContext.BillingWebhookInboxes
                    .IgnoreQueryFilters()
                    .AsNoTracking()
-                   .Any(entry => entry.Id == Wh1Id) &&
-               dbContext.EmailOutboxes
-                   .IgnoreQueryFilters()
-                   .AsNoTracking()
-                   .Any(entry => entry.Id == Email1Id);
+                   .Any(entry => entry.Id == Wh1Id);
     }
 
     private static void EnsureBillingCustomer(
@@ -1171,67 +1127,6 @@ public sealed class BillingSeedService : IBillingSeedService
             entity.ProviderAccountId = "acct_1RQuerifyStripe";
             entity.ReceivedDateUtc = receivedDate;
             entity.EventCreatedAtUtc = eventCreatedAt;
-            entity.Status = status;
-            entity.AttemptCount = attemptCount;
-            entity.ProcessedDateUtc = processedDate;
-            entity.LastAttemptDateUtc = lastAttemptDate;
-            entity.NextAttemptDateUtc = nextAttemptDate;
-            entity.LastError = lastError;
-        }
-    }
-
-    private static void EnsureEmailOutbox(
-        TenantDbContext dbContext,
-        Guid id,
-        string recipientEmail,
-        string subject,
-        string htmlBody,
-        string textBody,
-        string fromEmail,
-        string fromName,
-        ControlPlaneMessageStatus status,
-        DateTime queuedDate,
-        DateTime? processedDate = null,
-        int attemptCount = 0,
-        DateTime? lastAttemptDate = null,
-        DateTime? nextAttemptDate = null,
-        string? lastError = null)
-    {
-        var entity = dbContext.EmailOutboxes
-            .IgnoreQueryFilters()
-            .FirstOrDefault(e => e.Id == id);
-
-        if (entity is null)
-        {
-            entity = new EmailOutbox
-            {
-                Id = id,
-                RecipientEmail = recipientEmail,
-                Subject = subject,
-                HtmlBody = htmlBody,
-                TextBody = textBody,
-                FromEmail = fromEmail,
-                FromName = fromName,
-                QueuedDateUtc = queuedDate,
-                Status = status,
-                AttemptCount = attemptCount,
-                ProcessedDateUtc = processedDate,
-                LastAttemptDateUtc = lastAttemptDate,
-                NextAttemptDateUtc = nextAttemptDate,
-                LastError = lastError
-            };
-            dbContext.EmailOutboxes.Add(entity);
-        }
-        else
-        {
-            RestoreEntity(entity);
-            entity.RecipientEmail = recipientEmail;
-            entity.Subject = subject;
-            entity.HtmlBody = htmlBody;
-            entity.TextBody = textBody;
-            entity.FromEmail = fromEmail;
-            entity.FromName = fromName;
-            entity.QueuedDateUtc = queuedDate;
             entity.Status = status;
             entity.AttemptCount = attemptCount;
             entity.ProcessedDateUtc = processedDate;

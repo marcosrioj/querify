@@ -1,3 +1,4 @@
+using Querify.Tenant.Worker.Api.HostedServices;
 using Querify.Tenant.Worker.Business.Billing.Extensions;
 using Querify.Tenant.Worker.Business.Email.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -11,5 +12,6 @@ public static class ServiceCollectionExtensions
     {
         services.AddBillingBusiness(configuration);
         services.AddEmailBusiness(configuration);
+        services.AddHostedService<QueueHostedService>();
     }
 }

@@ -1,4 +1,3 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Models.User.Enums;
 
@@ -16,8 +15,8 @@ public class User : BaseEntity
 
     public required string GivenName { get; set; }
     public string? SurName { get; set; }
-    public required string Email { get; set; }
-    public required string ExternalId { get; set; }
+    public required string Email { get; set => field = value.Trim().ToLowerInvariant(); }
+    public string? ExternalId { get; set; }
     public string PhoneNumber { get; set; } = string.Empty;
     public string? Language { get; set; }
     public string? TimeZone { get; set; }

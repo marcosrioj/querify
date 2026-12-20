@@ -2,5 +2,5 @@ namespace Querify.Tools.Seed.Abstractions;
 
 public interface ISeedRunner
 {
-    int Run();
+    Task<int> Run();
 }

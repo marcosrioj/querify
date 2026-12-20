@@ -1,11 +1,10 @@
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 
 namespace Querify.Tools.Seed.Infrastructure;
 
 public sealed class SeedSessionService(Guid userId, Guid tenantId, string? userName = "seed") : ISessionService
 {
-    public Guid GetTenantId(ModuleEnum module)
+    public Guid GetTenantId()
     {
         return tenantId;
     }

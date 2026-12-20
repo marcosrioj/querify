@@ -7,23 +7,18 @@ namespace Querify.Common.Infrastructure.Core.Extensions;
 
 public static class HttpContextTenantHeaderExtensions
 {
-    public static Guid GetTenantIdFromHeader(this HttpContext httpContext)
+    public static bool TryGetTenantIdFromHeader(this HttpContext context, out Guid tenantId)
     {
-        if (!httpContext.Request.Headers.TryGetValue(TenantResolutionMiddleware.TenantHeaderName, out var headerValues))
-        {
-            throw new ApiErrorException(
-                $"Missing required header '{TenantResolutionMiddleware.TenantHeaderName}'.",
-                errorCode: (int)HttpStatusCode.BadRequest);
-        }
-
-        var rawTenantId = headerValues.FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(rawTenantId) || !Guid.TryParse(rawTenantId, out var tenantId))
-        {
-            throw new ApiErrorException(
-                $"Header '{TenantResolutionMiddleware.TenantHeaderName}' must be a valid GUID.",
-                errorCode: (int)HttpStatusCode.BadRequest);
-        }
-
-        return tenantId;
+        tenantId = Guid.Empty;
+        var values = context.Request.Headers[TenantResolutionMiddleware.TenantHeaderName];
+        return values.Count == 1 && Guid.TryParse(values[0], out tenantId) && tenantId != Guid.Empty;
     }
+
+    public static Guid GetTenantIdFromHeader(this HttpContext context) =>
+        context.TryGetTenantIdFromHeader(out var tenantId)
+            ? tenantId
+            : throw new ApiErrorException(context.Request.Headers.ContainsKey(TenantResolutionMiddleware.TenantHeaderName)
+                    ? $"Header '{TenantResolutionMiddleware.TenantHeaderName}' must be a valid GUID."
+                    : $"Missing required header '{TenantResolutionMiddleware.TenantHeaderName}'.",
+                errorCode: (int)HttpStatusCode.BadRequest);
 }

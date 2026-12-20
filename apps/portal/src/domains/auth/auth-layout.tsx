@@ -1,12 +1,6 @@
-import {
-  CheckCircle2,
-  Clock3,
-  MessageSquareText,
-  ShieldCheck,
-  Waypoints,
-} from "lucide-react";
+import { MessageSquareText } from "lucide-react";
+import { portalModules } from "@/shared/constants/navigation";
 import { Link, Outlet } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
 import { RuntimeEnv } from "@/platform/runtime/env";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
 import { Card, CardContent } from "@/shared/ui";
@@ -16,11 +10,7 @@ export function AuthLayout() {
 
   return (
     <>
-      <Helmet>
-        <title>
-          {t("Sign in")} | {RuntimeEnv.appName}
-        </title>
-      </Helmet>
+      <title>{`${t("Sign in")} | ${RuntimeEnv.appName}`}</title>
 
       <div className="portal-body-background grid grow lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)]">
         <div className="order-2 flex min-w-0 items-center justify-center p-4 sm:p-8 lg:order-1 lg:p-10">
@@ -36,7 +26,7 @@ export function AuthLayout() {
             <Link
               to="/login"
               className="inline-flex w-fit items-center gap-2.5"
-              aria-label={t("Querify QnA Portal")}
+              aria-label={t("Querify Portal")}
             >
               <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[0_14px_30px_-14px_rgba(16,185,129,0.8)]">
                 <MessageSquareText className="size-5" />
@@ -44,96 +34,31 @@ export function AuthLayout() {
               <span className="text-xl font-semibold text-mono">Querify</span>
             </Link>
 
-            <div className="max-w-xl space-y-5">
-              <div className="space-y-3">
-                <h1 className="text-2xl font-semibold text-mono">
-                  {t("Manage your Querify workspace")}
-                </h1>
-                <p className="text-base font-medium text-secondary-foreground">
-                  {t(
-                    "Sign in to manage Base, Direct, Broadcast, billing, and workspace settings.",
-                  )}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-border/70 bg-background/90 p-4 shadow-[0_22px_70px_-40px_rgba(24,24,27,0.7)]">
-                <div className="flex items-center justify-between gap-4 border-b border-border/60 pb-4">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                      {t("Workspace readiness")}
-                    </p>
-                    <p className="mt-1 text-lg font-semibold text-mono">
-                      {t("QnA dashboard")}
-                    </p>
-                  </div>
-                  <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                    {t("Live")}
-                  </span>
-                </div>
-
-                <div className="grid gap-3 py-4 sm:grid-cols-2">
-                  {[
-                    {
-                      label: "Draft questions",
-                      value: "12",
-                      icon: Clock3,
-                      tone: "text-amber-500 bg-amber-500/10",
-                    },
-                    {
-                      label: "Active answers",
-                      value: "48",
-                      icon: CheckCircle2,
-                      tone: "text-primary bg-primary/10",
-                    },
-                    {
-                      label: "Sources",
-                      value: "31",
-                      icon: Waypoints,
-                      tone: "text-sky-500 bg-sky-500/10",
-                    },
-                    {
-                      label: "Accepted answers",
-                      value: "26",
-                      icon: ShieldCheck,
-                      tone: "text-violet-500 bg-violet-500/10",
-                    },
-                  ].map((item) => (
-                    <div
-                      key={item.label}
-                      className="rounded-lg border border-border/70 bg-muted/20 p-3"
+            <section className="space-y-5">
+              <h1 className="text-2xl font-semibold text-mono">
+                {t("Manage your Querify workspace")}
+              </h1>
+              <ul className="space-y-3">
+                {portalModules.map(
+                  ({ key, label, icon: Icon, description }) => (
+                    <li
+                      key={key}
+                      className="flex items-center gap-4 rounded-lg border border-border/70 bg-background/90 p-4"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs text-muted-foreground">
-                            {t(item.label)}
-                          </p>
-                          <p className="mt-1 text-2xl font-semibold text-mono">
-                            {item.value}
-                          </p>
-                        </div>
-                        <span
-                          className={`flex size-8 items-center justify-center rounded-md ${item.tone}`}
-                        >
-                          <item.icon className="size-4" />
-                        </span>
+                      <span className="flex size-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+                        <Icon className="size-5" aria-hidden />
+                      </span>
+                      <div>
+                        <p className="font-semibold text-mono">{t(label)}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {t(description)}
+                        </p>
                       </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="space-y-2 border-t border-border/60 pt-4">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium text-foreground">
-                      {t("Next: {label}", { label: t("Public client key") })}
-                    </span>
-                    <span className="font-semibold text-primary">75%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-primary/10">
-                    <div className="h-full w-3/4 rounded-full bg-primary" />
-                  </div>
-                </div>
-              </div>
-            </div>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </section>
           </div>
         </div>
       </div>

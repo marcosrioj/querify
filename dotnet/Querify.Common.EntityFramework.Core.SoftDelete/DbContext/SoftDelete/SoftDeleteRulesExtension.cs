@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.SoftDelete.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Querify.Common.EntityFramework.Core.SoftDelete.DbContext.SoftDelete;

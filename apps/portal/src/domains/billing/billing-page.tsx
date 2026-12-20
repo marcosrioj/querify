@@ -1,27 +1,11 @@
 import { useState } from 'react';
-import {
-  ArrowUpRight,
-  CreditCard,
-  Download,
-  Receipt,
-  ShieldCheck,
-  Wallet,
-} from 'lucide-react';
+import { ArrowUpRight, CreditCard, Download, Receipt, ShieldCheck, Wallet } from 'lucide-react';
 import { BillingPageSkeleton } from '@/domains/billing/billing-page-skeleton';
 import { useBillingWorkspace } from '@/domains/billing/hooks';
-import type {
-  BillingInvoiceDto,
-  BillingPaymentDto,
-} from '@/domains/billing/types';
+import type { BillingInvoiceDto, BillingPaymentDto } from '@/domains/billing/types';
 import { usePortalTimeZone } from '@/domains/settings/settings-hooks';
-import { usePermission } from '@/platform/permissions/use-permission';
 import { useTenant } from '@/platform/tenant/use-tenant';
-import {
-  KeyValueList,
-  PageHeader,
-  PageSurface,
-  SectionGrid,
-} from '@/shared/layout/page-layouts';
+import { KeyValueList, PageHeader, PageSurface, SectionGrid } from '@/shared/layout/page-layouts';
 import { translateText } from '@/shared/lib/i18n-core';
 import { usePortalI18n } from '@/shared/lib/use-portal-i18n';
 import { PaginationControls } from '@/shared/ui/pagination-controls';
@@ -44,21 +28,21 @@ import {
 import { ErrorState, EmptyState } from '@/shared/ui/placeholder-state';
 import {
   billingIntervalLabels,
-  billingInvoiceStatusLabels,
-  billingPaymentStatusLabels,
   billingProviderLabels,
   tenantEditionLabels,
   tenantSubscriptionStatusLabels,
-  type BillingInvoiceStatus,
-  type BillingPaymentStatus,
-  type TenantSubscriptionStatus,
+  BillingProviderType,
+  BillingIntervalType,
+  TenantSubscriptionStatus,
 } from '@/shared/constants/backend-enums';
+import {
+  billingInvoiceStatusPresentation,
+  billingPaymentStatusPresentation,
+  tenantSubscriptionStatusPresentation,
+  type EnumPresentation,
+} from '@/shared/constants/enum-ui';
 
-function formatDateTime(
-  value: string | null | undefined,
-  language: string,
-  timeZone: string,
-) {
+function formatDateTime(value: string | null | undefined, language: string, timeZone: string) {
   if (!value) {
     return translateText('Not available', undefined, language);
   }
@@ -113,61 +97,15 @@ function formatMoney(
   }).format(resolvedAmountMinor / 100);
 }
 
-function getSubscriptionBadgeVariant(status: TenantSubscriptionStatus) {
-  switch (status) {
-    case 1:
-    case 2:
-      return 'success';
-    case 3:
-    case 6:
-    case 7:
-    case 8:
-      return 'warning';
-    case 4:
-    case 5:
-      return 'destructive';
-    default:
-      return 'outline';
-  }
+function BillingStatusBadge({ status, language }: { status: EnumPresentation; language: string }) {
+  return (
+    <Badge variant={status?.badgeVariant ?? 'outline'} appearance="outline">
+      {translateText(status?.label ?? 'Unknown', undefined, language)}
+    </Badge>
+  );
 }
 
-function getInvoiceBadgeVariant(status: BillingInvoiceStatus) {
-  switch (status) {
-    case 3:
-      return 'success';
-    case 1:
-    case 2:
-      return 'warning';
-    case 4:
-    case 5:
-    case 6:
-      return 'destructive';
-    default:
-      return 'outline';
-  }
-}
-
-function getPaymentBadgeVariant(status: BillingPaymentStatus) {
-  switch (status) {
-    case 2:
-      return 'success';
-    case 1:
-      return 'warning';
-    case 3:
-    case 4:
-      return 'destructive';
-    default:
-      return 'outline';
-  }
-}
-
-function InvoiceActions({
-  invoice,
-  language,
-}: {
-  invoice: BillingInvoiceDto;
-  language: string;
-}) {
+function InvoiceActions({ invoice, language }: { invoice: BillingInvoiceDto; language: string }) {
   if (!invoice.hostedUrl && !invoice.pdfUrl) {
     return null;
   }
@@ -223,11 +161,7 @@ function InvoiceHistoryCard({
         <CardHeading>
           <CardTitle>{translateText('Invoice history', undefined, language)}</CardTitle>
           <CardDescription>
-            {translateText(
-              'Latest invoices recorded for this workspace.',
-              undefined,
-              language,
-            )}
+            {translateText('Latest invoices recorded for this workspace.', undefined, language)}
           </CardDescription>
         </CardHeading>
       </CardHeader>
@@ -251,18 +185,13 @@ function InvoiceHistoryCard({
           <>
             <div className="space-y-3 lg:hidden">
               {visibleInvoices.map((invoice) => (
-                <div
-                  key={invoice.id}
-                  className="rounded-xl border border-border/80 bg-card p-4"
-                >
+                <div key={invoice.id} className="rounded-xl border border-border/80 bg-card p-4">
                   <div className="space-y-3">
                     <div>
                       <p className="text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                         {translateText('Invoice', undefined, language)}
                       </p>
-                      <p className="mt-1.5 font-medium text-mono">
-                        {invoice.externalInvoiceId}
-                      </p>
+                      <p className="mt-1.5 font-medium text-mono">{invoice.externalInvoiceId}</p>
                     </div>
                     <div>
                       <p className="text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -270,9 +199,7 @@ function InvoiceHistoryCard({
                       </p>
                       <p className="mt-1.5 text-sm">
                         {formatDateTime(
-                          invoice.paidAtUtc ||
-                            invoice.dueDateUtc ||
-                            invoice.createdDateUtc,
+                          invoice.paidAtUtc || invoice.dueDateUtc || invoice.createdDateUtc,
                           language,
                           timeZone,
                         )}
@@ -283,16 +210,10 @@ function InvoiceHistoryCard({
                         {translateText('Status', undefined, language)}
                       </p>
                       <div className="mt-1.5">
-                        <Badge
-                          variant={getInvoiceBadgeVariant(invoice.status)}
-                          appearance="outline"
-                        >
-                          {translateText(
-                            billingInvoiceStatusLabels[invoice.status],
-                            undefined,
-                            language,
-                          )}
-                        </Badge>
+                        <BillingStatusBadge
+                          status={billingInvoiceStatusPresentation[invoice.status]}
+                          language={language}
+                        />
                       </div>
                     </div>
                     <div>
@@ -332,24 +253,16 @@ function InvoiceHistoryCard({
                       </TableCell>
                       <TableCell>
                         {formatDateTime(
-                          invoice.paidAtUtc ||
-                            invoice.dueDateUtc ||
-                            invoice.createdDateUtc,
+                          invoice.paidAtUtc || invoice.dueDateUtc || invoice.createdDateUtc,
                           language,
                           timeZone,
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={getInvoiceBadgeVariant(invoice.status)}
-                          appearance="outline"
-                        >
-                          {translateText(
-                            billingInvoiceStatusLabels[invoice.status],
-                            undefined,
-                            language,
-                          )}
-                        </Badge>
+                        <BillingStatusBadge
+                          status={billingInvoiceStatusPresentation[invoice.status]}
+                          language={language}
+                        />
                       </TableCell>
                       <TableCell className="text-right">
                         {formatMoney(invoice.amountMinor, invoice.currency, language)}
@@ -412,11 +325,7 @@ function PaymentHistoryCard({
         <CardHeading>
           <CardTitle>{translateText('Payment history', undefined, language)}</CardTitle>
           <CardDescription>
-            {translateText(
-              'Latest payment attempts and results.',
-              undefined,
-              language,
-            )}
+            {translateText('Latest payment attempts and results.', undefined, language)}
           </CardDescription>
         </CardHeading>
       </CardHeader>
@@ -440,10 +349,7 @@ function PaymentHistoryCard({
           <>
             <div className="space-y-3 lg:hidden">
               {visiblePayments.map((payment) => (
-                <div
-                  key={payment.id}
-                  className="rounded-xl border border-border/80 bg-card p-4"
-                >
+                <div key={payment.id} className="rounded-xl border border-border/80 bg-card p-4">
                   <div className="space-y-3">
                     <div>
                       <p className="text-[0.6875rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -470,16 +376,10 @@ function PaymentHistoryCard({
                         {translateText('Status', undefined, language)}
                       </p>
                       <div className="mt-1.5">
-                        <Badge
-                          variant={getPaymentBadgeVariant(payment.status)}
-                          appearance="outline"
-                        >
-                          {translateText(
-                            billingPaymentStatusLabels[payment.status],
-                            undefined,
-                            language,
-                          )}
-                        </Badge>
+                        <BillingStatusBadge
+                          status={billingPaymentStatusPresentation[payment.status]}
+                          language={language}
+                        />
                       </div>
                     </div>
                     <div>
@@ -530,16 +430,10 @@ function PaymentHistoryCard({
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={getPaymentBadgeVariant(payment.status)}
-                          appearance="outline"
-                        >
-                          {translateText(
-                            billingPaymentStatusLabels[payment.status],
-                            undefined,
-                            language,
-                          )}
-                        </Badge>
+                        <BillingStatusBadge
+                          status={billingPaymentStatusPresentation[payment.status]}
+                          language={language}
+                        />
                       </TableCell>
                       <TableCell>
                         {payment.method || translateText('Not available', undefined, language)}
@@ -576,29 +470,23 @@ function PaymentHistoryCard({
 export function BillingPage() {
   const { language } = usePortalI18n();
   const timeZone = usePortalTimeZone();
-  const { currentTenant, isLoading: isTenantLoading } = useTenant();
-  const canManageBilling = usePermission('billing.manage');
-  const {
-    summaryQuery,
-    subscriptionQuery,
-    invoicesQuery,
-    paymentsQuery,
-  } = useBillingWorkspace();
+  const { currentTenant, isLoading: isTenantLoading, isOwner } = useTenant();
+  const { summaryQuery, subscriptionQuery, invoicesQuery, paymentsQuery } = useBillingWorkspace();
 
   const showLoadingState =
     isTenantLoading ||
     (!currentTenant
       ? false
-      : ((summaryQuery.isLoading && summaryQuery.data === undefined) ||
-          (subscriptionQuery.isLoading && subscriptionQuery.data === undefined) ||
-          (invoicesQuery.isLoading && invoicesQuery.data === undefined) ||
-          (paymentsQuery.isLoading && paymentsQuery.data === undefined)));
+      : (summaryQuery.isLoading && summaryQuery.data === undefined) ||
+        (subscriptionQuery.isLoading && subscriptionQuery.data === undefined) ||
+        (invoicesQuery.isLoading && invoicesQuery.data === undefined) ||
+        (paymentsQuery.isLoading && paymentsQuery.data === undefined));
 
   if (showLoadingState) {
     return <BillingPageSkeleton />;
   }
 
-  if (!currentTenant) {
+  if (!currentTenant || !isOwner) {
     return (
       <PageSurface className="space-y-5 lg:space-y-7.5">
         <PageHeader
@@ -610,9 +498,15 @@ export function BillingPage() {
           )}
         />
         <EmptyState
-          title={translateText('No workspace selected', undefined, language)}
+          title={translateText(
+            currentTenant ? 'Member access' : 'No workspace selected',
+            undefined,
+            language,
+          )}
           description={translateText(
-            'Select a workspace to load its billing details.',
+            currentTenant
+              ? 'Visible for workspace owners'
+              : 'Select a workspace to load its billing details.',
             undefined,
             language,
           )}
@@ -653,6 +547,10 @@ export function BillingPage() {
 
   const summary = summaryQuery.data;
   const subscription = subscriptionQuery.data;
+  const subscriptionStatus =
+    subscription?.status ?? summary?.subscriptionStatus ?? TenantSubscriptionStatus.Unknown;
+  const provider =
+    subscription?.defaultProvider ?? summary?.defaultProvider ?? BillingProviderType.Unknown;
   const invoices = invoicesQuery.data?.items ?? [];
   const payments = paymentsQuery.data?.items ?? [];
   const latestInvoice = summary?.lastInvoice;
@@ -681,19 +579,11 @@ export function BillingPage() {
           {
             title: translateText('Subscription status', undefined, language),
             value: translateText(
-              tenantSubscriptionStatusLabels[
-                subscription?.status ?? summary?.subscriptionStatus ?? 0
-              ],
+              tenantSubscriptionStatusLabels[subscriptionStatus],
               undefined,
               language,
             ),
-            description: translateText(
-              billingProviderLabels[
-                subscription?.defaultProvider ?? summary?.defaultProvider ?? 0
-              ],
-              undefined,
-              language,
-            ),
+            description: translateText(billingProviderLabels[provider], undefined, language),
             icon: ShieldCheck,
           },
           {
@@ -709,9 +599,7 @@ export function BillingPage() {
           {
             title: translateText('Payments shown', undefined, language),
             value: paymentsQuery.data?.totalCount ?? 0,
-            description: canManageBilling
-              ? translateText('Visible for workspace owners', undefined, language)
-              : translateText('Visible in read-only mode', undefined, language),
+            description: translateText('Visible for workspace owners', undefined, language),
             icon: Wallet,
           },
         ]}
@@ -730,22 +618,10 @@ export function BillingPage() {
                 )}
               </CardDescription>
             </CardHeading>
-            <Badge
-              variant={getSubscriptionBadgeVariant(
-                subscription?.status ?? summary?.subscriptionStatus ?? 0,
-              )}
-              appearance="outline"
-            >
-              {
-                translateText(
-                  tenantSubscriptionStatusLabels[
-                    subscription?.status ?? summary?.subscriptionStatus ?? 0
-                  ],
-                  undefined,
-                  language,
-                )
-              }
-            </Badge>
+            <BillingStatusBadge
+              status={tenantSubscriptionStatusPresentation[subscriptionStatus]}
+              language={language}
+            />
           </CardHeader>
           <CardContent className="space-y-4">
             <KeyValueList
@@ -764,7 +640,9 @@ export function BillingPage() {
                 {
                   label: translateText('Billing interval', undefined, language),
                   value: translateText(
-                    billingIntervalLabels[subscription?.billingInterval ?? 0],
+                    billingIntervalLabels[
+                      subscription?.billingInterval ?? BillingIntervalType.Unknown
+                    ],
                     undefined,
                     language,
                   ),
@@ -772,10 +650,8 @@ export function BillingPage() {
                 {
                   label: translateText('Current period', undefined, language),
                   value: formatPeriod(
-                    subscription?.currentPeriodStartUtc ||
-                      summary?.currentPeriodStartUtc,
-                    subscription?.currentPeriodEndUtc ||
-                      summary?.currentPeriodEndUtc,
+                    subscription?.currentPeriodStartUtc || summary?.currentPeriodStartUtc,
+                    subscription?.currentPeriodEndUtc || summary?.currentPeriodEndUtc,
                     language,
                     timeZone,
                   ),
@@ -788,15 +664,7 @@ export function BillingPage() {
                 },
                 {
                   label: translateText('Provider', undefined, language),
-                  value: translateText(
-                    billingProviderLabels[
-                      subscription?.defaultProvider ??
-                        summary?.defaultProvider ??
-                        0
-                    ],
-                    undefined,
-                    language,
-                  ),
+                  value: translateText(billingProviderLabels[provider], undefined, language),
                 },
                 {
                   label: translateText('Provider subscriptions', undefined, language),
@@ -806,30 +674,14 @@ export function BillingPage() {
             />
 
             <div className="flex flex-wrap gap-3">
-              <Button
-                asChild
-                variant="outline"
-                disabled={!canManageBilling || !latestInvoice?.hostedUrl}
-              >
-                <a
-                  href={latestInvoice?.hostedUrl || '#'}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+              <Button asChild variant="outline" disabled={!latestInvoice?.hostedUrl}>
+                <a href={latestInvoice?.hostedUrl || '#'} target="_blank" rel="noreferrer">
                   {translateText('Open latest invoice', undefined, language)}
                   <ArrowUpRight className="size-4" />
                 </a>
               </Button>
-              <Button
-                asChild
-                variant="outline"
-                disabled={!canManageBilling || !latestInvoice?.pdfUrl}
-              >
-                <a
-                  href={latestInvoice?.pdfUrl || '#'}
-                  target="_blank"
-                  rel="noreferrer"
-                >
+              <Button asChild variant="outline" disabled={!latestInvoice?.pdfUrl}>
+                <a href={latestInvoice?.pdfUrl || '#'} target="_blank" rel="noreferrer">
                   {translateText('Download invoice PDF', undefined, language)}
                   <Download className="size-4" />
                 </a>
@@ -843,11 +695,7 @@ export function BillingPage() {
             <CardHeading>
               <CardTitle>{translateText('Entitlement snapshot', undefined, language)}</CardTitle>
               <CardDescription>
-                {translateText(
-                  'Current access derived from billing events.',
-                  undefined,
-                  language,
-                )}
+                {translateText('Current access derived from billing events.', undefined, language)}
               </CardDescription>
             </CardHeading>
           </CardHeader>
@@ -864,9 +712,7 @@ export function BillingPage() {
                   {
                     label: translateText('Status', undefined, language),
                     value: translateText(
-                      tenantSubscriptionStatusLabels[
-                        summary.entitlement.subscriptionStatus
-                      ],
+                      tenantSubscriptionStatusLabels[summary.entitlement.subscriptionStatus],
                       undefined,
                       language,
                     ),
@@ -886,11 +732,7 @@ export function BillingPage() {
                   {
                     label: translateText('Effective until', undefined, language),
                     value: summary.entitlement.effectiveUntilUtc
-                      ? formatDateTime(
-                          summary.entitlement.effectiveUntilUtc,
-                          language,
-                          timeZone,
-                        )
+                      ? formatDateTime(summary.entitlement.effectiveUntilUtc, language, timeZone)
                       : translateText('Not available', undefined, language),
                   },
                   {
@@ -903,11 +745,7 @@ export function BillingPage() {
               />
             ) : (
               <EmptyState
-                title={translateText(
-                  'No entitlement snapshot yet',
-                  undefined,
-                  language,
-                )}
+                title={translateText('No entitlement snapshot yet', undefined, language)}
                 description={translateText(
                   'The billing worker has not produced an entitlement snapshot for this workspace yet.',
                   undefined,

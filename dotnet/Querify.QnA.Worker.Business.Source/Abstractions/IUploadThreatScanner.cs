@@ -4,5 +4,6 @@ namespace Querify.QnA.Worker.Business.Source.Abstractions;
 
 public interface IUploadThreatScanner
 {
-    Task<UploadThreatScanResult> ScanAsync(Stream content, CancellationToken cancellationToken);
+    Task<UploadThreatScanResult> ScanAsync(
+        IAsyncEnumerable<ReadOnlyMemory<byte>> chunks, CancellationToken cancellationToken);
 }

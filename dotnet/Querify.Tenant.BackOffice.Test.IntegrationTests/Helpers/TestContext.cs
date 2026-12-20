@@ -1,7 +1,7 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Configuration;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Database;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Session;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Configuration;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Database;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Session;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.Common.EntityFramework.Tenant;
 using Microsoft.AspNetCore.Http;
 
@@ -37,17 +37,13 @@ public sealed class TestContext : IDisposable
         IntegrationTestHttpContextFactory.ApplyDefaults(resolvedHttpContext, "TenantBackOfficeTest/1.0");
         var httpContextAccessor = new HttpContextAccessor { HttpContext = resolvedHttpContext };
         var configuration = IntegrationTestConfigurationFactory.Create();
-        var tenantConnectionStringProvider =
-            new StaticTenantConnectionStringProvider(database.ConnectionString);
 
         var dbContext = SqliteInMemoryDbContextFactory.Create<TenantDbContext>(
             database,
             options => new TenantDbContext(
                 options,
                 sessionService,
-                configuration,
-                tenantConnectionStringProvider,
-                httpContextAccessor));
+                configuration));
 
         return new TestContext(
             dbContext,

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { clampPage } from '@/shared/lib/pagination';
+import { useCallback, useMemo, useState } from 'react';
+import { useClampedPage } from '@/shared/lib/use-clamped-page';
 
 export function useLocalPagination<T>({
   items,
@@ -12,13 +12,7 @@ export function useLocalPagination<T>({
   const [pageSize, setPageSizeState] = useState(defaultPageSize);
   const totalCount = items.length;
 
-  useEffect(() => {
-    const nextPage = clampPage(page, totalCount, pageSize);
-
-    if (nextPage !== page) {
-      setPage(nextPage);
-    }
-  }, [page, pageSize, totalCount]);
+  useClampedPage({ page, pageSize, setPage }, totalCount);
 
   const pagedItems = useMemo(() => {
     const startIndex = (page - 1) * pageSize;

@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Activity;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -17,7 +16,7 @@ public sealed class ActivitiesGetActivityQueryHandler(
     public async Task<ActivityDto> Handle(ActivitiesGetActivityQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Activities.AsNoTracking()
             .Where(activity => activity.TenantId == tenantId && activity.Id == request.Id)
             .Select(activity => new ActivityDto

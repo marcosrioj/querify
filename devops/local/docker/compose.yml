@@ -1,0 +1,243 @@
+name: querify
+
+x-build: &dotnet
+  context: ../../..
+  dockerfile: devops/local/docker/Dockerfile
+
+x-tenant: &tenant
+  DOTNET_ENVIRONMENT: Development
+  DataProtection__KeyRingPath: /var/lib/querify/keys
+  ConnectionStrings__TenantDb: "Host=postgres;Database=qf_tenant_db;Username=postgres;Password=${POSTGRES_PASSWORD:-Pass123$};"
+
+x-auth: &auth
+  JwtAuthentication__Authority: https://${VITE_AUTH0_DOMAIN:-querify.us.auth0.com}/
+  JwtAuthentication__Audience: ${VITE_AUTH0_AUDIENCE:-https://querify.net}
+
+x-integrations: &integrations
+  Integrations__PortalOrigin: ${Integrations__PortalOrigin:-http://localhost:5500}
+  Integrations__Google__ClientId: ${Integrations__Google__ClientId:-}
+  Integrations__Google__ClientSecret: ${Integrations__Google__ClientSecret:-}
+  Integrations__Google__PushOrigin: ${Integrations__Google__PushOrigin:-}
+
+x-storage: &storage
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-Pass123$}
+
+x-uploads: &uploads
+  OpenTelemetry__Otlp__Endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  RabbitMQ__Hostname: rabbitmq
+  RabbitMQ__Username: ${RABBITMQ_USERNAME:-guest}
+  RabbitMQ__Password: ${RABBITMQ_PASSWORD:-guest}
+  ObjectStorage__Endpoint: http://minio:9000
+  ObjectStorage__AccessKey: ${MINIO_ROOT_USER:-minio}
+  ObjectStorage__SecretKey: ${MINIO_ROOT_PASSWORD:-Pass123$}
+
+x-backend: &backend
+  volumes:
+    - protection-keys:/var/lib/querify
+  profiles: [backend]
+  depends_on:
+    postgres: {condition: service_healthy}
+
+x-upload-dependencies: &upload-dependencies
+  postgres: {condition: service_healthy}
+  rabbitmq: {condition: service_healthy}
+  minio-init: {condition: service_completed_successfully}
+
+volumes:
+  postgres:
+  rabbitmq:
+  minio:
+  protection-keys:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Pass123$}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    hostname: rabbitmq
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ":9001"
+    ports: ["127.0.0.1:5900:9000", "127.0.0.1:5901:9001"]
+    environment:
+      <<: *storage
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:5500,http://127.0.0.1:5500,https://dev.portal.querify.net
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+    depends_on:
+      minio: {condition: service_healthy}
+    environment: *storage
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing local/querify-sources
+        mc anonymous set none local/querify-sources
+
+  # Seed creates missing databases, migrates them and records container-resolvable routes.
+  seed:
+    <<: *backend
+    profiles: [tools]
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Tools.Seed}
+    environment:
+      <<: *tenant
+      ConnectionStrings__QnADb: "Host=postgres;Database=qf_qna_db_01;Username=postgres;Password=${POSTGRES_PASSWORD:-Pass123$};"
+      ConnectionStrings__PlanningDb:
+
+  # Database updates resolve module routes from TenantDb using the same key ring as Seed.
+  migration:
+    <<: *backend
+    profiles: [tools]
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Tools.Migration}
+    environment: *tenant
+
+  querify.tenant.backoffice.api:
+    <<: *backend
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Tenant.BackOffice.Api}
+    ports: ["127.0.0.1:5000:8080"]
+    environment:
+      <<: [*tenant, *auth]
+
+  querify.tenant.portal.api:
+    <<: *backend
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Tenant.Portal.Api}
+    ports: ["127.0.0.1:5002:8080"]
+    environment:
+      <<: [*tenant, *auth, *integrations]
+      CORS__AllowedOrigins:
+
+  querify.tenant.public.api:
+    <<: *backend
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Tenant.Public.Api}
+    ports: ["127.0.0.1:5004:8080"]
+    environment:
+      <<: *tenant
+      TenantPublic__Billing__Stripe__WebhookSecret: ${TenantPublic__Billing__Stripe__WebhookSecret:-}
+
+  querify.qna.portal.api:
+    <<: *backend
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.QnA.Portal.Api}
+    ports: ["127.0.0.1:5010:8080"]
+    environment:
+      <<: [*tenant, *auth, *uploads]
+      CORS__AllowedOrigins:
+    depends_on: *upload-dependencies
+
+  querify.qna.public.api:
+    <<: *backend
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.QnA.Public.Api}
+    ports: ["127.0.0.1:5020:8080"]
+    environment: *tenant
+
+  querify.qna.worker.api:
+    <<: *backend
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.QnA.Worker.Api}
+    environment:
+      <<: [*tenant, *uploads]
+    depends_on: *upload-dependencies
+
+  querify.tenant.worker.api:
+    <<: *backend
+    profiles: [tenant-worker]
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Tenant.Worker.Api}
+    environment:
+      <<: *tenant
+      OpenTelemetry__Otlp__Endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      TenantWorker__BillingWebhookInbox__Enabled: ${BILLING_WEBHOOK_INBOX_ENABLED:-true}
+      TenantWorker__EmailOutbox__PlanningRemindersEnabled: ${PLANNING_EMAIL_REMINDERS_ENABLED:-false}
+      SystemEmail__Host: smtp
+      SystemEmail__Port: 1025
+
+  smtp:
+    profiles: [smtp]
+    image: rnwood/smtp4dev:3.2.0-ci20220809112
+    ports: ["127.0.0.1:4590:80", "127.0.0.1:1025:1025"]
+    environment:
+      ServerOptions__Port: "1025"
+
+  querify.mcp.server:
+    <<: *backend
+    profiles: [mcp]
+    build:
+      <<: *dotnet
+      args: {PROJECT: Querify.Mcp.Server}
+    ports: ["127.0.0.1:5060:8080"]
+    environment:
+      <<: [*tenant, *auth, *integrations]
+      Urls: http://+:8080
+      JwtAuthentication__Audience: ${VITE_MCP_URL:-http://localhost:5060/api/mcp}
+      McpServer__EnableWriteTools: ${McpServer__EnableWriteTools:-false}
+
+  querify.portal.app:
+    profiles: [frontend]
+    init: true
+    build:
+      context: ../../..
+      dockerfile: apps/portal/Dockerfile
+    ports: ["127.0.0.1:5500:5500"]
+    environment:
+      VITE_PORTAL_TENANT_API_URL: ${VITE_PORTAL_TENANT_API_URL:-http://localhost:5002}
+      VITE_PORTAL_QNA_API_URL: ${VITE_PORTAL_QNA_API_URL:-http://localhost:5010}
+      VITE_PORTAL_SYSTEM_S3_URL: ${VITE_PORTAL_SYSTEM_S3_URL:-}
+      VITE_MCP_URL: ${VITE_MCP_URL:-http://localhost:5060/api/mcp}
+      VITE_AUTH0_DOMAIN: ${VITE_AUTH0_DOMAIN:-querify.us.auth0.com}
+      VITE_AUTH0_AUDIENCE: ${VITE_AUTH0_AUDIENCE:-https://querify.net}
+      VITE_AUTH0_CLIENT_ID: ${VITE_AUTH0_CLIENT_ID:-}
+      VITE_AUTH0_REDIRECT_URI: ${VITE_AUTH0_REDIRECT_URI:-}
+      VITE_AUTH0_LOGOUT_URI: ${VITE_AUTH0_LOGOUT_URI:-}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5500/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s

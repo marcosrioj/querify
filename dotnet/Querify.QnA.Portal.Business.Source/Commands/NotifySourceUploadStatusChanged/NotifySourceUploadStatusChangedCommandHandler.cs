@@ -34,10 +34,6 @@ public sealed class NotifySourceUploadStatusChangedCommandHandler(
             }
         };
 
-        return notificationPublisher.PublishToTenantModuleAsync(
-            ModuleEnum.QnA,
-            integrationEvent.TenantId,
-            envelope,
-            cancellationToken);
+        return notificationPublisher.PublishAsync(envelope, cancellationToken);
     }
 }

@@ -14,8 +14,6 @@ namespace Querify.QnA.Worker.Business.Source.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    private const string NoopThreatScanningMode = "Noop";
-
     public static IServiceCollection AddSourceWorker(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -52,23 +50,24 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration,
         IHostEnvironment environment)
     {
-        var options = configuration.GetSection(SourceUploadOptions.SectionName).Get<SourceUploadOptions>() ?? new();
-        var mode = options.ThreatScanningMode;
-
-        if (environment.IsDevelopment() &&
-            string.Equals(mode, NoopThreatScanningMode, StringComparison.OrdinalIgnoreCase))
+        var options = configuration.GetSection(SourceUploadOptions.SectionName);
+        var mode = options["ThreatScanningMode"];
+        if (environment.IsDevelopment() && string.Equals(mode, "Noop", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddScoped<IUploadThreatScanner, NoopUploadThreatScanner>();
+            services.AddSingleton<IUploadThreatScanner, NoopUploadThreatScanner>();
             return;
         }
 
-        if (string.Equals(mode, NoopThreatScanningMode, StringComparison.OrdinalIgnoreCase))
+        var path = options["ClamAvSocketPath"];
+        if (string.Equals(mode, "ClamAV", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path))
         {
-            throw new InvalidOperationException(
-                "SourceUpload:ThreatScanningMode=Noop is allowed only in Development.");
+            services.AddSingleton<IUploadThreatScanner>(new ClamAvUploadThreatScanner(path));
+            return;
         }
 
         throw new InvalidOperationException(
-            "A production upload threat scanner is required. Configure a supported SourceUpload:ThreatScanningMode before running the QnA worker.");
+            "Configure SourceUpload:ThreatScanningMode=ClamAV and an absolute SourceUpload:ClamAvSocketPath. " +
+            "Noop is allowed only in Development.");
     }
 }

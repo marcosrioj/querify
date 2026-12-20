@@ -6,25 +6,20 @@ This document defines how the Portal frontend is currently validated and what mu
 
 ## Current state
 
-The repository does not currently contain a dedicated frontend automated test suite such as Vitest, Playwright, or Cypress.
-
-Today the required validation gates are:
-
-- `npm run lint`
-- `npm run build`
-- targeted manual regression checks in the browser
-
-That means frontend quality depends on disciplined manual verification, not on pretending automated coverage already exists.
+The Node test runner exercises Planning date handling, recurrence payloads, conflicts, explicit reminders, activity comparisons provider callback isolation, workspace selection, role-based navigation, login return paths and upload notification payloads using synthetic data. The production build first type-checks the application project with `npm run typecheck`. Use browser checks for navigation, visual layout and provider interactions.
 
 ## Required validation commands
 
 ```bash
 cd apps/portal
+npm ci
+npm run locales:check
 npm run lint
+npm test
 npm run build
 ```
 
-Use `npm run dev` or `npm run dev:polling` for the actual browser verification pass.
+Use `npm run dev` for the browser verification pass. Set `CHOKIDAR_USEPOLLING=1` only on hosts that need polling.
 
 ## Manual regression matrix
 
@@ -36,6 +31,21 @@ Verify:
 - logout returns to the expected route
 - protected routes behave correctly when unauthenticated
 - authenticated routes render with the correct tenant context
+- a first sign-in with an unverified or conflicting email shows a localized explanation and keeps protected screens closed
+- the same account can own one workspace and be a member in another. Confirm that only the owner requests billing and the public key, and both roles can list members
+- revoke membership after opening the switcher and verify the selection is rejected
+- switch accounts and verify the workspace preference, cached data and inbox are isolated
+- deliver a source notification for another active workspace and verify the navigation confirmation, unchanged hub connection and cache isolation. Inactive workspaces must not appear
+
+### Planning and integration changes
+
+- Create a dated task from Today and an undated one from Inbox, then confirm the deadline can precede the scheduled date. Verify a single occurrence change and a cancelled batch.
+- Edit a timed event around a daylight saving change. Verify the displayed zone and inclusive last date for all-day entries. Check that copied agendas omit descriptions and locations.
+- Set an explicit pop-up, open a QnA page in the same workspace and confirm a single notice links to the correct event. Check dismissal, completed events, a workspace change and an all-day event around a daylight saving change.
+- Filter the activity log to changes. Review a multiline edit, open the notes thread, add a reply and verify the original interaction remains visible.
+- Change workspace with an unsaved editor and with a confirmation open. Check that no draft, current selection or cached results leak between users or workspaces.
+- Check the Gmail and OpenAI consent return, invalid callback, workspace copy confirmation and disabled watch actions. Use synthetic accounts. Do not send messages to real recipients.
+- Confirm MCP configuration contains only the service URL and workspace header and provides no bearer token or database credentials.
 
 ### Domain data-flow changes
 
@@ -99,6 +109,8 @@ Required routes:
 - `/app/spaces`
 - `/app/sources`
 - `/app/tags`
+- `/app/planning/today`, `/app/planning/tasks`, `/app/planning/events` and `/app/planning/activity`
+- `/app/integrations/gmail`, `/app/integrations/openai` and `/app/mcp`
 
 Required viewport widths:
 

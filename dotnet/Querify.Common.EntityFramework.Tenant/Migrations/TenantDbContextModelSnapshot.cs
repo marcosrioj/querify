@@ -17,8 +17,7 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .UseCollation("Latin1_General_100_CI_AS_SC_UTF8")
-                .HasAnnotation("ProductVersion", "10.0.7")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -144,9 +143,6 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.Property<int>("Provider")
                         .HasColumnType("integer");
 
-                    b.Property<string>("RawSnapshotJson")
-                        .HasColumnType("text");
-
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -239,9 +235,6 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.Property<int>("Provider")
                         .HasColumnType("integer");
 
-                    b.Property<string>("RawSnapshotJson")
-                        .HasColumnType("text");
-
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -326,9 +319,6 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
 
                     b.Property<int>("Provider")
                         .HasColumnType("integer");
-
-                    b.Property<string>("RawSnapshotJson")
-                        .HasColumnType("text");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -481,97 +471,6 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.ToTable("BillingWebhookInboxes", (string)null);
                 });
 
-            modelBuilder.Entity("Querify.Common.EntityFramework.Tenant.Entities.ChannelConnection", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ConnectionData")
-                        .IsRequired()
-                        .HasMaxLength(16000)
-                        .HasColumnType("character varying(16000)");
-
-                    b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("CreatedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("CredentialsExpireAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("DeletedBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("DeletedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("LastConnectedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("LastCredentialsRefreshAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("LastErrorAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("LastErrorMessage")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
-                    b.Property<DateTime?>("LastSynchronizedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("ProviderKey")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("UpdatedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsDeleted")
-                        .HasDatabaseName("IX_ChannelConnection_IsDeleted");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_ChannelConnection_TenantId");
-
-                    b.HasIndex("TenantId", "ProviderKey")
-                        .IsUnique()
-                        .HasDatabaseName("IX_ChannelConnection_TenantId_ProviderKey");
-
-                    b.HasIndex("TenantId", "IsEnabled", "Status", "Kind")
-                        .HasDatabaseName("IX_ChannelConnection_TenantId_IsEnabled_Status_Kind");
-
-                    b.ToTable("ChannelConnections", (string)null);
-                });
-
             modelBuilder.Entity("Querify.Common.EntityFramework.Tenant.Entities.EmailOutbox", b =>
                 {
                     b.Property<Guid>("Id")
@@ -593,13 +492,8 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.Property<DateTime?>("DeletedDate")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FromEmail")
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)");
-
-                    b.Property<string>("FromName")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                    b.Property<DateTime>("ExpiresDateUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("HtmlBody")
                         .IsRequired()
@@ -625,6 +519,7 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ProcessingToken")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("QueuedDateUtc")
@@ -643,6 +538,9 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<Guid>("TenantUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("TextBody")
                         .HasColumnType("text");
 
@@ -659,6 +557,8 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
 
                     b.HasIndex("QueuedDateUtc")
                         .HasDatabaseName("IX_EmailOutbox_QueuedDateUtc");
+
+                    b.HasIndex("TenantUserId");
 
                     b.HasIndex("Status", "NextAttemptDateUtc", "LockedUntilDateUtc")
                         .HasDatabaseName("IX_EmailOutbox_Status_NextAttempt_LockedUntil");
@@ -782,8 +682,9 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.HasIndex("IsDeleted")
                         .HasDatabaseName("IX_TenantConnection_IsDeleted");
 
-                    b.HasIndex("Module", "IsCurrent")
-                        .HasDatabaseName("IX_TenantConnection_Module_IsCurrent");
+                    b.HasIndex("Module")
+                        .IsUnique()
+                        .HasFilter("\"IsCurrent\" AND NOT \"IsDeleted\"");
 
                     b.ToTable("TenantConnections", (string)null);
                 });
@@ -1018,7 +919,7 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<string>("ExternalId")
-                        .IsRequired()
+                        .IsConcurrencyToken()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -1059,7 +960,9 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .HasDatabaseName("IX_User_Email");
+                        .IsUnique()
+                        .HasDatabaseName("IX_User_Email")
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("ExternalId")
                         .IsUnique()
@@ -1102,12 +1005,12 @@ namespace Querify.Common.EntityFramework.Tenant.Migrations
                     b.Navigation("TenantSubscription");
                 });
 
-            modelBuilder.Entity("Querify.Common.EntityFramework.Tenant.Entities.ChannelConnection", b =>
+            modelBuilder.Entity("Querify.Common.EntityFramework.Tenant.Entities.EmailOutbox", b =>
                 {
-                    b.HasOne("Querify.Common.EntityFramework.Tenant.Entities.Tenant", null)
+                    b.HasOne("Querify.Common.EntityFramework.Tenant.Entities.TenantUser", null)
                         .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasForeignKey("TenantUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

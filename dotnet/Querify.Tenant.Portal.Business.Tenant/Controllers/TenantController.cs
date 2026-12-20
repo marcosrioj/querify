@@ -28,14 +28,6 @@ public class TenantController(ITenantService tenantService) : ControllerBase
         return Ok(result);
     }
 
-    [HttpPost("refresh-allowed-tenant-cache")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RefreshAllowedTenantCache(CancellationToken token)
-    {
-        var result = await tenantService.RefreshAllowedTenantCache(token);
-        return Ok(result);
-    }
-
     [HttpGet("get-client-key")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetClientKey([FromQuery] Guid tenantId, CancellationToken token)

@@ -7,8 +7,4 @@
         <PackageId>Querify.Mcp.Common</PackageId>
     </PropertyGroup>
 
-    <ItemGroup>
-        <ProjectReference Include="..\Querify.Common.Infrastructure.ApiErrorHandling\Querify.Common.Infrastructure.ApiErrorHandling.csproj"/>
-    </ItemGroup>
-
 </Project>

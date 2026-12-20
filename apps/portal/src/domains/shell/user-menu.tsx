@@ -15,14 +15,12 @@ import {
   DropdownMenuTrigger,
   Switch,
 } from '@/shared/ui';
-import { RoleBadge } from '@/shared/ui/status-badges';
+import { useTenant } from '@/platform/tenant/use-tenant';
+import { TenantUserRoleBadge } from '@/shared/ui/status-badges';
 import { getInitials } from '@/lib/helpers';
 
-export function UserMenu({
-  variant = 'full',
-}: {
-  variant?: 'full' | 'compact';
-}) {
+export function UserMenu({ variant = 'full' }: { variant?: 'full' | 'compact' }) {
+  const { currentTenant } = useTenant();
   const { user } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = usePortalI18n();
@@ -64,13 +62,11 @@ export function UserMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
         <DropdownMenuLabel className="space-y-2">
-          <div className="text-sm font-semibold text-mono">
-            {user?.name ?? t('Portal user')}
-          </div>
+          <div className="text-sm font-semibold text-mono">{user?.name ?? t('Portal user')}</div>
           <div className="text-xs font-normal text-muted-foreground">
             {user?.email ?? t('Email claim unavailable')}
           </div>
-          {user ? <RoleBadge role={user.role} /> : null}
+          {currentTenant && <TenantUserRoleBadge role={currentTenant.currentUserRole} />}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
@@ -80,10 +76,7 @@ export function UserMenu({
           <Link to="/app/settings/security">{t('Security')}</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="gap-2"
-          onSelect={(event) => event.preventDefault()}
-        >
+        <DropdownMenuItem className="gap-2" onSelect={(event) => event.preventDefault()}>
           <Moon className="size-4" />
           <div className="flex grow items-center justify-between gap-2">
             <span>{t('Dark mode')}</span>

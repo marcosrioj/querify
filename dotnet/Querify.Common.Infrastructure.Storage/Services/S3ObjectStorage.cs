@@ -120,15 +120,17 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
-    public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct)
+    public Task CopyAsync(string sourceKey, string destinationKey, string etag, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(etag);
 
         var request = new CopyObjectRequest
         {
             SourceBucket = _options.Bucket,
             SourceKey = sourceKey,
+            ETagToMatch = etag,
             DestinationBucket = _options.Bucket,
             DestinationKey = destinationKey
         };
@@ -148,12 +150,14 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }, ct);
     }
 
-    public async Task<Stream> OpenReadAsync(string key, CancellationToken ct)
+    public async Task<Stream> OpenReadAsync(string key, string etag, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(etag);
         var response = await _client.GetObjectAsync(new GetObjectRequest
         {
+            EtagToMatch = etag,
             BucketName = _options.Bucket,
             Key = key
         }, ct);

@@ -1,5 +1,3 @@
-'use client';
-
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { ChevronDown } from 'lucide-react';
@@ -20,13 +18,11 @@ interface AccordionMenuClassNames {
   root?: string;
   group?: string;
   label?: string;
-  separator?: string;
   item?: string;
   sub?: string;
   subTrigger?: string;
   subContent?: string;
   subWrapper?: string;
-  indicator?: string;
 }
 
 interface AccordionMenuProps {
@@ -53,7 +49,9 @@ function AccordionMenu({
   onItemClick,
   ...props
 }: React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Root> & AccordionMenuProps) {
-  const [internalSelectedValue, setInternalSelectedValue] = React.useState<string | undefined>(selectedValue);
+  const [internalSelectedValue, setInternalSelectedValue] = React.useState<string | undefined>(
+    selectedValue,
+  );
   React.useEffect(() => {
     setInternalSelectedValue(selectedValue);
   }, [selectedValue]);
@@ -97,7 +95,8 @@ function AccordionMenu({
     return mapping;
   }, [children, matchPath, selectedValue, props.type]);
 
-  const [nestedStates, setNestedStates] = React.useState<Record<string, string | string[]>>(initialNestedStates);
+  const [nestedStates, setNestedStates] =
+    React.useState<Record<string, string | string[]>>(initialNestedStates);
   const multipleValue = (
     Array.isArray(nestedStates['root'])
       ? nestedStates['root']
@@ -135,7 +134,9 @@ function AccordionMenu({
           data-slot="accordion-menu"
           value={multipleValue}
           className={cn('w-full', classNames?.root, className)}
-          onValueChange={(value: string | string[]) => setNestedStates((prev) => ({ ...prev, root: value }))}
+          onValueChange={(value: string | string[]) =>
+            setNestedStates((prev) => ({ ...prev, root: value }))
+          }
           {...props}
           role="menu"
         >
@@ -171,25 +172,15 @@ function AccordionMenuLabel({ children, className, ...props }: AccordionMenuLabe
     <div
       data-slot="accordion-menu-label"
       role="presentation"
-      className={cn('px-2 py-1.5 text-xs font-medium text-muted-foreground', classNames?.label, className)}
+      className={cn(
+        'px-2 py-1.5 text-xs font-medium text-muted-foreground',
+        classNames?.label,
+        className,
+      )}
       {...props}
     >
       {children}
     </div>
-  );
-}
-
-type AccordionMenuSeparatorProps = React.ComponentPropsWithoutRef<'div'>;
-
-function AccordionMenuSeparator({ className, ...props }: AccordionMenuSeparatorProps) {
-  const { classNames } = React.useContext(AccordionMenuContext);
-  return (
-    <div
-      data-slot="accordion-menu-separator"
-      role="separator"
-      className={cn('my-1 h-px bg-border', classNames?.separator, className)}
-      {...props}
-    />
   );
 }
 
@@ -220,7 +211,8 @@ function AccordionMenuItem({
   VariantProps<typeof itemVariants> & {
     onClick?: React.MouseEventHandler<HTMLElement>;
   }) {
-  const { classNames, selectedValue, matchPath, onItemClick } = React.useContext(AccordionMenuContext);
+  const { classNames, selectedValue, matchPath, onItemClick } =
+    React.useContext(AccordionMenuContext);
   return (
     <AccordionPrimitive.Item className="flex" {...props}>
       <AccordionPrimitive.Header className="flex w-full">
@@ -248,7 +240,9 @@ function AccordionMenuItem({
               }
             }
           }}
-          data-selected={matchPath(props.value as string) || selectedValue === props.value ? 'true' : undefined}
+          data-selected={
+            matchPath(props.value as string) || selectedValue === props.value ? 'true' : undefined
+          }
         >
           {children}
         </AccordionPrimitive.Trigger>
@@ -264,7 +258,11 @@ function AccordionMenuSub({
 }: React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>) {
   const { classNames } = React.useContext(AccordionMenuContext);
   return (
-    <AccordionPrimitive.Item data-slot="accordion-menu-sub" className={cn(classNames?.sub, className)} {...props}>
+    <AccordionPrimitive.Item
+      data-slot="accordion-menu-sub"
+      className={cn(classNames?.sub, className)}
+      {...props}
+    >
       {children}
     </AccordionPrimitive.Item>
   );
@@ -373,7 +371,9 @@ function AccordionMenuSubContent({
           value={currentValue as string}
           role="menu"
           data-slot="accordion-menu-sub-wrapper"
-          onValueChange={(value: string | string[]) => setNestedStates((prev) => ({ ...prev, [parentValue]: value }))}
+          onValueChange={(value: string | string[]) =>
+            setNestedStates((prev) => ({ ...prev, [parentValue]: value }))
+          }
         >
           {children}
         </AccordionPrimitive.Root>
@@ -382,27 +382,11 @@ function AccordionMenuSubContent({
   );
 }
 
-type AccordionMenuIndicatorProps = React.ComponentPropsWithoutRef<'span'>;
-
-function AccordionMenuIndicator({ className, ...props }: AccordionMenuIndicatorProps) {
-  const { classNames } = React.useContext(AccordionMenuContext);
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="accordion-menu-indicator"
-      className={cn('ms-auto flex items-center font-medium', classNames?.indicator, className)}
-      {...props}
-    />
-  );
-}
-
 export {
   AccordionMenu,
   AccordionMenuGroup,
-  AccordionMenuIndicator,
   AccordionMenuItem,
   AccordionMenuLabel,
-  AccordionMenuSeparator,
   AccordionMenuSub,
   AccordionMenuSubContent,
   AccordionMenuSubTrigger,

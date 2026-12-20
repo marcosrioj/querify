@@ -13,10 +13,9 @@
 **/dist/
 **/tmp/
 **.env
+**/.env.*
+!**/.env.example
 **.codex
 **/appsettings.Development.json
 
-/apps/demos/
-
-dotnet/Querify.Sample.Ai.Generation/appsettings.json
 Querify.sln.DotSettings.user

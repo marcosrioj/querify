@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +14,7 @@ public sealed class SpacesDeleteSpaceCommandHandler(
 {
     public async Task Handle(SpacesDeleteSpaceCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Spaces
             .SingleOrDefaultAsync(space => space.TenantId == tenantId && space.Id == request.Id, cancellationToken);
 

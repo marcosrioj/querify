@@ -5,10 +5,12 @@ namespace Querify.QnA.Worker.Test.IntegrationTests.Helpers;
 
 public sealed class FakeThreatScanner(bool isSafe = true) : IUploadThreatScanner
 {
-    public Task<UploadThreatScanResult> ScanAsync(Stream content, CancellationToken cancellationToken)
+    public async Task<UploadThreatScanResult> ScanAsync(
+        IAsyncEnumerable<ReadOnlyMemory<byte>> chunks, CancellationToken cancellationToken)
     {
-        return Task.FromResult(isSafe
+        await foreach (var _ in chunks.WithCancellation(cancellationToken)) { }
+        return isSafe
             ? UploadThreatScanResult.Safe()
-            : UploadThreatScanResult.Unsafe("test threat"));
+            : UploadThreatScanResult.Unsafe("test threat");
     }
 }

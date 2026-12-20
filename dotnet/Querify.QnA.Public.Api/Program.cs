@@ -22,21 +22,21 @@ public class Program
         });
 
         builder.Services.AddOpenApi();
-        builder.Services.AddCustomCors(builder.Configuration);
+        builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
+            policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
         builder.Services.AddSwagger(builder.Configuration);
         builder.Services.AddTenantDb(builder.Configuration.GetConnectionString("TenantDb"));
-        builder.Services.AddSessionService(builder.Configuration);
+        builder.Services.AddSessionService();
         builder.Services.AddLogging(c =>
         {
             c.SetMinimumLevel(LogLevel.Information);
             c.AddConsole();
         });
         builder.Services.AddEndpointsApiExplorer();
-        builder.Services.AddFeatures(builder.Configuration);
+        builder.Services.AddFeatures();
         builder.Services.AddMediatRLogging();
-        builder.WebHost.AddConfiguredSentry(builder.Environment);
-        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); })
-            .AddJsonOptions(options => { });
+        builder.AddConfiguredSentry();
+        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); });
 
         var app = builder.Build();
 
@@ -50,8 +50,7 @@ public class Program
             app.MapOpenApi();
         }
 
-        app.UseCustomCors(builder.Configuration);
-        app.UseConfiguredSentry();
+        app.UseCors();
         app.UseClientKeyResolution();
         app.MapControllers();
         app.Run();

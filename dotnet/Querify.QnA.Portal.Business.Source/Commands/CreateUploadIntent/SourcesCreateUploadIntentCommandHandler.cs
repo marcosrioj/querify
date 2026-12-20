@@ -2,7 +2,6 @@ using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Common.Infrastructure.Storage.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Source;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Sources;
@@ -28,7 +27,7 @@ public sealed class SourcesCreateUploadIntentCommandHandler(
 
         ValidateRequest(request.Dto);
 
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId().ToString();
         var sourceId = Guid.NewGuid();
         var contentType = SourceRules.NormalizeContentType(request.Dto.ContentType)!;

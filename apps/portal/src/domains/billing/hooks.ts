@@ -23,47 +23,36 @@ export function useBillingSummary(options?: {
   staleTime?: number;
   gcTime?: number;
 }) {
-  const { session, status } = useAuth();
-  const { currentTenantId } = useTenant();
+  const { getAccessToken, status } = useAuth();
+  const { currentTenantId, isOwner } = useTenant();
 
   return useQuery({
     queryKey: billingKeys.summary(currentTenantId),
-    queryFn: () => getBillingSummary(session?.accessToken, currentTenantId),
-    enabled:
-      status === "ready" &&
-      Boolean(session?.accessToken) &&
-      Boolean(currentTenantId),
+    queryFn: () => getBillingSummary(getAccessToken, currentTenantId),
+    enabled: isOwner && status === "ready" && Boolean(currentTenantId),
     staleTime: options?.staleTime,
     gcTime: options?.gcTime,
   });
 }
 
 export function useBillingWorkspace() {
-  const { session, status } = useAuth();
-  const { currentTenantId } = useTenant();
+  const { getAccessToken, status } = useAuth();
+  const { currentTenantId, isOwner } = useTenant();
 
-  const enabled =
-    status === "ready" &&
-    Boolean(session?.accessToken) &&
-    Boolean(currentTenantId);
+  const enabled = isOwner && status === "ready" && Boolean(currentTenantId);
 
-  const summaryQuery = useQuery({
-    queryKey: billingKeys.summary(currentTenantId),
-    queryFn: () => getBillingSummary(session?.accessToken, currentTenantId),
-    enabled,
-  });
+  const summaryQuery = useBillingSummary();
 
   const subscriptionQuery = useQuery({
     queryKey: billingKeys.subscription(currentTenantId),
-    queryFn: () =>
-      getBillingSubscription(session?.accessToken, currentTenantId),
+    queryFn: () => getBillingSubscription(getAccessToken, currentTenantId),
     enabled,
   });
 
   const invoicesQuery = useQuery({
     queryKey: billingKeys.invoices(currentTenantId),
     queryFn: () =>
-      getBillingInvoices(session?.accessToken, currentTenantId, {
+      getBillingInvoices(getAccessToken, currentTenantId, {
         maxResultCount: 8,
         sorting: "UpdatedDateUtc DESC",
       }),
@@ -73,7 +62,7 @@ export function useBillingWorkspace() {
   const paymentsQuery = useQuery({
     queryKey: billingKeys.payments(currentTenantId),
     queryFn: () =>
-      getBillingPayments(session?.accessToken, currentTenantId, {
+      getBillingPayments(getAccessToken, currentTenantId, {
         maxResultCount: 8,
         sorting: "UpdatedDateUtc DESC",
       }),

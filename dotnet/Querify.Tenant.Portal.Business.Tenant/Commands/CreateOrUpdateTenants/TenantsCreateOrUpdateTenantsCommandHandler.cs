@@ -1,7 +1,6 @@
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.EntityFramework.Tenant.Helpers;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Helpers;
 using Querify.Models.Common.Enums;
 using Querify.Models.Tenant.Enums;
 using Querify.Tenant.Portal.Business.Tenant.Abstractions;
@@ -13,7 +12,6 @@ namespace Querify.Tenant.Portal.Business.Tenant.Commands.CreateOrUpdateTenants;
 public class TenantsCreateOrUpdateTenantsCommandHandler(
     TenantDbContext dbContext,
     ISessionService sessionService,
-    IAllowedTenantStore allowedTenantStore,
     ITenantPortalAccessService tenantPortalAccessService)
     : IRequestHandler<TenantsCreateOrUpdateTenantsCommand, bool>
 {
@@ -25,11 +23,9 @@ public class TenantsCreateOrUpdateTenantsCommandHandler(
 
         if (selectedTenantId.HasValue)
         {
-            var currentConnections = await GetCurrentConnectionsAsync(cancellationToken);
             await UpdateSelectedTenantAsync(
                 request,
                 selectedTenantId.Value,
-                currentConnections,
                 cancellationToken);
         }
         else
@@ -38,33 +34,6 @@ public class TenantsCreateOrUpdateTenantsCommandHandler(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-
-        if (!selectedTenantId.HasValue)
-        {
-            await AllowedTenantCacheHelper.RemoveUserEntries(allowedTenantStore, [userId], cancellationToken);
-        }
-
-        return true;
-    }
-
-    private async Task<Dictionary<ModuleEnum, string>> GetCurrentConnectionsAsync(CancellationToken cancellationToken)
-    {
-        return await dbContext.TenantConnections
-            .AsNoTracking()
-            .Where(entity => entity.IsCurrent)
-            .ToDictionaryAsync(entity => entity.Module, entity => entity.ConnectionString, cancellationToken);
-    }
-
-    private static bool TryGetConnectionString(
-        IReadOnlyDictionary<ModuleEnum, string> currentConnections,
-        ModuleEnum module,
-        out string connectionString)
-    {
-        if (!currentConnections.TryGetValue(module, out connectionString!) || string.IsNullOrWhiteSpace(connectionString))
-        {
-            connectionString = string.Empty;
-            return false;
-        }
 
         return true;
     }
@@ -80,7 +49,7 @@ public class TenantsCreateOrUpdateTenantsCommandHandler(
         var tenant = new Querify.Common.EntityFramework.Tenant.Entities.Tenant
         {
             Id = tenantId,
-            Slug = await GenerateUniqueSlugAsync(request.Name, ModuleEnum.QnA, tenantId: null, cancellationToken),
+            Slug = await GenerateUniqueSlugAsync(request.Name, tenantId: null, cancellationToken),
             Name = request.Name,
             Edition = request.Edition,
             Module = ModuleEnum.QnA,
@@ -95,31 +64,21 @@ public class TenantsCreateOrUpdateTenantsCommandHandler(
     private async Task UpdateSelectedTenantAsync(
         TenantsCreateOrUpdateTenantsCommand request,
         Guid tenantId,
-        IReadOnlyDictionary<ModuleEnum, string> currentConnections,
         CancellationToken cancellationToken)
     {
-        var tenant = await tenantPortalAccessService.GetAccessibleTenantAsync(tenantId, cancellationToken);
+        var tenant = await tenantPortalAccessService.GetOwnedTenantAsync(tenantId, cancellationToken);
 
-        tenant.Slug = await GenerateUniqueSlugAsync(request.Name, tenant.Module, tenant.Id, cancellationToken);
+        tenant.Slug = await GenerateUniqueSlugAsync(request.Name, tenant.Id, cancellationToken);
         tenant.Name = request.Name;
         tenant.Edition = request.Edition;
-
-        if (TryGetConnectionString(currentConnections, tenant.Module, out var connectionString))
-        {
-            tenant.ConnectionString = connectionString;
-        }
-
-        tenant.IsActive = true;
-        dbContext.Tenants.Update(tenant);
     }
 
     private async Task<string> GenerateUniqueSlugAsync(
         string tenantName,
-        ModuleEnum module,
         Guid? tenantId,
         CancellationToken cancellationToken)
     {
-        var baseSlug = TenantHelper.GenerateSlug($"{tenantName}{module}");
+        var baseSlug = TenantHelper.GenerateSlug(tenantName);
         if (string.IsNullOrWhiteSpace(baseSlug))
         {
             baseSlug = $"tenant{Guid.NewGuid():N}";

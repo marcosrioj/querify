@@ -1,20 +1,16 @@
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Constants;
 using Querify.Models.Common.Dtos;
 using Querify.Models.QnA.Dtos.Space;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace Querify.QnA.Public.Business.Space.Queries.GetSpaceList;
 
 public sealed class SpacesGetSpaceListQueryHandler(
     QnADbContext dbContext,
-    IClientKeyContextService clientKeyContextService,
-    ITenantClientKeyResolver tenantClientKeyResolver,
-    IHttpContextAccessor httpContextAccessor)
+    ISessionService sessionService)
     : IRequestHandler<SpacesGetSpaceListQuery, PagedResultDto<SpaceDto>>
 {
     public async Task<PagedResultDto<SpaceDto>> Handle(SpacesGetSpaceListQuery request,
@@ -23,7 +19,7 @@ public sealed class SpacesGetSpaceListQueryHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Request);
 
-        var tenantId = await ResolveTenantIdAndSetContextAsync(cancellationToken);
+        var tenantId = sessionService.GetTenantId();
         var query = dbContext.Spaces
             .AsNoTracking()
             .Where(space =>
@@ -66,13 +62,5 @@ public sealed class SpacesGetSpaceListQueryHandler(
         return new PagedResultDto<SpaceDto>(
             totalCount,
             items);
-    }
-
-    private async Task<Guid> ResolveTenantIdAndSetContextAsync(CancellationToken cancellationToken)
-    {
-        var clientKey = clientKeyContextService.GetRequiredClientKey();
-        var tenantId = await tenantClientKeyResolver.ResolveTenantId(clientKey, cancellationToken);
-        httpContextAccessor.HttpContext?.Items[TenantContextKeys.TenantIdItemKey] = tenantId;
-        return tenantId;
     }
 }

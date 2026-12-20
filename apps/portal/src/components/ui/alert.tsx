@@ -206,11 +206,6 @@ interface AlertProps
   onClose?: () => void;
 }
 
-interface AlertIconProps
-  extends
-    React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof alertVariants> {}
-
 function Alert({
   className,
   variant,
@@ -250,42 +245,6 @@ function Alert({
   );
 }
 
-function AlertTitle({
-  className,
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <div
-      data-slot="alert-title"
-      className={cn("grow tracking-tight", className)}
-      {...props}
-    >
-      {translateRenderableNode(children)}
-    </div>
-  );
-}
-
-function AlertIcon({ children, className, ...props }: AlertIconProps) {
-  return (
-    <div
-      data-slot="alert-icon"
-      className={cn("shrink-0", className)}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
-function AlertToolbar({ children, className, ...props }: AlertIconProps) {
-  return (
-    <div data-slot="alert-toolbar" className={cn(className)} {...props}>
-      {children}
-    </div>
-  );
-}
-
 function AlertDescription({
   className,
   children,
@@ -302,27 +261,4 @@ function AlertDescription({
   );
 }
 
-function AlertContent({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <div
-      data-slot="alert-content"
-      className={cn(
-        "space-y-2 [&_[data-slot=alert-title]]:font-semibold",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export {
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
-  AlertToolbar,
-};
+export { Alert, AlertDescription };

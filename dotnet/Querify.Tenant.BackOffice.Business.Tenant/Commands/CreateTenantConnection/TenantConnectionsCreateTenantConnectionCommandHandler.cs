@@ -17,8 +17,7 @@ public class TenantConnectionsCreateTenantConnectionCommandHandler(TenantDbConte
             IsCurrent = request.IsCurrent
         };
 
-        await dbContext.TenantConnections.AddAsync(connection, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.SaveTenantConnectionAsync(connection, cancellationToken);
 
         return connection.Id;
     }

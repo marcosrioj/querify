@@ -24,7 +24,8 @@ public class TenantConnectionConfiguration : BaseConfiguration<TenantConnection>
         builder.Property(p => p.IsCurrent)
             .IsRequired();
 
-        builder.HasIndex(p => new { p.Module, p.IsCurrent })
-            .HasDatabaseName("IX_TenantConnection_Module_IsCurrent");
+        builder.HasIndex(p => p.Module)
+            .IsUnique()
+            .HasFilter("\"IsCurrent\" AND NOT \"IsDeleted\"");
     }
 }

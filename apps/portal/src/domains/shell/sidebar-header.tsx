@@ -24,7 +24,7 @@ export function SidebarHeader({
         "inline-flex min-w-0 items-center gap-2.5",
         compact && "justify-center",
       )}
-      aria-label={t("Querify QnA Portal")}
+      aria-label={t("Querify Portal")}
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-[0_12px_24px_-14px_rgba(16,185,129,0.9)]">
         <MessageSquareText className="size-4" />
@@ -48,9 +48,7 @@ export function SidebarHeader({
         {compact ? (
           <Tooltip>
             <TooltipTrigger asChild>{brandLink}</TooltipTrigger>
-            <TooltipContent side="right">
-              {t("Querify QnA Portal")}
-            </TooltipContent>
+            <TooltipContent side="right">{t("Querify Portal")}</TooltipContent>
           </Tooltip>
         ) : (
           brandLink

@@ -1,9 +1,8 @@
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Broadcast.Common.Persistence.BroadcastDb.DbContext;
-using Querify.Direct.Common.Persistence.DirectDb.DbContext;
+using Querify.Integrations.Common.Persistence.IntegrationsDb.DbContext;
+using Querify.Planning.Common.Persistence.PlanningDb.DbContext;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 
 namespace Querify.Tools.Seed.Abstractions;
@@ -13,28 +12,17 @@ public interface IDbContextFactory
     TenantDbContext CreateTenantDbContext(
         string connectionString,
         IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor);
+        ISessionService sessionService);
 
     QnADbContext CreateQnADbContext(
         string connectionString,
-        IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor);
+        ISessionService sessionService);
 
-    DirectDbContext CreateDirectDbContext(
+    PlanningDbContext CreatePlanningDbContext(
         string connectionString,
-        IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor);
+        ISessionService sessionService);
 
-    BroadcastDbContext CreateBroadcastDbContext(
+    IntegrationsDbContext CreateIntegrationsDbContext(
         string connectionString,
-        IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor);
+        ISessionService sessionService);
 }

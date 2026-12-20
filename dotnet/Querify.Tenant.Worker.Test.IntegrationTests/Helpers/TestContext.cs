@@ -1,9 +1,10 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Configuration;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Database;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Session;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Querify.Common.EntityFramework.Tenant.Entities;
+using Querify.Models.Common.Enums;
+using Querify.Models.Tenant.Enums;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Configuration;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Database;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Session;
 using Querify.Common.EntityFramework.Tenant;
-using Microsoft.AspNetCore.Http;
 
 namespace Querify.Tenant.Worker.Test.IntegrationTests.Helpers;
 
@@ -11,49 +12,41 @@ public sealed class TestContext : IDisposable
 {
     private readonly SqliteInMemoryDatabase _database;
 
-    private TestContext(
-        TenantDbContext dbContext,
-        IntegrationTestSessionService sessionService,
-        HttpContextAccessor httpContextAccessor,
-        SqliteInMemoryDatabase database)
+    private TestContext(TenantDbContext dbContext, SqliteInMemoryDatabase database)
     {
         DbContext = dbContext;
-        SessionService = sessionService;
-        HttpContextAccessor = httpContextAccessor;
         _database = database;
     }
 
     public TenantDbContext DbContext { get; }
-    public IntegrationTestSessionService SessionService { get; }
-    public HttpContextAccessor HttpContextAccessor { get; }
 
-    public static TestContext Create(Guid? tenantId = null, Guid? userId = null, HttpContext? httpContext = null)
+    public static TestContext Create()
     {
         var database = new SqliteInMemoryDatabase();
-        var resolvedTenantId = tenantId ?? Guid.NewGuid();
-        var resolvedUserId = userId ?? Guid.NewGuid();
-        var sessionService = new IntegrationTestSessionService(resolvedTenantId, resolvedUserId);
-        var resolvedHttpContext = httpContext ?? IntegrationTestHttpContextFactory.Create("TenantWorkerTest/1.0");
-        IntegrationTestHttpContextFactory.ApplyDefaults(resolvedHttpContext, "TenantWorkerTest/1.0");
-        var httpContextAccessor = new HttpContextAccessor { HttpContext = resolvedHttpContext };
+        var session = new IntegrationTestSessionService(Guid.Empty, Guid.Empty, "tenant-worker");
         var configuration = IntegrationTestConfigurationFactory.Create();
-        var tenantConnectionStringProvider =
-            new StaticTenantConnectionStringProvider(database.ConnectionString);
+        var db = SqliteInMemoryDbContextFactory.Create<TenantDbContext>(
+            database, options => new TenantDbContext(options, session, configuration));
 
-        var dbContext = SqliteInMemoryDbContextFactory.Create<TenantDbContext>(
-            database,
-            options => new TenantDbContext(
-                options,
-                sessionService,
-                configuration,
-                tenantConnectionStringProvider,
-                httpContextAccessor));
+        return new TestContext(db, database);
+    }
 
-        return new TestContext(
-            dbContext,
-            sessionService,
-            httpContextAccessor,
-            database);
+    public static TenantUser AddMember(TenantDbContext db)
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var owner = new TenantUser
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, UserId = userId, Role = TenantUserRoleType.Member,
+            User = new User { Id = userId, GivenName = "User", Email = $"{userId:N}@example.test", ExternalId = userId.ToString() },
+            Tenant = new Querify.Common.EntityFramework.Tenant.Entities.Tenant
+            {
+                Id = tenantId, Name = "My workspace", Slug = $"workspace-{tenantId:N}", Module = ModuleEnum.Planning,
+                Edition = TenantEdition.Free, ConnectionString = "memory"
+            }
+        };
+        db.TenantUsers.Add(owner);
+        return owner;
     }
 
     public void Dispose()

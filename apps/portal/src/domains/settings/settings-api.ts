@@ -1,4 +1,5 @@
-import { portalRequest, requireAccessToken } from '@/platform/api/http-client';
+import type { GetAccessToken } from "@/platform/auth/types";
+import { portalRequest } from '@/platform/api/http-client';
 
 export type UserProfileDto = {
   givenName: string;
@@ -17,23 +18,23 @@ export type UserProfileUpdateRequestDto = {
   timeZone?: string | null;
 };
 
-export function getUserProfile(accessToken?: string) {
+export function getUserProfile(getAccessToken: GetAccessToken) {
   return portalRequest<UserProfileDto>({
     service: 'tenant',
     path: '/api/user/user-profile',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
   });
 }
 
 export function updateUserProfile(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   body: UserProfileUpdateRequestDto,
 ) {
   return portalRequest<boolean>({
     service: 'tenant',
     path: '/api/user/user-profile',
     method: 'PUT',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     body,
   });
 }

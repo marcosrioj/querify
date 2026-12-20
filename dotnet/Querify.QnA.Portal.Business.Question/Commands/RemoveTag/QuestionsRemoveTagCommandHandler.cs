@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +14,7 @@ public sealed class QuestionsRemoveTagCommandHandler(
 {
     public async Task Handle(QuestionsRemoveTagCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var link = await dbContext.QuestionTags
             .SingleOrDefaultAsync(
                 entity =>

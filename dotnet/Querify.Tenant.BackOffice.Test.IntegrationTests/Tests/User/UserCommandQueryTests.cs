@@ -107,10 +107,22 @@ public class UserCommandQueryTests
         var handler = new UsersDeleteUserCommandHandler(context.DbContext);
         await handler.Handle(new UsersDeleteUserCommand { Id = user.Id }, CancellationToken.None);
 
-        context.DbContext.SoftDeleteFiltersEnabled = false;
-        var deleted = await context.DbContext.Users.FindAsync(user.Id);
+        var deleted = await context.DbContext.Users.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(x => x.Id == user.Id);
         Assert.NotNull(deleted);
         Assert.True(deleted!.IsDeleted);
+    }
+
+    [Fact]
+    public async Task DeleteOwnerRequiresTransfer()
+    {
+        using var context = TestContext.Create();
+        var owner = Guid.NewGuid();
+        await TestDataFactory.SeedTenantAsync(context.DbContext, userId: owner);
+        var handler = new UsersDeleteUserCommandHandler(context.DbContext);
+        var error = await Assert.ThrowsAsync<ApiErrorException>(() =>
+            handler.Handle(new UsersDeleteUserCommand { Id = owner }, default));
+        Assert.Equal(409, error.ErrorCode);
+        Assert.True(await context.DbContext.Users.AnyAsync(user => user.Id == owner));
     }
 
     [Fact]

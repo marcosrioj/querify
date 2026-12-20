@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Source;
 using Querify.Models.QnA.Dtos.Space;
 using Querify.Models.QnA.Dtos.Tag;
@@ -19,7 +18,7 @@ public sealed class SpacesGetSpaceQueryHandler(
     public async Task<SpaceDetailDto> Handle(SpacesGetSpaceQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Spaces.AsNoTracking()
             .Where(space => space.TenantId == tenantId && space.Id == request.Id)
             .Select(space => new SpaceDetailDto

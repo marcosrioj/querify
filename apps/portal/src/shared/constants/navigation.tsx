@@ -1,12 +1,17 @@
 import {
   BookOpenCheck,
   CircleDollarSign,
-  ContactRound,
+  CalendarDays,
+  CalendarCheck2,
+  ListChecks,
+  Inbox,
+  History,
   FolderKanban,
   Home,
-  MessagesSquare,
+  Mail,
+  BrainCircuit,
+  Cable,
   PlugZap,
-  RadioTower,
   Settings,
   Tags,
   Users,
@@ -21,6 +26,7 @@ export type NavigationItem = {
   description: string;
   path: string;
   icon: LucideIcon;
+  ownerOnly?: boolean;
   activePaths?: string[];
   children?: NavigationItem[];
 };
@@ -31,101 +37,131 @@ export type NavigationGroup = {
   items: NavigationItem[];
 };
 
-export const portalNavigationGroups: NavigationGroup[] = [
+export const portalModules: NavigationItem[] = [
+  {
+    key: "qna",
+    label: "Base",
+    description: "Primary knowledge base",
+    path: "/app/dashboard",
+    icon: BookOpenCheck,
+    children: [
+      {
+        key: "dashboard",
+        label: "Home",
+        description: "Attention queue and value proof",
+        path: "/app/dashboard",
+        icon: Home,
+      },
+      {
+        key: "spaces",
+        label: "Spaces",
+        description: "Knowledge boundaries",
+        path: "/app/spaces",
+        icon: FolderKanban,
+        activePaths: [
+          "/app/spaces",
+          "/app/questions",
+          "/app/answers",
+          "/app/activity",
+        ],
+      },
+      {
+        key: "sources",
+        label: "Sources",
+        description: "Evidence catalog",
+        path: "/app/sources",
+        icon: Waypoints,
+      },
+      {
+        key: "tags",
+        label: "Tags",
+        description: "Reusable taxonomy",
+        path: "/app/tags",
+        icon: Tags,
+      },
+    ],
+  },
+  {
+    key: "planning",
+    label: "Planning",
+    description: "Tasks and events",
+    path: "/app/planning/today",
+    icon: CalendarCheck2,
+    children: [
+      {
+        key: "today",
+        label: "Today",
+        description: "Tasks and events",
+        path: "/app/planning/today",
+        icon: CalendarCheck2,
+      },
+      {
+        key: "inbox",
+        label: "Inbox",
+        description: "Tasks",
+        path: "/app/planning/inbox",
+        icon: Inbox,
+      },
+      {
+        key: "tasks",
+        label: "Tasks",
+        description: "Planning",
+        path: "/app/planning/tasks",
+        icon: ListChecks,
+      },
+      {
+        key: "calendar",
+        label: "Calendar",
+        description: "Events",
+        path: "/app/planning/events",
+        icon: CalendarDays,
+      },
+      {
+        key: "planning-activity",
+        label: "Activity",
+        description: "Planning",
+        path: "/app/planning/activity",
+        icon: History,
+      },
+    ],
+  },
+  {
+    key: "integrations",
+    label: "Integrations",
+    description: "Provider connections",
+    path: "/app/integrations/gmail",
+    icon: Cable,
+    children: [
+      {
+        key: "gmail",
+        label: "Gmail",
+        description: "Gmail",
+        path: "/app/integrations/gmail",
+        icon: Mail,
+      },
+      {
+        key: "openai",
+        label: "OpenAI",
+        description: "OpenAI",
+        path: "/app/integrations/openai",
+        icon: BrainCircuit,
+      },
+      {
+        key: "mcp",
+        label: "MCP",
+        description: "Model Context Protocol access for this workspace.",
+        path: "/app/mcp",
+        icon: PlugZap,
+      },
+    ],
+  },
+];
+
+const portalNavigationGroups: NavigationGroup[] = [
   {
     key: "modules",
     label: "Modules",
-    items: [
-      {
-        key: "qna",
-        label: "Base",
-        description: "Primary knowledge base",
-        path: "/app/dashboard",
-        icon: BookOpenCheck,
-        children: [
-          {
-            key: "dashboard",
-            label: "Home",
-            description: "Attention queue and value proof",
-            path: "/app/dashboard",
-            icon: Home,
-          },
-          {
-            key: "spaces",
-            label: "Spaces",
-            description: "Knowledge boundaries",
-            path: "/app/spaces",
-            icon: FolderKanban,
-            activePaths: [
-              "/app/spaces",
-              "/app/questions",
-              "/app/answers",
-              "/app/activity",
-            ],
-          },
-          {
-            key: "sources",
-            label: "Sources",
-            description: "Evidence catalog",
-            path: "/app/sources",
-            icon: Waypoints,
-          },
-          {
-            key: "tags",
-            label: "Tags",
-            description: "Reusable taxonomy",
-            path: "/app/tags",
-            icon: Tags,
-          },
-          {
-            key: "mcp",
-            label: "MCP",
-            description: "Agent tools and local clients",
-            path: "/app/mcp",
-            icon: PlugZap,
-          },
-        ],
-      },
-      {
-        key: "direct",
-        label: "Direct",
-        description: "Private customer conversations",
-        path: "/app/direct/conversations",
-        icon: MessagesSquare,
-        children: [
-          {
-            key: "conversations",
-            label: "Conversations",
-            description: "Private support timelines",
-            path: "/app/direct/conversations",
-            icon: MessagesSquare,
-          },
-          {
-            key: "contacts",
-            label: "Contacts",
-            description: "Customer identities",
-            path: "/app/direct/contacts",
-            icon: ContactRound,
-          },
-        ],
-      },
-      {
-        key: "broadcast",
-        label: "Broadcast",
-        description: "Public and community interactions",
-        path: "/app/broadcast/threads",
-        icon: RadioTower,
-        children: [
-          {
-            key: "threads",
-            label: "Threads",
-            description: "Public interaction timelines",
-            path: "/app/broadcast/threads",
-            icon: RadioTower,
-          },
-        ],
-      },
-    ],
+    items: portalModules,
   },
   {
     key: "administration",
@@ -140,6 +176,7 @@ export const portalNavigationGroups: NavigationGroup[] = [
       },
       {
         key: "billing",
+        ownerOnly: true,
         label: "Billing",
         description: "Plan, invoices, and payments",
         path: "/app/billing",
@@ -153,7 +190,6 @@ export const portalNavigationGroups: NavigationGroup[] = [
         icon: Settings,
         activePaths: [
           "/app/settings/tenant",
-          "/app/settings/channel-connections",
           "/app/settings/general",
           "/app/settings/security",
         ],
@@ -176,9 +212,14 @@ export const portalNavigationGroups: NavigationGroup[] = [
   },
 ];
 
-export const portalNavigation = portalNavigationGroups.flatMap(
-  (group) => group.items,
-);
+export function getNavigationGroups(isOwner: boolean) {
+  return portalNavigationGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => isOwner || !item.ownerOnly),
+  }));
+}
+
+const portalNavigation = portalNavigationGroups.flatMap((group) => group.items);
 
 export function findPortalNavigationPath(
   key: string,

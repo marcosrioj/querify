@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <PackageId>Querify.Planning.Common.Persistence.PlanningDb</PackageId>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Querify.Common.EntityFramework.Core.AutoHistory\Querify.Common.EntityFramework.Core.AutoHistory.csproj" />
+        <ProjectReference Include="..\Querify.Common.EntityFramework.Core\Querify.Common.EntityFramework.Core.csproj"/>
+        <ProjectReference Include="..\Querify.Common.EntityFramework.Tenant\Querify.Common.EntityFramework.Tenant.csproj"/>
+        <ProjectReference Include="..\Querify.Common.Infrastructure.Core\Querify.Common.Infrastructure.Core.csproj"/>
+        <ProjectReference Include="..\Querify.Planning.Common.Domain\Querify.Planning.Common.Domain.csproj"/>
+        <ProjectReference Include="..\Querify.Models.Planning\Querify.Models.Planning.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Folder Include="Migrations\"/>
+    </ItemGroup>
+
+</Project>

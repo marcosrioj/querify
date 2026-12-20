@@ -1,11 +1,16 @@
 using Querify.Mcp.Server.Extensions;
 
-var builder = Host.CreateApplicationBuilder(args);
+namespace Querify.Mcp.Server;
 
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-
-builder.Services.AddQuerifyMcpServer(builder.Configuration);
-
-var host = builder.Build();
-await host.RunAsync();
+public class Program
+{
+    public static async Task Main(string[] args)
+    {
+        var web = WebApplication.CreateBuilder(args);
+        web.Services.AddQuerifyMcpServer(web.Configuration);
+        web.Services.AddMcpOAuth(web.Configuration);
+        var app = web.Build();
+        app.MapQuerifyMcp();
+        await app.RunAsync();
+    }
+}

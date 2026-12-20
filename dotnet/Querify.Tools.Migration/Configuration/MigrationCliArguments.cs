@@ -3,114 +3,50 @@ using Querify.Tools.Migration.Prompts;
 
 namespace Querify.Tools.Migration.Configuration;
 
-internal sealed class MigrationCliArguments
+internal sealed record MigrationCliArguments(ModuleEnum Module, MigrationCommand Command, string? MigrationName)
 {
-    public ModuleEnum? Module { get; private set; }
-    public MigrationCommand? Command { get; private set; }
-    public string? MigrationName { get; private set; }
-
     public static MigrationCliArguments Parse(string[] args)
     {
-        var parsed = new MigrationCliArguments();
-
-        for (var i = 0; i < args.Length; i++)
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 0; i < args.Length; i += 2)
         {
-            var argument = args[i];
-            if (!argument.StartsWith("--", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            var option = args[i];
+            if (option is not ("--module" or "--command" or "--migration-name"))
+                throw new ArgumentException($"Unknown argument '{option}'.");
 
-            switch (argument.ToLowerInvariant())
-            {
-                case "--module":
-                    EnsureValue(args, i, argument);
-                    parsed.Module = ParseModule(args[++i]);
-                    break;
-                case "--command":
-                    EnsureValue(args, i, argument);
-                    parsed.Command = ParseCommand(args[++i]);
-                    break;
-                case "--migration-name":
-                    EnsureValue(args, i, argument);
-                    parsed.MigrationName = ParseMigrationName(args[++i]);
-                    break;
-                default:
-                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
-                    {
-                        i++;
-                    }
+            if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[i + 1]) ||
+                args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                throw new ArgumentException($"Missing value for '{option}'.");
 
-                    break;
-            }
+            if (!options.TryAdd(option, args[i + 1].Trim()))
+                throw new ArgumentException($"Duplicate argument '{option}'.");
         }
 
-        return parsed;
+        return FromValues(options.GetValueOrDefault("--module"), options.GetValueOrDefault("--command"),
+            options.GetValueOrDefault("--migration-name"));
     }
 
-    private static void EnsureValue(string[] args, int index, string argument)
+    public static MigrationCliArguments FromValues(string? moduleName, string? commandName, string? name)
     {
-        if (index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
+        var module = moduleName?.ToLowerInvariant() switch
         {
-            throw new ArgumentException($"Missing value for argument '{argument}'.");
-        }
-    }
-
-    private static ModuleEnum ParseModule(string value)
-    {
-        if (IsModuleValue(value, menuValue: "1", module: ModuleEnum.QnA))
+            "tenant" => ModuleEnum.Tenant,
+            "qna" => ModuleEnum.QnA,
+            "planning" => ModuleEnum.Planning,
+            "integrations" => ModuleEnum.Integrations,
+            _ => throw new ArgumentException("Specify --module Tenant, QnA, Planning or Integrations.")
+        };
+        var command = commandName switch
         {
-            return ModuleEnum.QnA;
-        }
+            "migrations-add" => MigrationCommand.MigrationsAdd,
+            "database-update" => MigrationCommand.DatabaseUpdate,
+            _ => throw new ArgumentException("Specify --command migrations-add or database-update.")
+        };
+        if (command == MigrationCommand.MigrationsAdd && (string.IsNullOrWhiteSpace(name) || name.StartsWith('-')))
+            throw new ArgumentException("Specify --migration-name for migrations-add.");
+        if (command == MigrationCommand.DatabaseUpdate && name is not null)
+            throw new ArgumentException("Use --migration-name only with migrations-add.");
 
-        if (IsModuleValue(value, menuValue: "2", module: ModuleEnum.Direct))
-        {
-            return ModuleEnum.Direct;
-        }
-
-        if (IsModuleValue(value, menuValue: "3", module: ModuleEnum.Broadcast))
-        {
-            return ModuleEnum.Broadcast;
-        }
-
-        throw new ArgumentException(
-            $"Unsupported module '{value}'. Supported: {ModuleEnum.QnA}, {ModuleEnum.Direct}, {ModuleEnum.Broadcast}.");
-    }
-
-    private static bool IsModuleValue(string value, string menuValue, ModuleEnum module)
-    {
-        return string.Equals(value, menuValue, StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(value, ((int)module).ToString(), StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(value, module.ToString(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static MigrationCommand ParseCommand(string value)
-    {
-        if (string.Equals(value, "1", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "migrations-add", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "migrations add", StringComparison.OrdinalIgnoreCase))
-        {
-            return MigrationCommand.MigrationsAdd;
-        }
-
-        if (string.Equals(value, "2", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "database-update", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(value, "database update", StringComparison.OrdinalIgnoreCase))
-        {
-            return MigrationCommand.DatabaseUpdate;
-        }
-
-        throw new ArgumentException(
-            $"Unsupported command '{value}'. Supported: migrations-add, database-update.");
-    }
-
-    private static string ParseMigrationName(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            throw new ArgumentException("Migration name must not be empty.");
-        }
-
-        return value.Trim();
+        return new MigrationCliArguments(module, command, name);
     }
 }

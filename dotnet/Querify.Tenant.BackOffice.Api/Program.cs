@@ -1,3 +1,4 @@
+using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.EntityFramework.Tenant.Extensions;
 using Querify.Common.Infrastructure.ApiErrorHandling.Extensions;
 using Querify.Common.Infrastructure.Core.Extensions;
@@ -25,15 +26,13 @@ public class Program
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
         builder.Services.AddOpenApi();
 
-        builder.Services.AddCustomCors(builder.Configuration);
-
         builder.Services.AddSwaggerWithAuth(builder.Configuration);
 
         builder.Services.AddDefaultAuthentication(builder.Configuration);
 
         builder.Services.AddTenantDb(builder.Configuration.GetConnectionString("TenantDb"));
 
-        builder.Services.AddSessionService(builder.Configuration);
+        builder.Services.AddSessionService();
 
         builder.Services.AddLogging(c =>
         {
@@ -47,10 +46,9 @@ public class Program
 
         builder.Services.AddMediatRLogging();
 
-        builder.WebHost.AddConfiguredSentry(builder.Environment);
+        builder.AddConfiguredSentry();
 
-        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); })
-            .AddJsonOptions(options => { });
+        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); });
 
         var app = builder.Build();
 
@@ -66,12 +64,10 @@ public class Program
             app.MapOpenApi();
         }
 
-        app.UseCustomCors(builder.Configuration);
-
-        app.UseConfiguredSentry();
 
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseMiddleware<UserResolutionMiddleware>(true);
 
         app.MapControllers().RequireAuthorization();
 

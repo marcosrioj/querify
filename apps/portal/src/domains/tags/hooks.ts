@@ -29,27 +29,27 @@ export function useTagList(params: {
   searchText?: string;
   enabled?: boolean;
 }) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
   const { enabled = true, ...requestParams } = params;
 
   return useQuery({
     queryKey: tagKeys.list(currentTenantId, requestParams),
     queryFn: ({ signal }) =>
-      listTags(session?.accessToken, currentTenantId, requestParams, signal),
+      listTags(getAccessToken, currentTenantId, requestParams, signal),
     enabled: enabled && status === "ready" && Boolean(currentTenantId),
     placeholderData: keepPreviousQnaTenantData(currentTenantId),
   });
 }
 
 export function useTag(id: string | undefined) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
 
   return useQuery({
     queryKey: tagKeys.detail(currentTenantId, id ?? "unknown"),
     queryFn: ({ signal }) =>
-      getTag(session?.accessToken, currentTenantId, id ?? "", signal),
+      getTag(getAccessToken, currentTenantId, id ?? "", signal),
     enabled: status === "ready" && Boolean(currentTenantId) && Boolean(id),
   });
 }
@@ -66,14 +66,14 @@ function useInvalidateQna() {
 }
 
 export function useCreateTag() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...tagKeys.all(currentTenantId), "create"],
     mutationFn: (body: TagCreateRequestDto) =>
-      createTag(session?.accessToken, currentTenantId, body),
+      createTag(getAccessToken, currentTenantId, body),
     onSuccess: async () => {
       toast.success(translateText("Tag created."));
       await invalidateQna();
@@ -82,14 +82,14 @@ export function useCreateTag() {
 }
 
 export function useUpdateTag(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...tagKeys.all(currentTenantId), "update", id],
     mutationFn: (body: TagUpdateRequestDto) =>
-      updateTag(session?.accessToken, currentTenantId, id, body),
+      updateTag(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Tag updated."));
       await invalidateQna();
@@ -98,14 +98,13 @@ export function useUpdateTag(id: string) {
 }
 
 export function useDeleteTag() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...tagKeys.all(currentTenantId), "delete"],
-    mutationFn: (id: string) =>
-      deleteTag(session?.accessToken, currentTenantId, id),
+    mutationFn: (id: string) => deleteTag(getAccessToken, currentTenantId, id),
     onSuccess: async () => {
       toast.success(translateText("Tag deleted."));
       await invalidateQna();

@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using AuditableEntityBase = Querify.Common.EntityFramework.Core.Entities.AuditableEntity;
+using AuditableEntityBase = Querify.Common.EntityFramework.Core.Audit.Entities.AuditableEntity;
 
 namespace Querify.Common.EntityFramework.Core.Audit.DbContext.AuditableEntity;
 

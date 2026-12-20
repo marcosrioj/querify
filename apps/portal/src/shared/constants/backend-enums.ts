@@ -1,11 +1,3 @@
-export enum ModuleEnum {
-  Tenant = 1,
-  QnA = 6,
-  Direct = 11,
-  Broadcast = 16,
-  Trust = 21,
-}
-
 export enum TenantEdition {
   Free = 1,
   Starter = 6,
@@ -17,59 +9,6 @@ export enum TenantEdition {
 export enum TenantUserRoleType {
   Owner = 1,
   Member = 6,
-}
-
-export enum ChannelConnectionKind {
-  WebChat = 1,
-  Instagram = 6,
-  Messenger = 11,
-  TikTok = 16,
-  Snapchat = 21,
-  WhatsApp = 26,
-  Telegram = 31,
-  Email = 36,
-  Sms = 41,
-  Other = 46,
-}
-
-export enum ChannelConnectionStatus {
-  Pending = 1,
-  Connected = 6,
-  Disconnected = 11,
-  Expired = 16,
-  Error = 21,
-  Suspended = 26,
-}
-
-export enum ConversationStatus {
-  Open = 1,
-  Closed = 6,
-}
-
-export enum MessageActorKind {
-  Contact = 1,
-  User = 6,
-  Automation = 11,
-  Agent = 16,
-  System = 21,
-}
-
-export enum BroadcastThreadStatus {
-  Open = 1,
-  Closed = 6,
-}
-
-export enum BroadcastActorKind {
-  ExternalUser = 1,
-  Brand = 6,
-  System = 11,
-}
-
-export enum BroadcastItemKind {
-  Post = 1,
-  Comment = 6,
-  SharedMessage = 11,
-  Other = 16,
 }
 
 export enum BillingProviderType {
@@ -219,68 +158,6 @@ export const tenantEditionLabels: Record<TenantEdition, string> = {
 export const tenantUserRoleTypeLabels: Record<TenantUserRoleType, string> = {
   [TenantUserRoleType.Owner]: "Owner",
   [TenantUserRoleType.Member]: "Member",
-};
-
-export const channelConnectionKindLabels: Record<
-  ChannelConnectionKind,
-  string
-> = {
-  [ChannelConnectionKind.WebChat]: "Web chat",
-  [ChannelConnectionKind.Instagram]: "Instagram",
-  [ChannelConnectionKind.Messenger]: "Messenger",
-  [ChannelConnectionKind.TikTok]: "TikTok",
-  [ChannelConnectionKind.Snapchat]: "Snapchat",
-  [ChannelConnectionKind.WhatsApp]: "WhatsApp",
-  [ChannelConnectionKind.Telegram]: "Telegram",
-  [ChannelConnectionKind.Email]: "Email",
-  [ChannelConnectionKind.Sms]: "SMS",
-  [ChannelConnectionKind.Other]: "Other",
-};
-
-export const channelConnectionStatusLabels: Record<
-  ChannelConnectionStatus,
-  string
-> = {
-  [ChannelConnectionStatus.Pending]: "Pending",
-  [ChannelConnectionStatus.Connected]: "Connected",
-  [ChannelConnectionStatus.Disconnected]: "Disconnected",
-  [ChannelConnectionStatus.Expired]: "Expired",
-  [ChannelConnectionStatus.Error]: "Error",
-  [ChannelConnectionStatus.Suspended]: "Suspended",
-};
-
-export const conversationStatusLabels: Record<ConversationStatus, string> = {
-  [ConversationStatus.Open]: "Open",
-  [ConversationStatus.Closed]: "Closed",
-};
-
-export const messageActorKindLabels: Record<MessageActorKind, string> = {
-  [MessageActorKind.Contact]: "Contact",
-  [MessageActorKind.User]: "User",
-  [MessageActorKind.Automation]: "Automation",
-  [MessageActorKind.Agent]: "Agent",
-  [MessageActorKind.System]: "System",
-};
-
-export const broadcastThreadStatusLabels: Record<
-  BroadcastThreadStatus,
-  string
-> = {
-  [BroadcastThreadStatus.Open]: "Open",
-  [BroadcastThreadStatus.Closed]: "Closed",
-};
-
-export const broadcastActorKindLabels: Record<BroadcastActorKind, string> = {
-  [BroadcastActorKind.ExternalUser]: "External user",
-  [BroadcastActorKind.Brand]: "Brand",
-  [BroadcastActorKind.System]: "System",
-};
-
-export const broadcastItemKindLabels: Record<BroadcastItemKind, string> = {
-  [BroadcastItemKind.Post]: "Post",
-  [BroadcastItemKind.Comment]: "Comment",
-  [BroadcastItemKind.SharedMessage]: "Shared message",
-  [BroadcastItemKind.Other]: "Other",
 };
 
 export const billingProviderLabels: Record<BillingProviderType, string> = {

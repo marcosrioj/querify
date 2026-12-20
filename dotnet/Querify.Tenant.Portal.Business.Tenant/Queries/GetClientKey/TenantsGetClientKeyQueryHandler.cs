@@ -12,7 +12,7 @@ public class TenantsGetClientKeyQueryHandler(
 {
     public async Task<string?> Handle(TenantsGetClientKeyQuery request, CancellationToken cancellationToken)
     {
-        await tenantPortalAccessService.EnsureAccessAsync(request.TenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(request.TenantId, cancellationToken);
 
         return await dbContext.Tenants
             .AsNoTracking()

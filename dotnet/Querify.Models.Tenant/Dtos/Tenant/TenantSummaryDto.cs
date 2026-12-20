@@ -1,4 +1,3 @@
-using Querify.Models.Common.Enums;
 using Querify.Models.Tenant.Enums;
 
 namespace Querify.Models.Tenant.Dtos.Tenant;
@@ -9,7 +8,6 @@ public class TenantSummaryDto
     public required string Slug { get; set; }
     public required string Name { get; set; }
     public required TenantEdition Edition { get; set; }
-    public required ModuleEnum Module { get; set; }
     public required bool IsActive { get; set; }
     public required TenantUserRoleType CurrentUserRole { get; set; }
 }

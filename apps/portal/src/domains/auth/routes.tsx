@@ -2,7 +2,6 @@ import { RouteObject } from 'react-router-dom';
 import { AuthLayout } from '@/domains/auth/auth-layout';
 import { LoginPage } from '@/domains/auth/login-page';
 import { LogoutPage } from '@/domains/auth/logout-page';
-import { ResetPasswordPlaceholderPage } from '@/domains/auth/reset-password-placeholder-page';
 
 export const AuthRoutes: RouteObject[] = [
   {
@@ -20,13 +19,6 @@ export const AuthRoutes: RouteObject[] = [
         element: <LogoutPage />,
         handle: {
           title: 'Sign out',
-        },
-      },
-      {
-        path: '/reset-password',
-        element: <ResetPasswordPlaceholderPage />,
-        handle: {
-          title: 'Reset password',
         },
       },
     ],

@@ -97,8 +97,6 @@ public class FeedbackCommandQueryTests
     {
         return new FeedbacksCreateFeedbackCommandHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
             context.SessionService,
             new ClaimService(context.HttpContextAccessor),
             context.HttpContextAccessor);
@@ -108,9 +106,7 @@ public class FeedbackCommandQueryTests
     {
         return new QuestionsGetQuestionQueryHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
-            context.HttpContextAccessor);
+            context.SessionService);
     }
 
     private static DefaultHttpContext CreateHttpContext(

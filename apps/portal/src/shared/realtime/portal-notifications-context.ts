@@ -5,15 +5,7 @@ export type PortalNotificationHandler<TPayload = unknown> = (
   notification: PortalNotificationEnvelope<TPayload>,
 ) => void;
 
-export type PortalNotificationsConnectionState =
-  | "idle"
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "disconnected";
-
 export type PortalNotificationsContextValue = {
-  connectionState: PortalNotificationsConnectionState;
   subscribe: (handler: PortalNotificationHandler) => () => void;
 };
 

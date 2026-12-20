@@ -14,18 +14,15 @@ public class TenantsGetAllTenantsQueryHandler(TenantDbContext dbContext, ISessio
     {
         var userId = sessionService.GetUserId();
 
-        return await dbContext.TenantUsers
-            .AsNoTracking()
-            .Where(entity => entity.UserId == userId && entity.Tenant.IsActive)
-            .OrderBy(entity => entity.Tenant.Module)
-            .ThenBy(entity => entity.Tenant.Name)
+        return await dbContext.ActiveMemberships
+            .Where(entity => entity.UserId == userId)
+            .OrderBy(entity => entity.Tenant.Name)
             .Select(entity => new TenantSummaryDto
             {
                 Id = entity.TenantId,
                 Slug = entity.Tenant.Slug,
                 Name = entity.Tenant.Name,
                 Edition = entity.Tenant.Edition,
-                Module = entity.Tenant.Module,
                 IsActive = entity.Tenant.IsActive,
                 CurrentUserRole = entity.Role
             })

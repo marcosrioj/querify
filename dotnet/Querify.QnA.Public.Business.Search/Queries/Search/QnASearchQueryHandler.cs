@@ -2,7 +2,6 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.Common.Dtos;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Search;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 
@@ -22,7 +21,7 @@ public sealed class QnASearchQueryHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Request);
 
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var searchText = NormalizeSearchText(request.Request.SearchText);
         var hasSearchText = searchText is not null;
         var normalizedSearchText = searchText ?? string.Empty;

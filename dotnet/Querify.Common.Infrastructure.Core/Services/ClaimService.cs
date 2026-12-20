@@ -25,6 +25,13 @@ public class ClaimService(IHttpContextAccessor httpContextAccessor) : IClaimServ
                user?.FindFirstValue(ClaimTypes.Email);
     }
 
+    public bool IsEmailVerified()
+    {
+        var user = httpContextAccessor.HttpContext?.User;
+        var claim = FindClaimBySuffix(user, "/email_verified") ?? user?.FindFirstValue("email_verified");
+        return bool.TryParse(claim, out var verified) && verified;
+    }
+
     public string? GetExternalUserId()
     {
         var user = httpContextAccessor.HttpContext?.User;

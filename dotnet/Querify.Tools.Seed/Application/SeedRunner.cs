@@ -1,12 +1,8 @@
-using Querify.Common.EntityFramework.Core;
 using Querify.Common.EntityFramework.Tenant;
-using Querify.Broadcast.Common.Persistence.BroadcastDb.DbContext;
-using Querify.Direct.Common.Persistence.DirectDb.DbContext;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using Querify.Tools.Seed.Abstractions;
 using Querify.Tools.Seed.Configuration;
 using Querify.Tools.Seed.Infrastructure;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
@@ -25,425 +21,130 @@ public sealed class SeedRunner(
     SeedCounts counts)
     : ISeedRunner
 {
-    public int Run()
+    public async Task<int> Run()
     {
         var settings = SeedSettings.From(configuration);
         var bigDataSettings = BigDataSeedSettings.From(configuration);
-        var tenantBuilder = new NpgsqlConnectionStringBuilder(settings.TenantConnectionString);
-        var qnaBuilder = new NpgsqlConnectionStringBuilder(settings.QnAConnectionString);
-        var directBuilder = new NpgsqlConnectionStringBuilder(settings.DirectConnectionString);
-        var broadcastBuilder = new NpgsqlConnectionStringBuilder(settings.BroadcastConnectionString);
-        var tenantSeedRequest = new TenantSeedRequest(
-            tenantBuilder.ToString(),
-            qnaBuilder.ToString(),
-            directBuilder.ToString(),
-            broadcastBuilder.ToString());
-
-        console.WriteLine(
-            $"Using TenantDb from appsettings.json: {FormatConnectionInfo(tenantBuilder)}");
-        console.WriteLine(
-            $"Using QnADb from appsettings.json: {FormatConnectionInfo(qnaBuilder)}");
-        console.WriteLine(
-            $"Using DirectDb from appsettings.json: {FormatConnectionInfo(directBuilder)}");
-        console.WriteLine(
-            $"Using BroadcastDb from appsettings.json: {FormatConnectionInfo(broadcastBuilder)}");
+        console.WriteLine($"Using TenantDb and Integrations: {FormatConnectionInfo(settings.TenantConnectionString)}");
+        console.WriteLine($"Using QnADb: {FormatConnectionInfo(settings.QnAConnectionString)}");
+        console.WriteLine($"Using PlanningDb: {FormatConnectionInfo(settings.PlanningConnectionString)}");
 
         var action = PromptAction(console);
+        if (action is null)
+        {
+            console.WriteLine("Invalid seed action.");
+            return 1;
+        }
+
         if (action == SeedAction.Exit)
         {
             return 0;
         }
 
-        var seedUserId = Guid.NewGuid();
-        var httpContextAccessor = new HttpContextAccessor();
-
-        using var tenantDb = CreateTenantDbContext(
-            tenantBuilder.ToString(),
-            qnaBuilder.ToString(),
-            seedUserId,
-            httpContextAccessor);
-
-        switch (action)
+        // Maintenance does not need a user workspace. Open only the contexts being reset.
+        var setup = new SeedSessionService(Guid.Empty, Guid.Empty);
+        if (action is SeedAction.CleanAllOnly or SeedAction.CleanQnAOnly or SeedAction.CleanBigDataOnly
+            or SeedAction.CleanPlanningOnly or SeedAction.CleanIntegrationsOnly or SeedAction.CleanTenantOnly)
         {
-            case SeedAction.SeedEssentialOnly:
-            {
-                var essentialSeed = EnsureEssentialData(tenantDb, tenantSeedRequest);
-                EnsureAllModuleSchemas(
-                    qnaBuilder.ToString(),
-                    directBuilder.ToString(),
-                    broadcastBuilder.ToString(),
-                    seedUserId,
-                    essentialSeed.TenantId,
-                    httpContextAccessor);
-                return 0;
-            }
-
-            case SeedAction.SeedRealistic:
-                return SeedRealistic(
-                    tenantDb,
-                    tenantSeedRequest,
-                    qnaBuilder.ToString(),
-                    directBuilder.ToString(),
-                    broadcastBuilder.ToString(),
-                    seedUserId,
-                    httpContextAccessor);
-
-            case SeedAction.CleanAndSeedRealistic:
-                cleanupService.CleanTenantDb(tenantDb);
-                return SeedRealistic(
-                    tenantDb,
-                    tenantSeedRequest,
-                    qnaBuilder.ToString(),
-                    directBuilder.ToString(),
-                    broadcastBuilder.ToString(),
-                    seedUserId,
-                    httpContextAccessor,
-                    cleanModuleDbs: true);
-
-            case SeedAction.SeedBigData:
-                return SeedBigData(
-                    tenantDb,
-                    tenantSeedRequest,
-                    qnaBuilder.ToString(),
-                    directBuilder.ToString(),
-                    broadcastBuilder.ToString(),
-                    seedUserId,
-                    httpContextAccessor,
-                    bigDataSettings);
-
-            case SeedAction.CleanBigDataOnly:
-                using (var qnaDb = CreateQnADbContext(
-                           qnaBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    ApplyBigDataCommandTimeout(qnaDb, bigDataSettings);
-                    cleanupService.CleanBigDataQnADb(qnaDb);
-                }
-
-                console.WriteLine("Seed Big Data rows cleaned from QnADb.");
-                return 0;
-
-            case SeedAction.CleanTenantOnly:
-                cleanupService.CleanTenantDb(tenantDb);
-                console.WriteLine("TenantDb cleaned.");
-                return 0;
-
-            case SeedAction.CleanQnAOnly:
-                using (var qnaDb = CreateQnADbContext(
-                           qnaBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    ApplyBigDataCommandTimeout(qnaDb, bigDataSettings);
-                    cleanupService.CleanQnADb(qnaDb);
-                }
-
-                console.WriteLine("QnADb cleaned.");
-                return 0;
-
-            case SeedAction.CleanAllOnly:
-                cleanupService.CleanTenantDb(tenantDb);
-                using (var qnaDb = CreateQnADbContext(
-                           qnaBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    ApplyBigDataCommandTimeout(qnaDb, bigDataSettings);
-                    cleanupService.CleanQnADb(qnaDb);
-                }
-                using (var directDb = CreateDirectDbContext(
-                           directBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    cleanupService.CleanDirectDb(directDb);
-                }
-                using (var broadcastDb = CreateBroadcastDbContext(
-                           broadcastBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    cleanupService.CleanBroadcastDb(broadcastDb);
-                }
-
-                console.WriteLine("TenantDb, QnADb, DirectDb, and BroadcastDb cleaned.");
-                return 0;
-
-            case SeedAction.CleanDirectOnly:
-                using (var directDb = CreateDirectDbContext(
-                           directBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    cleanupService.CleanDirectDb(directDb);
-                }
-
-                console.WriteLine("DirectDb cleaned.");
-                return 0;
-
-            case SeedAction.CleanBroadcastOnly:
-                using (var broadcastDb = CreateBroadcastDbContext(
-                           broadcastBuilder.ToString(),
-                           seedUserId,
-                           Guid.Empty,
-                           httpContextAccessor))
-                {
-                    cleanupService.CleanBroadcastDb(broadcastDb);
-                }
-
-                console.WriteLine("BroadcastDb cleaned.");
-                return 0;
-
-            case SeedAction.Exit:
-            default:
-                return 0;
-        }
-    }
-
-    private TenantDbContext CreateTenantDbContext(
-        string tenantConnectionString,
-        string qnaConnectionString,
-        Guid seedUserId,
-        IHttpContextAccessor httpContextAccessor)
-    {
-        var tenantSessionService = new SeedSessionService(seedUserId, Guid.Empty);
-        var dummyTenantProvider = new StaticTenantConnectionStringProvider(qnaConnectionString);
-
-        var tenantDb = dbContextFactory.CreateTenantDbContext(
-            tenantConnectionString,
-            configuration,
-            tenantSessionService,
-            dummyTenantProvider,
-            httpContextAccessor);
-
-        PostgresDatabaseProvisioner.EnsureDatabaseExists(tenantConnectionString);
-        tenantDb.Database.Migrate();
-
-        return tenantDb;
-    }
-
-    private QnADbContext CreateQnADbContext(
-        string qnaConnectionString,
-        Guid seedUserId,
-        Guid seedTenantId,
-        IHttpContextAccessor httpContextAccessor)
-    {
-        var qnaSessionService = new SeedSessionService(seedUserId, seedTenantId);
-        var qnaTenantProvider = new StaticTenantConnectionStringProvider(qnaConnectionString);
-
-        var qnaDb = dbContextFactory.CreateQnADbContext(
-            qnaConnectionString,
-            configuration,
-            qnaSessionService,
-            qnaTenantProvider,
-            httpContextAccessor);
-
-        PostgresDatabaseProvisioner.EnsureDatabaseExists(qnaConnectionString);
-        qnaDb.Database.Migrate();
-        qnaDb.TenantFiltersEnabled = false;
-        qnaDb.SoftDeleteFiltersEnabled = false;
-
-        return qnaDb;
-    }
-
-    private DirectDbContext CreateDirectDbContext(
-        string directConnectionString,
-        Guid seedUserId,
-        Guid seedTenantId,
-        IHttpContextAccessor httpContextAccessor)
-    {
-        var directSessionService = new SeedSessionService(seedUserId, seedTenantId);
-        var directTenantProvider = new StaticTenantConnectionStringProvider(directConnectionString);
-
-        var directDb = dbContextFactory.CreateDirectDbContext(
-            directConnectionString,
-            configuration,
-            directSessionService,
-            directTenantProvider,
-            httpContextAccessor);
-
-        PostgresDatabaseProvisioner.EnsureDatabaseExists(directConnectionString);
-        directDb.Database.Migrate();
-        directDb.TenantFiltersEnabled = false;
-        directDb.SoftDeleteFiltersEnabled = false;
-
-        return directDb;
-    }
-
-    private BroadcastDbContext CreateBroadcastDbContext(
-        string broadcastConnectionString,
-        Guid seedUserId,
-        Guid seedTenantId,
-        IHttpContextAccessor httpContextAccessor)
-    {
-        var broadcastSessionService = new SeedSessionService(seedUserId, seedTenantId);
-        var broadcastTenantProvider = new StaticTenantConnectionStringProvider(broadcastConnectionString);
-
-        var broadcastDb = dbContextFactory.CreateBroadcastDbContext(
-            broadcastConnectionString,
-            configuration,
-            broadcastSessionService,
-            broadcastTenantProvider,
-            httpContextAccessor);
-
-        PostgresDatabaseProvisioner.EnsureDatabaseExists(broadcastConnectionString);
-        broadcastDb.Database.Migrate();
-        broadcastDb.TenantFiltersEnabled = false;
-        broadcastDb.SoftDeleteFiltersEnabled = false;
-
-        return broadcastDb;
-    }
-
-    private void EnsureAllModuleSchemas(
-        string qnaConnectionString,
-        string directConnectionString,
-        string broadcastConnectionString,
-        Guid seedUserId,
-        Guid seedTenantId,
-        IHttpContextAccessor httpContextAccessor)
-    {
-        using var qnaDb = CreateQnADbContext(
-            qnaConnectionString,
-            seedUserId,
-            seedTenantId,
-            httpContextAccessor);
-
-        EnsureAuxiliaryModuleSchemas(
-            directConnectionString,
-            broadcastConnectionString,
-            seedUserId,
-            seedTenantId,
-            httpContextAccessor);
-
-        console.WriteLine("QnA, Direct, and Broadcast schemas ensured.");
-    }
-
-    private void EnsureAuxiliaryModuleSchemas(
-        string directConnectionString,
-        string broadcastConnectionString,
-        Guid seedUserId,
-        Guid seedTenantId,
-        IHttpContextAccessor httpContextAccessor,
-        bool cleanModuleDbs = false)
-    {
-        using (var directDb = CreateDirectDbContext(
-                   directConnectionString,
-                   seedUserId,
-                   seedTenantId,
-                   httpContextAccessor))
-        {
-            if (cleanModuleDbs)
-            {
-                cleanupService.CleanDirectDb(directDb);
-            }
-        }
-
-        using (var broadcastDb = CreateBroadcastDbContext(
-                   broadcastConnectionString,
-                   seedUserId,
-                   seedTenantId,
-                   httpContextAccessor))
-        {
-            if (cleanModuleDbs)
-            {
-                cleanupService.CleanBroadcastDb(broadcastDb);
-            }
-        }
-    }
-
-    private EssentialSeedResult EnsureEssentialData(TenantDbContext tenantDb, TenantSeedRequest tenantSeedRequest)
-    {
-        var essentialSeed = tenantSeeder.EnsureEssentialData(tenantDb, tenantSeedRequest, counts);
-        console.WriteLine("Essential seed complete.");
-        console.WriteLine("Tenant metadata ensured.");
-        console.WriteLine($"Seed tenant id: {essentialSeed.TenantId}");
-        return essentialSeed;
-    }
-
-    private int SeedRealistic(
-        TenantDbContext tenantDb,
-        TenantSeedRequest tenantSeedRequest,
-        string qnaConnectionString,
-        string directConnectionString,
-        string broadcastConnectionString,
-        Guid seedUserId,
-        IHttpContextAccessor httpContextAccessor,
-        bool cleanModuleDbs = false)
-    {
-        var essentialSeed = EnsureEssentialData(tenantDb, tenantSeedRequest);
-
-        EnsureAuxiliaryModuleSchemas(
-            directConnectionString,
-            broadcastConnectionString,
-            seedUserId,
-            essentialSeed.TenantId,
-            httpContextAccessor,
-            cleanModuleDbs);
-
-        using var qnaDb = CreateQnADbContext(
-            qnaConnectionString,
-            seedUserId,
-            essentialSeed.TenantId,
-            httpContextAccessor);
-
-        if (cleanModuleDbs)
-        {
-            cleanupService.CleanQnADb(qnaDb);
-        }
-
-        if (qnaSeeder.HasData(qnaDb) &&
-            !Confirm(console, "QnA database already has data. Append realistic seed data?"))
-        {
+            Clean(action.Value, settings, setup, bigDataSettings);
             return 0;
         }
 
-        qnaSeeder.Seed(qnaDb, essentialSeed.TenantId, counts);
-        console.WriteLine("Realistic QnA seed complete.");
+        using var tenant = dbContextFactory.CreateTenantDbContext(settings.TenantConnectionString, configuration, setup);
+        using var integrations = dbContextFactory.CreateIntegrationsDbContext(settings.TenantConnectionString, setup);
+        await tenant.Database.MigrateAsync();
+        await integrations.Database.MigrateAsync();
 
-        if (billingSeeder.HasBillingData(tenantDb, essentialSeed.TenantId) &&
+        // Publish routes only once all stores are ready. Existing workspaces keep their
+        // previous routes if provisioning the configured Planning or QnA target fails.
+        using var transaction = tenant.Database.BeginTransaction();
+        var replace = action == SeedAction.CleanAndSeedRealistic;
+        if (replace) cleanupService.CleanTenantDb(tenant);
+        var workspace = tenantSeeder.EnsureEssentialData(tenant, settings, counts);
+        var owner = new SeedSessionService(workspace.OwnerId, workspace.TenantId);
+        using var qna = dbContextFactory.CreateQnADbContext(settings.QnAConnectionString, owner);
+        using var planning = dbContextFactory.CreatePlanningDbContext(settings.PlanningConnectionString, owner);
+        await qna.Database.MigrateAsync();
+        await planning.Database.MigrateAsync();
+        if (replace)
+        {
+            cleanupService.CleanQnADb(qna);
+            cleanupService.CleanPlanningDb(planning);
+            cleanupService.CleanIntegrationsDb(integrations);
+        }
+
+        transaction.Commit();
+        console.WriteLine($"Essential seed complete. Workspace {workspace.TenantId}, owner {workspace.OwnerId}.");
+        console.WriteLine("Tenant, QnA, Planning and Integrations schemas ensured.");
+
+        if (action == SeedAction.SeedEssentialOnly) return 0;
+        if (action == SeedAction.SeedBigData)
+            return SeedBigData(qna, workspace.TenantId, bigDataSettings);
+
+        if (await PlanningSeedService.SeedIfEmpty(planning, workspace.TimeZone))
+            console.WriteLine("Planning samples created for the seed owner.");
+        else
+            console.WriteLine("Existing Planning data preserved.");
+        return SeedRealistic(tenant, qna, settings, workspace);
+    }
+
+    private void Clean(SeedAction action, SeedSettings settings, SeedSessionService session,
+        BigDataSeedSettings bigDataSettings)
+    {
+        if (action is SeedAction.CleanQnAOnly or SeedAction.CleanBigDataOnly or SeedAction.CleanAllOnly)
+        {
+            using var qna = dbContextFactory.CreateQnADbContext(settings.QnAConnectionString, session);
+            qna.Database.Migrate();
+            qna.Database.SetCommandTimeout(bigDataSettings.CommandTimeoutSeconds);
+            if (action == SeedAction.CleanBigDataOnly)
+                cleanupService.CleanBigDataQnADb(qna);
+            else
+                cleanupService.CleanQnADb(qna);
+        }
+        if (action is SeedAction.CleanPlanningOnly or SeedAction.CleanAllOnly)
+        {
+            using var planning = dbContextFactory.CreatePlanningDbContext(settings.PlanningConnectionString, session);
+            planning.Database.Migrate();
+            cleanupService.CleanPlanningDb(planning);
+        }
+        if (action is SeedAction.CleanIntegrationsOnly or SeedAction.CleanAllOnly)
+        {
+            using var integrations = dbContextFactory.CreateIntegrationsDbContext(settings.TenantConnectionString, session);
+            integrations.Database.Migrate();
+            cleanupService.CleanIntegrationsDb(integrations);
+        }
+        if (action is SeedAction.CleanTenantOnly or SeedAction.CleanAllOnly)
+        {
+            using var tenant = dbContextFactory.CreateTenantDbContext(settings.TenantConnectionString, configuration, session);
+            tenant.Database.Migrate();
+            cleanupService.CleanTenantDb(tenant);
+        }
+        console.WriteLine("Selected data cleared.");
+    }
+
+    private int SeedRealistic(TenantDbContext tenantDb, QnADbContext qnaDb, SeedSettings settings, EssentialSeedResult workspace)
+    {
+        if (!qnaSeeder.HasData(qnaDb) ||
+            Confirm(console, "QnA database already has data. Append realistic seed data?"))
+        {
+            qnaSeeder.Seed(qnaDb, workspace.TenantId, counts);
+            console.WriteLine("Realistic QnA seed complete.");
+        }
+
+        if (billingSeeder.HasBillingData(tenantDb, workspace.TenantId) &&
             !Confirm(console, "Billing seed data already exists. Re-seed billing scenarios?"))
         {
             return 0;
         }
 
-        billingSeeder.SeedBillingData(tenantDb, essentialSeed.TenantId, tenantSeedRequest.QnAConnectionString);
+        billingSeeder.SeedBillingData(tenantDb, workspace, settings.QnAConnectionString);
         console.WriteLine("Billing seed data seeded for tenant-001 plus 5 demo billing scenarios.");
         return 0;
     }
 
-    private int SeedBigData(
-        TenantDbContext tenantDb,
-        TenantSeedRequest tenantSeedRequest,
-        string qnaConnectionString,
-        string directConnectionString,
-        string broadcastConnectionString,
-        Guid seedUserId,
-        IHttpContextAccessor httpContextAccessor,
-        BigDataSeedSettings bigDataSettings)
+    private int SeedBigData(QnADbContext qnaDb, Guid tenantId, BigDataSeedSettings bigDataSettings)
     {
-        var essentialSeed = EnsureEssentialData(tenantDb, tenantSeedRequest);
-
-        EnsureAuxiliaryModuleSchemas(
-            directConnectionString,
-            broadcastConnectionString,
-            seedUserId,
-            essentialSeed.TenantId,
-            httpContextAccessor);
-
-        using var qnaDb = CreateQnADbContext(
-            qnaConnectionString,
-            seedUserId,
-            essentialSeed.TenantId,
-            httpContextAccessor);
-        ApplyBigDataCommandTimeout(qnaDb, bigDataSettings);
-
+        qnaDb.Database.SetCommandTimeout(bigDataSettings.CommandTimeoutSeconds);
         if (bigDataSeeder.HasData(qnaDb))
         {
             if (!Confirm(console, "Seed Big Data already exists. Clean and re-seed it?"))
@@ -457,18 +158,14 @@ public sealed class SeedRunner(
 
         console.WriteLine(
             $"Seeding Big Data: {bigDataSettings.QuestionCount:N0} questions, {bigDataSettings.AnswerCount:N0} answers, {bigDataSettings.ActivityCount:N0} interactions, about {bigDataSettings.EstimatedRowCount:N0} total rows.");
-        bigDataSeeder.Seed(qnaDb, essentialSeed.TenantId, bigDataSettings);
+        bigDataSeeder.Seed(qnaDb, tenantId, bigDataSettings);
         console.WriteLine("Seed Big Data complete.");
         return 0;
     }
 
-    private static void ApplyBigDataCommandTimeout(QnADbContext qnaDb, BigDataSeedSettings bigDataSettings)
+    private static string FormatConnectionInfo(string connectionString)
     {
-        qnaDb.Database.SetCommandTimeout(bigDataSettings.CommandTimeoutSeconds);
-    }
-
-    private static string FormatConnectionInfo(NpgsqlConnectionStringBuilder builder)
-    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
         return $"Host={builder.Host};Port={builder.Port};Database={builder.Database};Username={builder.Username}";
     }
 
@@ -480,36 +177,29 @@ public sealed class SeedRunner(
                string.Equals(input, "yes", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static SeedAction PromptAction(IConsoleAdapter console)
+    private static SeedAction? PromptAction(IConsoleAdapter console)
     {
+        (SeedAction Action, string Label)[] menu =
+        [
+            (SeedAction.Exit, "Exit"),
+            (SeedAction.SeedRealistic, "Seed QnA, Planning and billing samples"),
+            (SeedAction.SeedEssentialOnly, "Seed essential tenant data, module routes and schemas"),
+            (SeedAction.SeedBigData, "Seed QnA performance data"),
+            (SeedAction.CleanAndSeedRealistic, "Clear all data and seed QnA, Planning and billing samples"),
+            (SeedAction.CleanBigDataOnly, "Clear QnA performance data only"),
+            (SeedAction.CleanTenantOnly, "Clear Tenant data only"),
+            (SeedAction.CleanQnAOnly, "Clear QnA data only"),
+            (SeedAction.CleanAllOnly, "Clear Tenant, QnA, Planning and Integrations data"),
+            (SeedAction.CleanPlanningOnly, "Clear Planning data only"),
+            (SeedAction.CleanIntegrationsOnly, "Clear Integrations data only")
+        ];
         console.WriteLine("Select action:");
-        console.WriteLine("1) Seed Realistic QnA data (default)");
-        console.WriteLine("2) Seed essential data (tenant metadata + module connections)");
-        console.WriteLine("3) Seed Big Data (performance)");
-        console.WriteLine("4) Clean databases and seed essential + realistic QnA data");
-        console.WriteLine("5) Clean Seed Big Data only");
-        console.WriteLine("6) Clean TenantDb only");
-        console.WriteLine("7) Clean QnADb only");
-        console.WriteLine("8) Clean TenantDb + QnADb + DirectDb + BroadcastDb");
-        console.WriteLine("9) Clean DirectDb only");
-        console.WriteLine("10) Clean BroadcastDb only");
-        console.WriteLine("0) Exit");
+        for (var i = 0; i < menu.Length; i++)
+            console.WriteLine($"{i}) {menu[i].Label}");
         console.Write("Choice: ");
-        var input = console.ReadLine();
-        return input switch
-        {
-            "2" => SeedAction.SeedEssentialOnly,
-            "3" => SeedAction.SeedBigData,
-            "4" => SeedAction.CleanAndSeedRealistic,
-            "5" => SeedAction.CleanBigDataOnly,
-            "6" => SeedAction.CleanTenantOnly,
-            "7" => SeedAction.CleanQnAOnly,
-            "8" => SeedAction.CleanAllOnly,
-            "9" => SeedAction.CleanDirectOnly,
-            "10" => SeedAction.CleanBroadcastOnly,
-            "0" => SeedAction.Exit,
-            _ => SeedAction.SeedRealistic
-        };
+        return int.TryParse(console.ReadLine(), out var choice) && choice >= 0 && choice < menu.Length
+            ? menu[choice].Action
+            : null;
     }
 
     private enum SeedAction
@@ -522,8 +212,8 @@ public sealed class SeedRunner(
         CleanTenantOnly = 26,
         CleanQnAOnly = 31,
         CleanAllOnly = 36,
-        CleanDirectOnly = 41,
-        CleanBroadcastOnly = 46,
+        CleanPlanningOnly = 41,
+        CleanIntegrationsOnly = 46,
         Exit = 51
     }
 }

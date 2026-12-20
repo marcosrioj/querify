@@ -12,6 +12,7 @@ public sealed class BillingWebhookInboxConfiguration : BaseConfiguration<Billing
         base.Configure(builder);
 
         builder.ToTable("BillingWebhookInboxes");
+        builder.HasIndex(entry => entry.TenantId).HasDatabaseName("IX_BillingWebhookInbox_TenantId");
 
         builder.Property(entry => entry.TenantId);
 

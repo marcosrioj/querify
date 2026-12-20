@@ -1,6 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Caching.Memory;
-using Querify.QnA.Portal.Business.Source.Queries.InspectExternalUrl;
+using Querify.QnA.Portal.Business.Source.Infrastructure;
 using Xunit;
 
 namespace Querify.QnA.Portal.Test.IntegrationTests.Tests.Source;

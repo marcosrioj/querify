@@ -1,6 +1,5 @@
 using Querify.Common.EntityFramework.Tenant.Entities;
 using Querify.Common.EntityFramework.Tenant.Enums;
-using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Tenant.Worker.Business.Email.Commands.ProcessEmailOutboxBatch;
 using Querify.Tenant.Worker.Business.Email.Options;
 using Querify.Tenant.Worker.Test.IntegrationTests.Helpers;
@@ -14,6 +13,7 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
 {
     private static EmailProcessingOptions DefaultOptions => new()
     {
+        PlanningRemindersEnabled = true,
         BatchSize = 10,
         LeaseDurationSeconds = 120,
         FailureBackoffSeconds = 60,
@@ -36,9 +36,12 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
         DateTime? nextAttemptDateUtc = null,
         DateTime? lockedUntilDateUtc = null)
     {
+        var member = TestContext.AddMember(dbContext);
         var item = new EmailOutbox
         {
-            RecipientEmail = $"test_{Guid.NewGuid():N}@example.test",
+            TenantUserId = member.Id,
+            ExpiresDateUtc = DateTime.UtcNow.AddHours(1),
+            RecipientEmail = member.User.Email,
             Subject = "Test email",
             HtmlBody = "<p>Test</p>",
             Status = ControlPlaneMessageStatus.Pending,
@@ -51,8 +54,6 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
         return item;
     }
 
-    // SendEmailOutboxCommandHandler always throws ApiErrorException (no provider implemented).
-    // The processor catches it and schedules a retry, so there is no "success" path in the current codebase.
 
     [Fact]
     public async Task PendingItem_HandlerThrows_MarkedPendingWithRetryScheduled()
@@ -60,9 +61,8 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
         using var context = TestContext.Create();
         var seeded = await SeedPendingItemAsync(context.DbContext);
 
-        // The real handler throws; the fake mediator simulates that.
         var mediator = new FakeMediator();
-        mediator.EnqueueException(new ApiErrorException("No email provider is implemented yet."));
+        mediator.EnqueueException(new TimeoutException("SMTP timeout"));
         var handler = CreateHandler(context.DbContext, mediator);
 
         var processedAny = await handler.Handle(new ProcessEmailOutboxBatchCommand(), CancellationToken.None);
@@ -85,6 +85,7 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
         using var context = TestContext.Create();
         var options = new EmailProcessingOptions
         {
+            PlanningRemindersEnabled = true,
             BatchSize = DefaultOptions.BatchSize,
             LeaseDurationSeconds = DefaultOptions.LeaseDurationSeconds,
             FailureBackoffSeconds = DefaultOptions.FailureBackoffSeconds,
@@ -93,7 +94,7 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
         var seeded = await SeedPendingItemAsync(context.DbContext, attemptCount: 2);
 
         var mediator = new FakeMediator();
-        mediator.EnqueueException(new ApiErrorException("No email provider is implemented yet."));
+        mediator.EnqueueException(new TimeoutException("SMTP timeout"));
         var handler = CreateHandler(context.DbContext, mediator, options);
 
         await handler.Handle(new ProcessEmailOutboxBatchCommand(), CancellationToken.None);
@@ -143,7 +144,6 @@ public class ProcessEmailOutboxBatchCommandHandlerTests
         using var context = TestContext.Create();
         var seeded = await SeedPendingItemAsync(context.DbContext);
 
-        // FakeMediator does NOT throw → simulates a future successful provider
         var mediator = new FakeMediator();
         var handler = CreateHandler(context.DbContext, mediator);
 

@@ -1,139 +1,67 @@
-using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.EntityFramework.Core;
-using Querify.Broadcast.Common.Persistence.BroadcastDb.DbContext;
-using Querify.Direct.Common.Persistence.DirectDb.DbContext;
-using Querify.QnA.Common.Persistence.QnADb.DbContext;
-using Querify.Tools.Migration.Services;
-using Querify.Models.Common.Enums;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
+using Querify.Common.EntityFramework.Tenant;
+using Querify.Models.Common.Enums;
+using Querify.Tools.Migration.Factories;
 
 namespace Querify.Tools.Migration.Runners;
 
 internal static class TenantMigrationUpdater
 {
-    public static void ApplyAll(IConfiguration configuration, string tenantDbConnectionString, ModuleEnum module)
+    public static void ApplyAll(IConfiguration configuration, ModuleEnum module)
     {
-        var sessionService = new MigrationsSessionService();
-        var tenantConnectionProvider = new NoopTenantConnectionStringProvider();
-        var httpContextAccessor = new HttpContextAccessor();
+        var targets = GetTargets(configuration, module);
+        Console.WriteLine($"Applying migrations for {module} ({targets.Count} database(s))...");
 
-        using var tenantDbContext = new TenantDbContext(
-            new DbContextOptionsBuilder<TenantDbContext>()
-                .UseNpgsql(tenantDbConnectionString)
-                .Options,
-            sessionService,
-            configuration,
-            tenantConnectionProvider,
-            httpContextAccessor);
-
-        var tenantConnectionStrings = tenantDbContext.Tenants
-            .AsNoTracking()
-            .Where(item => item.Module == module)
-            .Select(item => item.ConnectionString)
-            .ToList()
-            .Concat(
-                tenantDbContext.TenantConnections
-                    .AsNoTracking()
-                    .Where(item => item.Module == module && item.IsCurrent)
-                    .Select(item => item.ConnectionString)
-                    .ToList())
-            .ToList();
-
-        if (tenantConnectionStrings.Count == 0)
+        for (var index = 0; index < targets.Count; index++)
         {
-            Console.WriteLine($"No tenant metadata found for {module}.");
-            return;
-        }
+            var connection = targets[index].ConnectionString;
+            Console.WriteLine($"[{index + 1}/{targets.Count}] Updating {module} database...");
+            using DbContext context = module switch
+            {
+                ModuleEnum.Tenant => TenantDbContextFactory.Create(connection, configuration),
+                ModuleEnum.Integrations => IntegrationsDbContextFactory.Create(connection),
+                ModuleEnum.QnA => QnADbContextFactory.Create(connection),
+                ModuleEnum.Planning => PlanningDbContextFactory.Create(connection),
+                _ => throw new InvalidOperationException($"Database update is not supported for {module}.")
+            };
 
-        var uniqueConnections = tenantConnectionStrings
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Select(value => value.Trim())
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        if (uniqueConnections.Count == 0)
-        {
-            Console.WriteLine($"No valid connection strings found for {module}.");
-            return;
-        }
-
-        Console.WriteLine($"Applying migrations for {module} ({uniqueConnections.Count} database(s))...");
-
-        var index = 1;
-        foreach (var connectionString in uniqueConnections)
-        {
-            Console.WriteLine($"[{index}/{uniqueConnections.Count}] Updating tenant database...");
-            ApplyMigration(module, connectionString, sessionService, configuration, tenantConnectionProvider, httpContextAccessor);
-            index++;
+            context.Database.Migrate();
         }
 
         Console.WriteLine("Database update completed.");
     }
 
-    private static void ApplyMigration(
-        ModuleEnum module,
-        string connectionString,
-        MigrationsSessionService sessionService,
-        IConfiguration configuration,
-        NoopTenantConnectionStringProvider tenantConnectionProvider,
-        IHttpContextAccessor httpContextAccessor)
+    private static IReadOnlyList<NpgsqlConnectionStringBuilder> GetTargets(IConfiguration configuration, ModuleEnum module)
     {
-        PostgresDatabaseProvisioner.EnsureDatabaseExists(connectionString);
+        var controlPlane = PostgresConnections.Read(configuration, "TenantDb");
+        if (module is ModuleEnum.Tenant or ModuleEnum.Integrations)
+            return [controlPlane];
 
-        switch (module)
-        {
-            case ModuleEnum.QnA:
-            {
-                var options = new DbContextOptionsBuilder<QnADbContext>()
-                    .UseNpgsql(connectionString)
-                    .Options;
+        using var tenants = TenantDbContextFactory.Create(controlPlane.ConnectionString, configuration);
+        var targets = WorkspaceRoutes(tenants, module)
+            .AsEnumerable()
+            .Select(value => PostgresConnections.Parse(value, $"{module} workspace route"))
+            .DistinctBy(route => (route.Host, route.Port, route.Database, route.SearchPath))
+            .ToList();
 
-                using var dbContext = new QnADbContext(
-                    options,
-                    sessionService,
-                    configuration,
-                    tenantConnectionProvider,
-                    httpContextAccessor);
+        if (targets.Count == 0)
+            throw new InvalidOperationException($"No configured database for {module}.");
 
-                dbContext.Database.Migrate();
-                break;
-            }
-            case ModuleEnum.Direct:
-            {
-                var options = new DbContextOptionsBuilder<DirectDbContext>()
-                    .UseNpgsql(connectionString)
-                    .Options;
+        return targets;
+    }
 
-                using var dbContext = new DirectDbContext(
-                    options,
-                    sessionService,
-                    configuration,
-                    tenantConnectionProvider,
-                    httpContextAccessor);
+    internal static IQueryable<string> WorkspaceRoutes(TenantDbContext tenants, ModuleEnum module)
+    {
+        var current = tenants.TenantConnections
+            .Where(connection => connection.Module == module && connection.IsCurrent)
+            .Select(connection => connection.ConnectionString);
+        var primary = tenants.Tenants
+            .Where(tenant => tenant.Module == module)
+            .Select(tenant => tenant.ConnectionString);
 
-                dbContext.Database.Migrate();
-                break;
-            }
-            case ModuleEnum.Broadcast:
-            {
-                var options = new DbContextOptionsBuilder<BroadcastDbContext>()
-                    .UseNpgsql(connectionString)
-                    .Options;
-
-                using var dbContext = new BroadcastDbContext(
-                    options,
-                    sessionService,
-                    configuration,
-                    tenantConnectionProvider,
-                    httpContextAccessor);
-
-                dbContext.Database.Migrate();
-                break;
-            }
-            default:
-                throw new InvalidOperationException($"Database update is not supported for {module}.");
-        }
+        return current.Concat(primary);
     }
 }

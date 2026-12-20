@@ -1,14 +1,16 @@
-import { RouteObject } from "react-router-dom";
-import { McpPage } from "@/domains/mcp/mcp-page";
+import type { RouteObject } from "react-router-dom";
+import { WorkspaceBoundary } from "@/domains/modules/workspace-boundary";
 
 export const McpRoutes: RouteObject[] = [
   {
     path: "mcp",
-    element: <McpPage />,
-    handle: {
-      title: "MCP",
-      breadcrumb: "MCP",
-      navKey: "mcp",
-    },
+    Component: WorkspaceBoundary,
+    children: [
+      {
+        index: true,
+        handle: { navKey: "mcp", title: "MCP" },
+        lazy: async () => ({ Component: (await import("./mcp-page")).McpPage }),
+      },
+    ],
   },
 ];

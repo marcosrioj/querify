@@ -1,10 +1,9 @@
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Broadcast.Common.Persistence.BroadcastDb.DbContext;
-using Querify.Direct.Common.Persistence.DirectDb.DbContext;
+using Querify.Integrations.Common.Persistence.IntegrationsDb.DbContext;
+using Querify.Planning.Common.Persistence.PlanningDb.DbContext;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using Querify.Tools.Seed.Abstractions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -15,9 +14,7 @@ public sealed class DbContextFactory : IDbContextFactory
     public TenantDbContext CreateTenantDbContext(
         string connectionString,
         IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor)
+        ISessionService sessionService)
     {
         var options = new DbContextOptionsBuilder<TenantDbContext>()
             .UseNpgsql(connectionString)
@@ -26,17 +23,12 @@ public sealed class DbContextFactory : IDbContextFactory
         return new TenantDbContext(
             options,
             sessionService,
-            configuration,
-            tenantConnectionStringProvider,
-            httpContextAccessor);
+            configuration);
     }
 
     public QnADbContext CreateQnADbContext(
         string connectionString,
-        IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor)
+        ISessionService sessionService)
     {
         var options = new DbContextOptionsBuilder<QnADbContext>()
             .UseNpgsql(connectionString)
@@ -44,47 +36,30 @@ public sealed class DbContextFactory : IDbContextFactory
 
         return new QnADbContext(
             options,
-            sessionService,
-            configuration,
-            tenantConnectionStringProvider,
-            httpContextAccessor);
+            sessionService);
     }
 
-    public DirectDbContext CreateDirectDbContext(
+    public PlanningDbContext CreatePlanningDbContext(
         string connectionString,
-        IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor)
+        ISessionService sessionService)
     {
-        var options = new DbContextOptionsBuilder<DirectDbContext>()
-            .UseNpgsql(connectionString)
+        var options = new DbContextOptionsBuilder<PlanningDbContext>()
+            .UseNpgsql(connectionString, PlanningDbContext.ConfigurePostgres)
             .Options;
 
-        return new DirectDbContext(
+        return new PlanningDbContext(
             options,
-            sessionService,
-            configuration,
-            tenantConnectionStringProvider,
-            httpContextAccessor);
+            sessionService);
     }
 
-    public BroadcastDbContext CreateBroadcastDbContext(
+    public IntegrationsDbContext CreateIntegrationsDbContext(
         string connectionString,
-        IConfiguration configuration,
-        ISessionService sessionService,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor)
+        ISessionService sessionService)
     {
-        var options = new DbContextOptionsBuilder<BroadcastDbContext>()
-            .UseNpgsql(connectionString)
+        var options = new DbContextOptionsBuilder<IntegrationsDbContext>()
+            .UseNpgsql(connectionString, IntegrationsDbContext.ConfigurePostgres)
             .Options;
 
-        return new BroadcastDbContext(
-            options,
-            sessionService,
-            configuration,
-            tenantConnectionStringProvider,
-            httpContextAccessor);
+        return new IntegrationsDbContext(options, sessionService);
     }
 }

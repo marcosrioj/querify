@@ -135,11 +135,10 @@ public class SpaceCommandQueryTests
         Assert.True(await context.DbContext.Questions.AnyAsync(entity => entity.Id == otherQuestion.Id));
         Assert.True(await context.DbContext.Answers.AnyAsync(entity => entity.Id == otherAnswer.Id));
 
-        context.DbContext.SoftDeleteFiltersEnabled = false;
-        var deletedQuestion = await context.DbContext.Questions.SingleAsync(entity => entity.Id == question.Id);
-        var deletedAnswer = await context.DbContext.Answers.SingleAsync(entity => entity.Id == answer.Id);
-        var retainedQuestion = await context.DbContext.Questions.SingleAsync(entity => entity.Id == otherQuestion.Id);
-        var retainedAnswer = await context.DbContext.Answers.SingleAsync(entity => entity.Id == otherAnswer.Id);
+        var deletedQuestion = await context.DbContext.Questions.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(entity => entity.Id == question.Id);
+        var deletedAnswer = await context.DbContext.Answers.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(entity => entity.Id == answer.Id);
+        var retainedQuestion = await context.DbContext.Questions.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(entity => entity.Id == otherQuestion.Id);
+        var retainedAnswer = await context.DbContext.Answers.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(entity => entity.Id == otherAnswer.Id);
 
         Assert.True(deletedQuestion.IsDeleted);
         Assert.True(deletedAnswer.IsDeleted);

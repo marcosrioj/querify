@@ -17,7 +17,7 @@ These guides apply across the entire repository, regardless of whether the work 
 
 Documents for understanding what the product does, why each module exists, and where behavioral ownership lives. Read this before making decisions about which module should own a new behavior.
 
-- [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) — module split (Tenant, QnA, Direct, Broadcast, Trust), value proposition, ownership rules, cross-module handoff model, and 20 business flow scenarios.
+- [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) — module split (Tenant, QnA, Planning, Integrations), value proposition, ownership rules, cross-module handoff model, and business flows.
 
 > This document is written in Portuguese (pt-BR). It describes the product domain, not the technical implementation.
 
@@ -34,17 +34,15 @@ Technical reference for how the .NET backend is organized, which patterns are ma
 - [`backend/architecture/repository-rules.md`](backend/architecture/repository-rules.md) — non-negotiable architecture guardrails and review checklist enforced by the architecture compliance suite.
 - [`backend/architecture/solution-cqrs-write-rules.md`](backend/architecture/solution-cqrs-write-rules.md) — mandatory CQRS write-side rules and module physical-boundary constraints. See `repository-rules.md` for the extended companion.
 - [`backend/architecture/qna-domain-boundary.md`](backend/architecture/qna-domain-boundary.md) — QnA domain project ownership for entities, business rules, and the migration process.
-- [`backend/architecture/querify-tenant-worker.md`](backend/architecture/querify-tenant-worker.md) — worker host responsibilities, billing/email processing model, sample data, and control-plane constraints.
+- [`backend/architecture/querify-tenant-worker.md`](backend/architecture/querify-tenant-worker.md) — Tenant and QnA workers, billing, reminders, upload verification and configuration.
 
 ### Tools
 
-Operational guides for running, seeding, migrating, and releasing the backend.
+Operational guides for running, seeding and migrating the backend.
 
 - [`backend/tools/local-development.md`](backend/tools/local-development.md) — local runtime model, Docker infrastructure, base/backend/frontend container flows, and troubleshooting.
 - [`backend/tools/seed-tool.md`](backend/tools/seed-tool.md) — tenant and module seed workflow, menu options, and sample-data behavior.
 - [`backend/tools/migration-tool.md`](backend/tools/migration-tool.md) — tenant-aware module migration workflow for supported module databases.
-- [`backend/tools/hangfire-qna-db.md`](backend/tools/hangfire-qna-db.md) — QnA worker Hangfire persistence boundary and direct `dotnet ef` commands.
-- [`backend/tools/release-artifacts.md`](backend/tools/release-artifacts.md) — where to keep release plans, rollout checklists, and evidence packages.
 
 ### Testing
 
@@ -76,20 +74,8 @@ Technical reference for how `apps/portal` is organized, what it consumes from th
 
 ## Integrations
 
-- [`integrations/mcp-server.md`](integrations/mcp-server.md) — native .NET 10 MCP Stage 2 runbook, available QnA/Search/Tenant tools, prompts, tenant context, and stdio client connection configs.
-
----
-
-## Future work
-
-Design documents for features that are planned but not yet built. See [`future/README.md`](future/README.md)
-for how this folder works and when documents move out of it.
-
-### Integrations (future)
-
-- [`future/integrations/mcp.md`](future/integrations/mcp.md) — staged architecture for `Querify.Mcp.Server`: Stage 1 native .NET MCP, Stage 2 QnA search, and future Source Generation, Direct, Broadcast, Trust, hosted transport, and entitlement rollout.
-- [`future/integrations/mcp-dotnet-mvp-implementation-prompt.md`](future/integrations/mcp-dotnet-mvp-implementation-prompt.md) — quality-first implementation prompt for the native .NET MCP MVP, CQRS-backed QnA/Tenant tools, staged future modules, and the Portal MCP workspace area.
-- [`future/integrations/mcp-source-to-qna.md`](future/integrations/mcp-source-to-qna.md) — deep-dive on the `qna_import_source` tool and `GenerateQnAFromSourceCommand`: AI generation logic, Anthropic SDK, atomic batch creation, and pipeline-specific gaps.
+- [MCP server](integrations/mcp-server.md) — HTTP and OAuth setup, tool permissions and tenant selection.
+- [Gmail and OpenAI](integrations/gmail-openai.md) — provider setup, scoped credentials, Gmail push and classification.
 
 ---
 

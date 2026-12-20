@@ -4,7 +4,6 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-        <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     </PropertyGroup>
 
     <ItemGroup>
@@ -12,24 +11,14 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.1">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-    </ItemGroup>
-
-    <ItemGroup>
         <ProjectReference Include="..\Querify.Common.EntityFramework.Tenant\Querify.Common.EntityFramework.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Core\Querify.Common.Infrastructure.Core.csproj"/>
-        <ProjectReference Include="..\Querify.Common.Infrastructure.Hangfire\Querify.Common.Infrastructure.Hangfire.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.MassTransit\Querify.Common.Infrastructure.MassTransit.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Storage\Querify.Common.Infrastructure.Storage.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Telemetry\Querify.Common.Infrastructure.Telemetry.csproj"/>
         <ProjectReference Include="..\Querify.Models.QnA\Querify.Models.QnA.csproj"/>
-        <ProjectReference Include="..\Querify.QnA.Common.Persistence.HangfireQnaDb\Querify.QnA.Common.Persistence.HangfireQnaDb.csproj"/>
         <ProjectReference Include="..\Querify.QnA.Common.Persistence.QnADb\Querify.QnA.Common.Persistence.QnADb.csproj"/>
         <ProjectReference Include="..\Querify.QnA.Worker.Business.Source\Querify.QnA.Worker.Business.Source.csproj"/>
-        <ProjectReference Include="..\Querify.QnA.Worker.Business.SourceGeneration\Querify.QnA.Worker.Business.SourceGeneration.csproj"/>
     </ItemGroup>
 
 </Project>

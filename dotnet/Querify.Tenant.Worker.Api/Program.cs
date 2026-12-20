@@ -25,7 +25,6 @@ public class Program
             })
             .ConfigureServices((context, services) =>
             {
-                services.AddHttpContextAccessor();
                 services.AddScoped<ISessionService, TenantWorkerSessionService>();
                 services.AddTenantDb(context.Configuration.GetConnectionString("TenantDb"));
                 services.AddTelemetry(

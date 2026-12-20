@@ -1,0 +1,286 @@
+using System.Collections.Frozen;
+using System.Net.Mail;
+using System.Text;
+using System.Text.RegularExpressions;
+using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
+using Querify.Models.Integrations.Constants;
+using Querify.Models.Integrations.Dtos.Mail;
+using Microsoft.AspNetCore.StaticFiles;
+
+namespace Querify.Integrations.Portal.Business.Mail.BusinessRules;
+
+internal static partial class MailRules
+{
+    public const int MaxRecipients = 50;
+    public const int MaxSubject = 250;
+    public const int MaxBody = 16_000;
+    public const int MaxFileName = 200;
+
+    // Gmail refuses these types. See https://support.google.com/mail/answer/6590.
+    private static readonly FrozenSet<string> Blocked = new[]
+    {
+        ".ade",
+        ".adp",
+        ".apk",
+        ".appx",
+        ".appxbundle",
+        ".bat",
+        ".cab",
+        ".chm",
+        ".cmd",
+        ".com",
+        ".cpl",
+        ".diagcab",
+        ".diagcfg",
+        ".diagpkg",
+        ".dll",
+        ".dmg",
+        ".ex",
+        ".ex_",
+        ".exe",
+        ".hta",
+        ".img",
+        ".ins",
+        ".iso",
+        ".isp",
+        ".jar",
+        ".jnlp",
+        ".js",
+        ".jse",
+        ".lib",
+        ".lnk",
+        ".mde",
+        ".mjs",
+        ".msc",
+        ".msi",
+        ".msix",
+        ".msixbundle",
+        ".msp",
+        ".mst",
+        ".nsh",
+        ".pif",
+        ".ps1",
+        ".scr",
+        ".sct",
+        ".shb",
+        ".sys",
+        ".vb",
+        ".vbe",
+        ".vbs",
+        ".vhd",
+        ".vxd",
+        ".wsc",
+        ".wsf",
+        ".wsh",
+        ".xll",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly FileExtensionContentTypeProvider Types = new();
+
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9!#$&^_.+-]{0,62}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\z")]
+    private static partial Regex MediaType();
+
+    [GeneratedRegex(@"\Aprojects/[a-z][a-z0-9-]{4,28}[a-z0-9]/topics/[A-Za-z][A-Za-z0-9._~%+-]{2,254}\z")]
+    private static partial Regex Topic();
+
+    [GeneratedRegex(
+        @"\Aprojects/[a-z][a-z0-9-]{4,28}[a-z0-9]/subscriptions/[A-Za-z][A-Za-z0-9._~%+-]{2,254}\z"
+    )]
+    private static partial Regex Subscription();
+
+    [GeneratedRegex(@"\A[a-z0-9][a-z0-9.-]{0,99}@[a-z0-9][a-z0-9.-]{0,99}\.gserviceaccount\.com\z")]
+    private static partial Regex ServiceAccount();
+
+    public sealed record Message(
+        string[] To,
+        string[] Cc,
+        string[] Bcc,
+        string Subject,
+        string Body,
+        Attachment[] Attachments
+    );
+
+    // Text marks content supplied as UTF-8 text, which is labelled with its charset.
+    public sealed record Attachment(string FileName, string ContentType, byte[] Data, bool Text);
+
+    public static Message Validate(MailSendRequestDto request)
+    {
+        var to = Addresses(request.To);
+        var cc = Addresses(request.Cc ?? []);
+        var bcc = Addresses(request.Bcc ?? []);
+        var subject = request.Subject?.Trim() ?? "";
+        if (
+            to.Length == 0
+            || !Distinct(to, cc, bcc)
+            || subject.Length is 0 or > MaxSubject
+            || subject.Any(char.IsControl)
+            || !ValidBody(request.Body)
+        )
+        {
+            throw Invalid();
+        }
+        Link(request.ListId, request.TaskId, request.EventId);
+        return new Message(to, cc, bcc, subject, request.Body, Attachments(request.Attachments));
+    }
+
+    // At most 50 recipients in total and none repeated across To, Cc and Bcc.
+    internal static bool Distinct(params string[][] groups)
+    {
+        var all = groups.SelectMany(group => group).ToArray();
+        return all.Length <= MaxRecipients
+            && all.Distinct(StringComparer.OrdinalIgnoreCase).Count() == all.Length;
+    }
+
+    internal static bool ValidBody(string? body) => body is { Length: <= MaxBody } && !body.Contains('\0');
+
+    // Either listId with taskId, or eventId, or neither.
+    internal static void Link(string? listId, string? taskId, string? eventId)
+    {
+        var task = listId != null || taskId != null;
+        if (
+            task && (string.IsNullOrEmpty(listId) || string.IsNullOrEmpty(taskId))
+            || task && eventId != null
+            || eventId is { Length: 0 }
+        )
+        {
+            throw Invalid();
+        }
+    }
+
+    internal static Attachment[] Attachments(MailAttachmentDto[]? values)
+    {
+        if (values == null)
+        {
+            return [];
+        }
+        if (values.Length > MailLimits.MaxAttachments)
+        {
+            throw InvalidAttachment();
+        }
+        var result = new List<Attachment>();
+        long total = 0;
+        foreach (var value in values)
+        {
+            var name = value?.FileName?.Trim() ?? "";
+            // Quotes, slashes and control characters could escape a MIME parameter or imply a path.
+            // A trailing dot would hide the real extension from the check below.
+            if (
+                value == null
+                || name.Length is 0 or > MaxFileName
+                || name.Any(c => char.IsControl(c) || c is '/' or '\\' or '"')
+                || name.EndsWith('.')
+                || value.Text != null == (value.Base64 != null)
+            )
+            {
+                throw InvalidAttachment();
+            }
+            if (Blocked.Contains(Path.GetExtension(name)))
+            {
+                throw new ApiErrorException("blocked_mail_attachment", 422);
+            }
+            if (value.Text?.Contains('\0') == true)
+            {
+                throw InvalidAttachment();
+            }
+            // Estimate first so that an oversized file is never decoded. Padding makes base64 at most two bytes shorter.
+            var estimate =
+                value.Text != null
+                    ? Encoding.UTF8.GetByteCount(value.Text)
+                    : value.Base64!.Count(c => !char.IsWhiteSpace(c)) / 4L * 3 - 2;
+            if (total + estimate > MailLimits.MaxAttachmentBytes)
+            {
+                throw TooLarge();
+            }
+            var data = value.Text != null ? Encoding.UTF8.GetBytes(value.Text) : Decode(value.Base64!);
+            total += data.Length;
+            if (total > MailLimits.MaxAttachmentBytes)
+            {
+                throw TooLarge();
+            }
+            var type = value.ContentType?.Trim().ToLowerInvariant()
+                ?? (
+                    Types.TryGetContentType(name, out var found) ? found
+                    : value.Text != null ? "text/plain"
+                    : "application/octet-stream"
+                );
+            if (!MediaType().IsMatch(type))
+            {
+                throw InvalidAttachment();
+            }
+            result.Add(new Attachment(name, type, data, value.Text != null));
+        }
+        return result.ToArray();
+    }
+
+    private static byte[] Decode(string base64)
+    {
+        try
+        {
+            return Convert.FromBase64String(base64);
+        }
+        catch (FormatException)
+        {
+            throw InvalidAttachment();
+        }
+    }
+
+    // Accept bare addresses only so that header text can never carry additional fields.
+    internal static string[] Addresses(string[]? values)
+    {
+        if (values == null)
+        {
+            throw Invalid();
+        }
+        var result = new List<string>();
+        foreach (var raw in values)
+        {
+            var value = raw?.Trim() ?? "";
+            if (!IsAddress(value))
+            {
+                throw Invalid();
+            }
+            result.Add(value);
+        }
+        return result.ToArray();
+    }
+
+    internal static bool IsAddress(string value) =>
+        value.Length is > 0 and <= 254
+        && !value.Any(c => char.IsControl(c) || c is ',' or ';' or '<' or '>' or '"' or ' ')
+        && MailAddress.TryCreate(value, out var address)
+        && address.Address == value
+        && address.DisplayName.Length == 0
+        && address.Host.Contains('.');
+
+    public static void Validate(MailSettingsRequestDto request)
+    {
+        if (
+            (request.Topic == null) != (request.ServiceAccount == null)
+            || (request.Topic == null) != (request.Subscription == null)
+            || request.Topic != null && !Topic().IsMatch(request.Topic)
+            || request.Subscription != null && !Subscription().IsMatch(request.Subscription)
+            || request.ServiceAccount != null && !ServiceAccount().IsMatch(request.ServiceAccount)
+            || request.TaskListId != null && !ValidListId(request.TaskListId)
+            || request.TriageEnabled && request.TaskListId == null
+            || !ValidZone(request.Zone)
+        )
+        {
+            throw new ApiErrorException("invalid_mail_settings", 422);
+        }
+    }
+
+    public static bool ValidZone(string? zone) =>
+        zone is { Length: > 0 and <= 100 }
+        && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var found)
+        && (found.HasIanaId || zone == "UTC");
+
+    // Use a concrete list ID so that each created task links to its own history.
+    private static bool ValidListId(string id) =>
+        id == "inbox" || Guid.TryParseExact(id, "D", out var list) && list != Guid.Empty;
+
+    internal static ApiErrorException Invalid() => new("invalid_mail", 422);
+
+    private static ApiErrorException InvalidAttachment() => new("invalid_mail_attachment", 422);
+
+    internal static ApiErrorException TooLarge() => new("mail_attachments_too_large", 413);
+}

@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { Building2, MailPlus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { ListLayout, PageHeader, SectionGrid } from '@/shared/layout/page-layouts';
 import { useTenant } from '@/platform/tenant/use-tenant';
-import { usePermission } from '@/platform/permissions/use-permission';
 import {
   useAddTenantMember,
   useDeleteTenantMember,
@@ -34,11 +33,7 @@ import { EmptyState } from '@/shared/ui/placeholder-state';
 import { translateText } from '@/shared/lib/i18n-core';
 
 const inviteSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Enter a name.')
-    .max(100, 'Name must be 100 characters or fewer.'),
+  name: z.string().trim().min(1, 'Enter a name.').max(100, 'Name must be 100 characters or fewer.'),
   email: z.string().email('Enter a valid email address.'),
 });
 
@@ -50,8 +45,7 @@ function getMemberName(member: TenantUserDto) {
 }
 
 export function MembersPage() {
-  const { currentTenant, isLoading: isTenantLoading } = useTenant();
-  const canManageMembers = usePermission('members.manage');
+  const { currentTenant, isLoading: isTenantLoading, isOwner } = useTenant();
   const [open, setOpen] = useState(false);
   const membersQuery = useTenantMembers();
   const addMember = useAddTenantMember();
@@ -66,14 +60,10 @@ export function MembersPage() {
     },
   });
   const activeCount = members.length;
-  const pendingCount = 0;
   const ownerCount = members.filter((member) => member.role === TenantUserRoleType.Owner).length;
-  const currentUserCount = members.filter((member) => member.isCurrentUser).length;
   const showLoadingState =
     isTenantLoading ||
-    (Boolean(currentTenant) &&
-      membersQuery.isLoading &&
-      membersQuery.data === undefined);
+    (Boolean(currentTenant) && membersQuery.isLoading && membersQuery.data === undefined);
 
   if (showLoadingState) {
     return <MembersPageSkeleton />;
@@ -88,9 +78,7 @@ export function MembersPage() {
           <div className="font-medium text-mono">
             {getMemberName(member)}
             {member.isCurrentUser ? (
-              <span className="ml-2 text-xs text-muted-foreground">
-                {translateText('(You)')}
-              </span>
+              <span className="ml-2 text-xs text-muted-foreground">{translateText('(You)')}</span>
             ) : null}
           </div>
           <div className="text-sm text-muted-foreground">{member.email}</div>
@@ -115,19 +103,9 @@ export function MembersPage() {
           );
         }
 
-        if (!canManageMembers) {
+        if (!isOwner) {
           return (
-            <span className="text-sm text-muted-foreground">
-              {translateText('No actions')}
-            </span>
-          );
-        }
-
-        if (member.isCurrentUser) {
-          return (
-            <span className="text-sm text-muted-foreground">
-              {translateText('Cannot remove yourself')}
-            </span>
+            <span className="text-sm text-muted-foreground">{translateText('No actions')}</span>
           );
         }
 
@@ -163,13 +141,12 @@ export function MembersPage() {
             title="Members"
             description="Manage workspace access for the current tenant."
             actions={
-              <Button
-                disabled={!canManageMembers || !currentTenant}
-                onClick={() => setOpen(true)}
-              >
-                <MailPlus className="size-4" />
-                {translateText('Add member')}
-              </Button>
+              isOwner && (
+                <Button onClick={() => setOpen(true)}>
+                  <MailPlus className="size-4" />
+                  {translateText('Add member')}
+                </Button>
+              )
             }
           />
         }
@@ -190,15 +167,9 @@ export function MembersPage() {
                 icon: Users,
               },
               {
-                title: 'Pending invites',
-                value: pendingCount,
-                description: 'Member access is saved immediately',
-                icon: MailPlus,
-              },
-              {
                 title: 'Owners',
                 value: ownerCount,
-                description: currentUserCount ? 'Includes your current access' : 'No current user context',
+                description: isOwner ? 'Current owner' : 'Member access',
                 icon: ShieldCheck,
               },
             ]}
@@ -241,69 +212,68 @@ export function MembersPage() {
         )}
       </ListLayout>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{translateText('Add member')}</DialogTitle>
-            <DialogDescription>
-              {translateText(
-                'Add a workspace member by name and email. The email must not already belong to a member in this workspace.',
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...form}>
-            <form
-              className="space-y-4"
-              onSubmit={form.handleSubmit(async (values) => {
-                if (!currentTenant) {
-                  return;
-                }
+      {isOwner && (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{translateText('Add member')}</DialogTitle>
+              <DialogDescription>
+                {translateText(
+                  'Add a workspace member by name and email. The email must not already belong to a member in this workspace.',
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <Form {...form}>
+              <form
+                className="space-y-4"
+                onSubmit={form.handleSubmit(async (values) => {
+                  if (!currentTenant) {
+                    return;
+                  }
 
-                const normalizedEmail = values.email.trim().toLowerCase();
-                const existingMember = members.find(
-                  (member) => member.email.trim().toLowerCase() === normalizedEmail,
-                );
+                  const normalizedEmail = values.email.trim().toLowerCase();
+                  const existingMember = members.find(
+                    (member) => member.email.trim().toLowerCase() === normalizedEmail,
+                  );
 
-                if (existingMember) {
-                  form.setError('email', {
-                    type: 'validate',
-                    message: translateText(
-                      'This email is already a member of the workspace.',
-                    ),
+                  if (existingMember) {
+                    form.setError('email', {
+                      type: 'validate',
+                      message: translateText('This email is already a member of the workspace.'),
+                    });
+                    return;
+                  }
+
+                  form.clearErrors('email');
+
+                  await addMember.mutateAsync({
+                    name: values.name,
+                    email: values.email,
                   });
-                  return;
-                }
-
-                form.clearErrors('email');
-
-                await addMember.mutateAsync({
-                  name: values.name,
-                  email: values.email,
-                  role: TenantUserRoleType.Member,
-                });
-                setOpen(false);
-                form.reset();
-              })}
-            >
-              <TextField
-                control={form.control}
-                name="name"
-                label="Name"
-                description="Used as the display name for the member account."
-              />
-              <TextField
-                control={form.control}
-                name="email"
-                label="Email"
-                description="Use an email that is not already assigned to a member in this workspace."
-              />
-              <Button type="submit" disabled={addMember.isPending}>
-                {translateText('Add member')}
-              </Button>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+                  setOpen(false);
+                  form.reset();
+                })}
+              >
+                <TextField
+                  control={form.control}
+                  name="name"
+                  label="Name"
+                  description="Used as the display name for the member account."
+                />
+                <TextField
+                  control={form.control}
+                  name="email"
+                  label="Email"
+                  description="Use an email that is not already assigned to a member in this workspace."
+                />
+                <Button type="submit" disabled={addMember.isPending}>
+                  {translateText('Add member')}
+                </Button>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -32,30 +32,27 @@ export function useTenantMembers(options?: {
   staleTime?: number;
   gcTime?: number;
 }) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
 
   return useQuery({
     queryKey: membersKeys.list(currentTenantId),
-    queryFn: () => getTenantUsers(session?.accessToken, currentTenantId),
-    enabled:
-      status === "ready" &&
-      Boolean(session?.accessToken) &&
-      Boolean(currentTenantId),
+    queryFn: () => getTenantUsers(getAccessToken, currentTenantId),
+    enabled: status === "ready" && Boolean(currentTenantId),
     staleTime: options?.staleTime,
     gcTime: options?.gcTime,
   });
 }
 
 export function useAddTenantMember() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationKey: ["portal", "tenant-members", "add"],
     mutationFn: (body: AddTenantMemberRequestDto) =>
-      addTenantMember(session?.accessToken, currentTenantId, body),
+      addTenantMember(getAccessToken, currentTenantId, body),
     onSuccess: async () => {
       toast.success(translateText("Member added to the workspace."));
       await Promise.all([
@@ -69,14 +66,14 @@ export function useAddTenantMember() {
 }
 
 export function useDeleteTenantMember() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationKey: ["portal", "tenant-members", "delete"],
     mutationFn: (id: string) =>
-      deleteTenantUser(session?.accessToken, currentTenantId, id),
+      deleteTenantUser(getAccessToken, currentTenantId, id),
     onSuccess: async () => {
       toast.success(translateText("Member removed from the workspace."));
       await Promise.all([

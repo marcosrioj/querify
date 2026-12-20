@@ -10,8 +10,6 @@ public sealed class SourceUploadOptions
 
     public int PendingExpirationHours { get; set; } = DefaultPendingExpirationHours;
 
-    public string? ThreatScanningMode { get; set; }
-
     public string[] AllowedContentTypes { get; set; } =
     [
         "application/pdf",

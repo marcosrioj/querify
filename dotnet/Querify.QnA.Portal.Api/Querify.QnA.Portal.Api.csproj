@@ -4,21 +4,10 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-        <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.2"/>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.1">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-    </ItemGroup>
-
-    <ItemGroup>
-        <Content Include="..\..\.dockerignore">
-            <Link>.dockerignore</Link>
-        </Content>
     </ItemGroup>
 
     <ItemGroup>
@@ -38,7 +27,6 @@
         <ProjectReference Include="..\Querify.QnA.Portal.Business.Activity\Querify.QnA.Portal.Business.Activity.csproj"/>
         <ProjectReference Include="..\Querify.QnA.Portal.Business.Tag\Querify.QnA.Portal.Business.Tag.csproj"/>
         <ProjectReference Include="..\Querify.QnA.Portal.Business.SourceGeneration\Querify.QnA.Portal.Business.SourceGeneration.csproj"/>
-        <ProjectReference Include="..\Querify.QnA.Worker.Business.SourceGeneration\Querify.QnA.Worker.Business.SourceGeneration.csproj"/>
     </ItemGroup>
 
 </Project>

@@ -1,17 +1,9 @@
-import { PortalRole } from "@/platform/auth/types";
 import {
   ActivityKind,
   ActorKind,
   AnswerKind,
   AnswerStatus,
-  BroadcastActorKind,
-  BroadcastItemKind,
-  BroadcastThreadStatus,
-  ChannelConnectionKind,
-  ChannelConnectionStatus,
   ChannelKind,
-  ConversationStatus,
-  MessageActorKind,
   QuestionStatus,
   SourceRole,
   SourceUploadStatus,
@@ -25,14 +17,7 @@ import {
   actorKindPresentation,
   answerKindPresentation,
   answerStatusPresentation,
-  broadcastActorKindPresentation,
-  broadcastItemKindPresentation,
-  broadcastThreadStatusPresentation,
-  channelConnectionKindPresentation,
-  channelConnectionStatusPresentation,
   channelKindPresentation,
-  conversationStatusPresentation,
-  messageActorKindPresentation,
   questionStatusPresentation,
   sourceRolePresentation,
   sourceUploadStatusPresentation,
@@ -48,9 +33,7 @@ import { Badge } from "@/shared/ui";
 
 const unknownPresentation: EnumPresentation = {
   label: "Unknown",
-  description: "The API returned an unsupported value.",
   badgeVariant: "outline",
-  sortGroup: Number.MAX_SAFE_INTEGER,
 };
 
 function getPresentation<T extends string | number>(
@@ -69,15 +52,6 @@ function BadgeText({ text, variant }: { text: string; variant: BadgeVariant }) {
     <Badge variant={variant} appearance="outline">
       {t(text)}
     </Badge>
-  );
-}
-
-export function RoleBadge({ role }: { role: PortalRole }) {
-  return (
-    <BadgeText
-      text={role}
-      variant={role === "Admin" ? "primary" : "secondary"}
-    />
   );
 }
 
@@ -180,81 +154,6 @@ export function ActivityKindBadge({ kind }: { kind: ActivityKind }) {
 export function ActorKindBadge({ kind }: { kind: ActorKind }) {
   const presentation = getPresentation(actorKindPresentation, kind);
 
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function ChannelConnectionKindBadge({
-  kind,
-}: {
-  kind: ChannelConnectionKind;
-}) {
-  const presentation = getPresentation(channelConnectionKindPresentation, kind);
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function ChannelConnectionStatusBadge({
-  status,
-}: {
-  status: ChannelConnectionStatus;
-}) {
-  const presentation = getPresentation(
-    channelConnectionStatusPresentation,
-    status,
-  );
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function ConversationStatusBadge({
-  status,
-}: {
-  status: ConversationStatus;
-}) {
-  const presentation = getPresentation(conversationStatusPresentation, status);
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function MessageActorKindBadge({ kind }: { kind: MessageActorKind }) {
-  const presentation = getPresentation(messageActorKindPresentation, kind);
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function BroadcastThreadStatusBadge({
-  status,
-}: {
-  status: BroadcastThreadStatus;
-}) {
-  const presentation = getPresentation(
-    broadcastThreadStatusPresentation,
-    status,
-  );
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function BroadcastActorKindBadge({
-  kind,
-}: {
-  kind: BroadcastActorKind;
-}) {
-  const presentation = getPresentation(broadcastActorKindPresentation, kind);
-  return (
-    <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
-  );
-}
-
-export function BroadcastItemKindBadge({ kind }: { kind: BroadcastItemKind }) {
-  const presentation = getPresentation(broadcastItemKindPresentation, kind);
   return (
     <BadgeText text={presentation.label} variant={presentation.badgeVariant} />
   );

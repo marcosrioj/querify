@@ -104,6 +104,7 @@ export function ActionButton({
   "data-action-align": actionAlign,
   ...props
 }: ComponentProps<typeof Button> & {
+  "data-action-align"?: "end" | "grouped";
   tone?: "primary" | "secondary" | "danger";
   span?: "single" | "full";
 }) {

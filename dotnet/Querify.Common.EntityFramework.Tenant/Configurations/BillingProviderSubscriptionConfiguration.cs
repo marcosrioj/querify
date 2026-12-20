@@ -35,9 +35,6 @@ public sealed class BillingProviderSubscriptionConfiguration : BaseConfiguration
         builder.Property(entry => entry.Status)
             .IsRequired();
 
-        builder.Property(entry => entry.RawSnapshotJson)
-            .HasColumnType("text");
-
         builder.HasOne(entry => entry.TenantSubscription)
             .WithMany(entry => entry.ProviderSubscriptions)
             .HasForeignKey(entry => entry.TenantSubscriptionId)

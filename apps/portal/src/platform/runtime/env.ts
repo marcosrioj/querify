@@ -5,14 +5,6 @@ const qnaPortalApiUrl = readEnv(
   import.meta.env.VITE_PORTAL_QNA_API_URL,
   "http://localhost:5010",
 );
-const directPortalApiUrl = readEnv(
-  import.meta.env.VITE_PORTAL_DIRECT_API_URL,
-  "http://localhost:5040",
-);
-const broadcastPortalApiUrl = readEnv(
-  import.meta.env.VITE_PORTAL_BROADCAST_API_URL,
-  "http://localhost:5050",
-);
 const systemUrls = {
   s3Url: readEnv(import.meta.env.VITE_PORTAL_SYSTEM_S3_URL),
 } as const;
@@ -22,8 +14,10 @@ export const RuntimeEnv = {
   baseUrl: import.meta.env.BASE_URL ?? "/",
   systemUrls,
   qnaPortalApiUrl,
-  directPortalApiUrl,
-  broadcastPortalApiUrl,
+  mcpUrl: readEnv(
+    import.meta.env.VITE_MCP_URL,
+    "http://localhost:5060/api/mcp",
+  ),
   tenantPortalApiUrl: readEnv(
     import.meta.env.VITE_PORTAL_TENANT_API_URL,
     "http://localhost:5002",
@@ -40,8 +34,3 @@ export const RuntimeEnv = {
   auth0RedirectUri: readEnv(import.meta.env.VITE_AUTH0_REDIRECT_URI),
   auth0LogoutUri: readEnv(import.meta.env.VITE_AUTH0_LOGOUT_URI),
 } as const;
-
-export const AuthRuntime = {
-  isConfigured:
-    Boolean(RuntimeEnv.auth0Domain) && Boolean(RuntimeEnv.auth0ClientId),
-};

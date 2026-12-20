@@ -43,21 +43,17 @@ export function ProfileSettingsPage() {
     },
   });
   const selectedLanguageValue = form.watch('language');
-  const selectedLanguageOption =
-    languageOptions.find((option) => option.code === selectedLanguageValue)
-      ? {
-          value: selectedLanguageValue,
-          label:
-            languageOptions.find((option) => option.code === selectedLanguageValue)
-              ?.label ?? selectedLanguageValue,
-          description: translateText('{code} • {direction}', {
-            code: selectedLanguageValue,
-            direction:
-              languageOptions.find((option) => option.code === selectedLanguageValue)
-                ?.direction.toUpperCase() ?? 'LTR',
-          }),
-        }
-      : null;
+  const selectedLanguage = languageOptions.find((option) => option.code === selectedLanguageValue);
+  const selectedLanguageOption = selectedLanguage
+    ? {
+        value: selectedLanguage.code,
+        label: selectedLanguage.label,
+        description: translateText('{code} • {direction}', {
+          code: selectedLanguage.code,
+          direction: selectedLanguage.direction.toUpperCase(),
+        }),
+      }
+    : null;
   const selectedTimeZoneValue = form.watch('timeZone');
   const selectedTimeZoneOption =
     timeZoneOptions.find((option) => option.value === selectedTimeZoneValue) ?? null;

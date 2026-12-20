@@ -1,10 +1,11 @@
-import { portalRequest, requireAccessToken, requireTenantId } from '@/platform/api/http-client';
+import type { GetAccessToken } from '@/platform/auth/types';
+import { portalRequest, requireTenantId } from '@/platform/api/http-client';
 import { toPagedQuery } from '@/shared/lib/pagination';
 import type { PagedResultDto } from '@/shared/types/api';
 import type { ActivityDto } from '@/domains/activity/types';
 
 export function listActivity(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   {
     page,
@@ -32,7 +33,7 @@ export function listActivity(
   return portalRequest<PagedResultDto<ActivityDto>>({
     service: 'qna',
     path: '/api/qna/activity',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize, sorting, {
       SearchText: searchText,
@@ -47,7 +48,7 @@ export function listActivity(
 }
 
 export function getActivity(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -55,7 +56,7 @@ export function getActivity(
   return portalRequest<ActivityDto>({
     service: 'qna',
     path: `/api/qna/activity/${id}`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   });

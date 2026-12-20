@@ -14,7 +14,7 @@ public sealed class SeedApplication
         _runner = runner;
     }
 
-    public int Run()
+    public Task<int> Run()
     {
         return _runner.Run();
     }
@@ -47,17 +47,10 @@ public sealed class SeedApplication
 
     private static IConfiguration BuildConfiguration()
     {
-        var builder = new ConfigurationBuilder()
-            .SetBasePath(Directory.GetCurrentDirectory())
+        return new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.json", optional: true)
-            .AddEnvironmentVariables();
-
-        var baseDirectory = AppContext.BaseDirectory;
-        if (!string.Equals(baseDirectory, Directory.GetCurrentDirectory(), StringComparison.OrdinalIgnoreCase))
-        {
-            builder.AddJsonFile(Path.Combine(baseDirectory, "appsettings.json"), optional: true);
-        }
-
-        return builder.Build();
+            .AddEnvironmentVariables()
+            .Build();
     }
 }

@@ -17,7 +17,7 @@ public sealed class BillingPortalService(
 {
     public async Task<TenantBillingSummaryDto> GetSummary(Guid tenantId, CancellationToken cancellationToken)
     {
-        await tenantPortalAccessService.EnsureAccessAsync(tenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
         return await mediator.Send(new GetBillingSummaryQuery { TenantId = tenantId }, cancellationToken) ??
                new TenantBillingSummaryDto { TenantId = tenantId };
     }
@@ -26,7 +26,7 @@ public sealed class BillingPortalService(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        await tenantPortalAccessService.EnsureAccessAsync(tenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
         return await mediator.Send(new GetBillingSubscriptionQuery { TenantId = tenantId }, cancellationToken) ??
                new TenantSubscriptionDetailDto { TenantId = tenantId };
     }
@@ -38,7 +38,7 @@ public sealed class BillingPortalService(
     {
         ArgumentNullException.ThrowIfNull(requestDto);
 
-        await tenantPortalAccessService.EnsureAccessAsync(tenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
         return await mediator.Send(
             new GetBillingInvoicesQuery
             {
@@ -55,7 +55,7 @@ public sealed class BillingPortalService(
     {
         ArgumentNullException.ThrowIfNull(requestDto);
 
-        await tenantPortalAccessService.EnsureAccessAsync(tenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
         return await mediator.Send(
             new GetBillingPaymentsQuery
             {

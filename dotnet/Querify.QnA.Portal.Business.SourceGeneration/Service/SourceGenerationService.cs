@@ -5,7 +5,7 @@ using Querify.QnA.Portal.Business.SourceGeneration.Abstractions;
 using Querify.QnA.Portal.Business.SourceGeneration.Commands.CreateSpaceGenerationRun;
 using Querify.QnA.Portal.Business.SourceGeneration.Queries.GetSpaceGenerationRun;
 using Querify.QnA.Portal.Business.SourceGeneration.Queries.GetSpaceGenerationRunList;
-using Querify.QnA.Worker.Business.SourceGeneration.Commands.ExecuteSpaceGenerationRun;
+using Querify.QnA.Portal.Business.SourceGeneration.Commands.ExecuteSpaceGenerationRun;
 
 namespace Querify.QnA.Portal.Business.SourceGeneration.Service;
 

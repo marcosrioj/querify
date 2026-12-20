@@ -105,7 +105,7 @@ Use this workflow when the change crosses the Portal and APIs together, for exam
 
 Start in this order:
 
-1. [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) when the change depends on the Querify module split across Tenant, QnA, Direct, Broadcast, or Trust.
+1. [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) when the change depends on the Querify module split across Tenant, QnA, Planning or Integrations.
 2. [`backend/architecture/solution-architecture.md`](backend/architecture/solution-architecture.md) to identify ownership boundaries.
 3. The owning backend guide in [`backend/architecture`](backend/architecture).
 4. The owning frontend guide in [`frontend/architecture`](frontend/architecture).
@@ -183,7 +183,6 @@ Start with:
 - [`backend/architecture/solution-architecture.md`](backend/architecture/solution-architecture.md) for system and data ownership
 - [`backend/architecture/dotnet-backend-overview.md`](backend/architecture/dotnet-backend-overview.md) for concrete API and persistence surfaces
 - [`frontend/architecture/portal-app.md`](frontend/architecture/portal-app.md) when the Portal UI, profile settings, or consent-facing flows are affected
-- [`backend/tools/release-artifacts.md`](backend/tools/release-artifacts.md) when rollout evidence, decision notes, or audit support material must be recorded
 
 ## Standard workstreams
 
@@ -200,6 +199,8 @@ Quick-reference reading order per task type. These refine the workflow choices a
 | Portal page composition / UI | `portal-app-ui-prompt-guidance` → `portal-app` → `validation-guide` |
 | Portal Getting Started / next action guidance | `portal-getting-started-guidance` → `portal-app-ui-prompt-guidance` → `portal-localization` → `validation-guide` |
 | Portal localization | `portal-localization` → `portal-app` → `validation-guide` |
+| Gmail, OpenAI and inbox classification | [Gmail and OpenAI](integrations/gmail-openai.md) → `solution-architecture` → `integration-testing-strategy` |
+| OAuth and MCP tools | [MCP server](integrations/mcp-server.md) → `solution-architecture` → `integration-testing-strategy` |
 | Specialized domain, AI, or distribution | `solution-architecture` → `dotnet-backend-overview` → `repository-rules` → `integration-testing-strategy`. If the work becomes a stable pattern, extend the owning doc instead of creating a new taxonomy file. |
 
 ## Documentation update rules

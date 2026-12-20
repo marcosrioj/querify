@@ -170,7 +170,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
   const selectedQuestionOption = selectedQuestion
     ? buildQuestionOption(selectedQuestion)
     : null;
-  const selectedFollowUpQuestionIds = form.watch("followUpQuestionIds") ?? [];
+  const selectedFollowUpQuestionIds = form.watch("followUpQuestionIds");
   const selectedFollowUpQuestionSet = new Set(selectedFollowUpQuestionIds);
   const followUpQuestionOptions = (
     followUpQuestionOptionsQuery.data?.items ?? []
@@ -236,7 +236,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
       return;
     }
 
-    const currentIds = form.getValues("followUpQuestionIds") ?? [];
+    const currentIds = form.getValues("followUpQuestionIds");
     if (currentIds.includes(selectedFollowUpQuestionId)) {
       setSelectedFollowUpQuestionId("");
       return;
@@ -255,9 +255,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
   const removeFollowUpQuestion = (questionId: string) => {
     form.setValue(
       "followUpQuestionIds",
-      (form.getValues("followUpQuestionIds") ?? []).filter(
-        (id) => id !== questionId,
-      ),
+      form.getValues("followUpQuestionIds").filter((id) => id !== questionId),
       {
         shouldDirty: true,
         shouldValidate: true,
@@ -413,7 +411,7 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
                       status: currentAnswerStatus,
                       visibility: Number(values.visibility) as VisibilityScope,
                       sort: values.sort,
-                      followUpQuestionIds: values.followUpQuestionIds ?? [],
+                      followUpQuestionIds: values.followUpQuestionIds,
                     };
 
                     if (mode === "create") {
@@ -507,7 +505,9 @@ export function AnswerFormPage({ mode }: { mode: "create" | "edit" }) {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => removeFollowUpQuestion(question.id)}
+                              onClick={() =>
+                                removeFollowUpQuestion(question.id)
+                              }
                             >
                               <Trash2 className="size-4" />
                               {translateText("Remove")}

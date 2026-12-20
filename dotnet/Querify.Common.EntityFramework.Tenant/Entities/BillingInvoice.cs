@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Models.Tenant.Enums;
 
@@ -25,6 +25,5 @@ public class BillingInvoice : BaseEntity, IMustHaveTenant
     public string? HostedUrl { get; set; }
     public string? PdfUrl { get; set; }
     public DateTime? LastEventCreatedAtUtc { get; set; }
-    public string? RawSnapshotJson { get; set; }
     public ICollection<BillingPayment> Payments { get; set; } = [];
 }

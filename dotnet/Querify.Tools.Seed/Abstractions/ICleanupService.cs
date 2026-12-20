@@ -1,6 +1,6 @@
 using Querify.Common.EntityFramework.Tenant;
-using Querify.Broadcast.Common.Persistence.BroadcastDb.DbContext;
-using Querify.Direct.Common.Persistence.DirectDb.DbContext;
+using Querify.Integrations.Common.Persistence.IntegrationsDb.DbContext;
+using Querify.Planning.Common.Persistence.PlanningDb.DbContext;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 
 namespace Querify.Tools.Seed.Abstractions;
@@ -9,7 +9,7 @@ public interface ICleanupService
 {
     void CleanTenantDb(TenantDbContext dbContext);
     void CleanQnADb(QnADbContext dbContext);
-    void CleanDirectDb(DirectDbContext dbContext);
-    void CleanBroadcastDb(BroadcastDbContext dbContext);
+    void CleanPlanningDb(PlanningDbContext dbContext);
+    void CleanIntegrationsDb(IntegrationsDbContext dbContext);
     void CleanBigDataQnADb(QnADbContext dbContext);
 }

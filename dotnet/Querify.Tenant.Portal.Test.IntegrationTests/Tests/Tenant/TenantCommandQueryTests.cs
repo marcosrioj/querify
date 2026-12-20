@@ -1,16 +1,14 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.Common.EntityFramework.Tenant.Providers;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Models.Common.Enums;
 using Querify.Models.Tenant.Enums;
 using Querify.Tenant.Portal.Business.Tenant.Commands.CreateOrUpdateTenants;
 using Querify.Tenant.Portal.Business.Tenant.Commands.GenerateNewClientKey;
-using Querify.Tenant.Portal.Business.Tenant.Commands.RefreshAllowedTenantCache;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetAllTenants;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetClientKey;
 using Querify.Tenant.Portal.Business.Tenant.Service;
 using Querify.Tenant.Portal.Test.IntegrationTests.Helpers;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -43,7 +41,6 @@ public class TenantCommandQueryTests
 
         Assert.Single(result);
         Assert.Equal("Current User Tenant", result[0].Name);
-        Assert.Equal(ModuleEnum.QnA, result[0].Module);
         Assert.True(result[0].IsActive);
         Assert.Equal(TenantUserRoleType.Owner, result[0].CurrentUserRole);
     }
@@ -62,14 +59,13 @@ public class TenantCommandQueryTests
             isCurrent: true);
         await TestDataFactory.SeedTenantConnectionAsync(
             context.DbContext,
-            module: ModuleEnum.Direct,
-            connectionString: IntegrationTestConnectionStrings.CreateNamed("direct"),
+            module: ModuleEnum.Planning,
+            connectionString: IntegrationTestConnectionStrings.CreateNamed("planning"),
             isCurrent: true);
 
         var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
             context.DbContext,
             context.SessionService,
-            new TestAllowedTenantStore(),
             new TenantPortalAccessService(context.DbContext, context.SessionService));
         var request = new TenantsCreateOrUpdateTenantsCommand
         {
@@ -93,7 +89,14 @@ public class TenantCommandQueryTests
         Assert.Equal(ModuleEnum.QnA, tenant.Module);
         Assert.Equal(IntegrationTestConnectionStrings.QnA, tenant.ConnectionString);
         Assert.True(tenant.IsActive);
-        Assert.Equal("portaltenantqna", tenant.Slug);
+        Assert.Equal("portaltenant", tenant.Slug);
+        var routes = new TenantConnectionStringProvider(context.DbContext);
+        Assert.Equal(IntegrationTestConnectionStrings.CreateNamed("planning"),
+            routes.GetConnectionString(tenant.Id, ModuleEnum.Planning));
+        Assert.Equal(tenant.ConnectionString, routes.GetConnectionString(tenant.Id, ModuleEnum.QnA));
+        var membership = new TenantMembership(context.DbContext);
+        Assert.True(await membership.IsMember(tenant.Id, currentUserId, default));
+        Assert.False(await membership.IsMember(tenant.Id, Guid.NewGuid(), default));
     }
 
     [Fact]
@@ -103,7 +106,7 @@ public class TenantCommandQueryTests
         var selectedTenantId = Guid.NewGuid();
         using var context = TestContext.Create(
             userId: currentUserId,
-            httpContext: CreateHttpContextWithTenantId(selectedTenantId));
+            tenantId: selectedTenantId);
 
         await TestDataFactory.SeedTenantConnectionAsync(
             context.DbContext,
@@ -125,7 +128,6 @@ public class TenantCommandQueryTests
         var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
             context.DbContext,
             context.SessionService,
-            new TestAllowedTenantStore(),
             new TenantPortalAccessService(context.DbContext, context.SessionService));
         var request = new TenantsCreateOrUpdateTenantsCommand
         {
@@ -140,10 +142,10 @@ public class TenantCommandQueryTests
         var updated = await context.DbContext.Tenants.FindAsync(existing.Id);
         Assert.NotNull(updated);
         Assert.Equal(existing.Id, updated!.Id);
-        Assert.Equal("newnameqna", updated.Slug);
+        Assert.Equal("newname", updated.Slug);
         Assert.Equal("New Name", updated.Name);
         Assert.Equal(TenantEdition.Enterprise, updated.Edition);
-        Assert.Equal(IntegrationTestConnectionStrings.CreateNamed("newdb"), updated.ConnectionString);
+        Assert.Equal(IntegrationTestConnectionStrings.CreateNamed("olddb"), updated.ConnectionString);
         Assert.True(updated.IsActive);
     }
 
@@ -162,7 +164,6 @@ public class TenantCommandQueryTests
         var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
             context.DbContext,
             context.SessionService,
-            new TestAllowedTenantStore(),
             new TenantPortalAccessService(context.DbContext, context.SessionService));
         var request = new TenantsCreateOrUpdateTenantsCommand
         {
@@ -218,7 +219,7 @@ public class TenantCommandQueryTests
 
         await TestDataFactory.SeedTenantAsync(
             context.DbContext,
-            slug: "willconflictqna",
+            slug: "willconflict",
             name: "Will Conflict",
             module: ModuleEnum.QnA,
             isActive: false,
@@ -227,7 +228,6 @@ public class TenantCommandQueryTests
         var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
             context.DbContext,
             context.SessionService,
-            new TestAllowedTenantStore(),
             new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var result = await handler.Handle(
@@ -246,8 +246,8 @@ public class TenantCommandQueryTests
             .ThenBy(item => item.Name)
             .ToListAsync();
         Assert.Equal(2, tenants.Count);
-        Assert.Contains(tenants, item => !item.IsActive && item.Slug == "willconflictqna");
-        Assert.Contains(tenants, item => item.IsActive && item.Slug == "willconflictqna2");
+        Assert.Contains(tenants, item => !item.IsActive && item.Slug == "willconflict");
+        Assert.Contains(tenants, item => item.IsActive && item.Slug == "willconflict2");
     }
 
     [Fact]
@@ -303,73 +303,17 @@ public class TenantCommandQueryTests
     }
 
     [Fact]
-    public async Task RefreshAllowedTenantCache_RebuildsCurrentUserAllowedTenants()
+    public async Task RevokedMemberImmediatelyLosesAccessAndNotifications()
     {
-        var currentUserId = Guid.NewGuid();
-        var selectedTenantId = Guid.NewGuid();
-        using var context = TestContext.Create(userId: currentUserId, tenantId: selectedTenantId);
-
-        await TestDataFactory.SeedTenantAsync(
-            context.DbContext,
-            id: selectedTenantId,
-            name: "Selected QnA Tenant",
-            module: ModuleEnum.QnA,
-            isActive: true,
-            userId: currentUserId);
-        var secondFaqTenant = await TestDataFactory.SeedTenantAsync(
-            context.DbContext,
-            name: "Second QnA Tenant",
-            module: ModuleEnum.QnA,
-            isActive: true,
-            userId: currentUserId);
-        await TestDataFactory.SeedTenantAsync(
-            context.DbContext,
-            name: "Other User QnA Tenant",
-            module: ModuleEnum.QnA,
-            isActive: true,
-            userId: Guid.NewGuid());
-
-        var allowedTenantStore = new TestAllowedTenantStore();
-        await allowedTenantStore.SetAllowedTenantIds(
-            currentUserId,
-            new Dictionary<string, IReadOnlyCollection<Guid>>
-            {
-                [ModuleEnum.QnA.ToString()] = Array.Empty<Guid>(),
-                [ModuleEnum.Tenant.ToString()] = Array.Empty<Guid>()
-            },
-            cancellationToken: CancellationToken.None);
-
-        var handler = new TenantsRefreshAllowedTenantCacheCommandHandler(
-            context.SessionService,
-            allowedTenantStore,
-            new AllowedTenantProvider(context.DbContext));
-
-        var result = await handler.Handle(
-            new TenantsRefreshAllowedTenantCacheCommand(),
-            CancellationToken.None);
-
-        Assert.True(result);
-
-        var cachedAllowedTenants = await allowedTenantStore.GetAllowedTenantIds(currentUserId, CancellationToken.None);
-        Assert.NotNull(cachedAllowedTenants);
-
-        var qnaTenantIds = cachedAllowedTenants![ModuleEnum.QnA.ToString()];
-        Assert.Equal(2, qnaTenantIds.Count);
-        Assert.Contains(selectedTenantId, qnaTenantIds);
-        Assert.Contains(secondFaqTenant.Id, qnaTenantIds);
-
-        var directAllowedTenantIds = cachedAllowedTenants[ModuleEnum.Direct.ToString()];
-        Assert.Equal(qnaTenantIds.Order(), directAllowedTenantIds.Order());
-
-        var broadcastAllowedTenantIds = cachedAllowedTenants[ModuleEnum.Broadcast.ToString()];
-        Assert.Equal(qnaTenantIds.Order(), broadcastAllowedTenantIds.Order());
-
-        var tenantModuleTenantIds = cachedAllowedTenants[ModuleEnum.Tenant.ToString()];
-        Assert.Equal(qnaTenantIds.Order(), tenantModuleTenantIds.Order());
-    }
-
-    private static HttpContext CreateHttpContextWithTenantId(Guid tenantId)
-    {
-        return new DefaultHttpContext();
+        var userId = Guid.NewGuid();
+        using var context = TestContext.Create(userId: userId);
+        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext, userId: userId);
+        var membership = new TenantMembership(context.DbContext);
+        Assert.True(await membership.IsMember(tenant.Id, userId, default));
+        Assert.Contains(userId, await membership.GetMemberIds(tenant.Id, default));
+        tenant.IsActive = false;
+        await context.DbContext.SaveChangesAsync();
+        Assert.False(await membership.IsMember(tenant.Id, userId, default));
+        Assert.Empty(await membership.GetMemberIds(tenant.Id, default));
     }
 }

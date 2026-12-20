@@ -1,4 +1,5 @@
-import { portalRequest, requireAccessToken, requireTenantId } from '@/platform/api/http-client';
+import type { GetAccessToken } from '@/platform/auth/types';
+import { portalRequest, requireTenantId } from '@/platform/api/http-client';
 import { toPagedQuery } from '@/shared/lib/pagination';
 import type { PagedResultDto } from '@/shared/types/api';
 import type {
@@ -11,7 +12,7 @@ import type {
 } from '@/domains/questions/types';
 
 export function listQuestions(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   {
     page,
@@ -55,7 +56,7 @@ export function listQuestions(
   return portalRequest<PagedResultDto<QuestionDto>>({
     service: 'qna',
     path: '/api/qna/question',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize, sorting, {
       SearchText: searchText,
@@ -78,7 +79,7 @@ export function listQuestions(
 }
 
 export function getQuestion(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -86,14 +87,14 @@ export function getQuestion(
   return portalRequest<QuestionDetailDto>({
     service: 'qna',
     path: `/api/qna/question/${id}`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   });
 }
 
 export function createQuestion(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: QuestionCreateRequestDto,
 ) {
@@ -101,14 +102,14 @@ export function createQuestion(
     service: 'qna',
     path: '/api/qna/question',
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function updateQuestion(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: QuestionUpdateRequestDto,
@@ -117,14 +118,14 @@ export function updateQuestion(
     service: 'qna',
     path: `/api/qna/question/${id}`,
     method: 'PUT',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function deleteQuestion(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
@@ -132,13 +133,13 @@ export function deleteQuestion(
     service: 'qna',
     path: `/api/qna/question/${id}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function addQuestionTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: QuestionTagCreateRequestDto,
@@ -147,14 +148,14 @@ export function addQuestionTag(
     service: 'qna',
     path: `/api/qna/question/${id}/tag`,
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function removeQuestionTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   tagId: string,
@@ -163,13 +164,13 @@ export function removeQuestionTag(
     service: 'qna',
     path: `/api/qna/question/${id}/tag/${tagId}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function addQuestionSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: QuestionSourceLinkCreateRequestDto,
@@ -178,14 +179,14 @@ export function addQuestionSource(
     service: 'qna',
     path: `/api/qna/question/${id}/source`,
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function removeQuestionSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   sourceLinkId: string,
@@ -194,7 +195,7 @@ export function removeQuestionSource(
     service: 'qna',
     path: `/api/qna/question/${id}/source/${sourceLinkId}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }

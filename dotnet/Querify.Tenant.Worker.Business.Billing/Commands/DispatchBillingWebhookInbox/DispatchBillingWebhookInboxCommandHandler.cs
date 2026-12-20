@@ -1,30 +1,34 @@
-using Querify.Tenant.Worker.Business.Billing.Abstractions;
 using MediatR;
-using Microsoft.Extensions.Logging;
+using Querify.Common.EntityFramework.Tenant;
+using Querify.Common.EntityFramework.Tenant.Abstractions;
+using Querify.Tenant.Worker.Business.Billing.Models;
+using Querify.Tenant.Worker.Business.Billing.Services;
 
 namespace Querify.Tenant.Worker.Business.Billing.Commands.DispatchBillingWebhookInbox;
 
 public sealed class DispatchBillingWebhookInboxCommandHandler(
-    IBillingProviderResolver billingProviderResolver,
-    IBillingWebhookDispatcher billingWebhookDispatcher,
-    ILogger<DispatchBillingWebhookInboxCommandHandler> logger)
+    TenantDbContext db,
+    BillingStateService state,
+    ITenantEntitlementSynchronizer entitlements)
     : IRequestHandler<DispatchBillingWebhookInboxCommand>
 {
     public async Task Handle(DispatchBillingWebhookInboxCommand command, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(command);
+        var billingEvent = StripeWebhookEventMapper.Map(command.WorkItem);
+        if (billingEvent.Kind == BillingWebhookEventKind.Unknown) return;
 
-        var workItem = command.WorkItem;
-        var provider = billingProviderResolver.Resolve(workItem.Provider);
-        var billingEvent = provider.Parse(workItem);
+        var tenantId = await state.ResolveRequiredTenantIdAsync(billingEvent, cancellationToken);
+        await state.UpsertCustomerAsync(billingEvent, tenantId, cancellationToken);
+        var subscription = await state.UpsertTenantSubscriptionAsync(billingEvent, tenantId, cancellationToken);
+        await state.UpsertProviderSubscriptionAsync(billingEvent, tenantId, subscription.Id, cancellationToken);
 
-        logger.LogInformation(
-            "Dispatching billing webhook inbox record {BillingWebhookInboxId} for provider {Provider}, external event {ExternalEventId}, and normalized kind {BillingWebhookEventKind}.",
-            workItem.Id,
-            workItem.Provider,
-            workItem.ExternalEventId,
-            billingEvent.Kind);
+        if (billingEvent.Kind is BillingWebhookEventKind.InvoicePaid or BillingWebhookEventKind.InvoicePaymentFailed)
+        {
+            var invoice = await state.UpsertInvoiceAsync(billingEvent, tenantId, subscription.Id, cancellationToken);
+            await state.UpsertPaymentAsync(billingEvent, tenantId, invoice?.Id, cancellationToken);
+        }
 
-        await billingWebhookDispatcher.DispatchAsync(billingEvent, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await entitlements.SynchronizeAsync(tenantId, cancellationToken);
     }
 }

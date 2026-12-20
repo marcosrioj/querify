@@ -37,7 +37,7 @@ public class QnASearchQueryTests
         var handler = new QnASearchQueryHandler(context.DbContext, context.SessionService);
         var result = await handler.Handle(new QnASearchQuery
         {
-            Request = new QnASearchRequestDto
+            Request = new QnASearchGetAllRequestDto
             {
                 SearchText = "credentials",
                 SpaceId = targetSpace.Id,
@@ -84,7 +84,7 @@ public class QnASearchQueryTests
         var handler = new QnASearchQueryHandler(context.DbContext, context.SessionService);
         var answerResult = await handler.Handle(new QnASearchQuery
         {
-            Request = new QnASearchRequestDto
+            Request = new QnASearchGetAllRequestDto
             {
                 SearchText = "billing panel",
                 Visibility = VisibilityScope.Internal,
@@ -93,7 +93,7 @@ public class QnASearchQueryTests
         }, CancellationToken.None);
         var tagResult = await handler.Handle(new QnASearchQuery
         {
-            Request = new QnASearchRequestDto
+            Request = new QnASearchGetAllRequestDto
             {
                 SearchText = "renewal-runbook",
                 Visibility = VisibilityScope.Internal,

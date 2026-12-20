@@ -59,7 +59,7 @@ Active lifecycle status means a Space, Question, or Answer is available for oper
 | 7 | Member count is one or less | `Invite teammate` | `/app/members` |
 | 8 | None of the above | `Review activity` | selected Space |
 
-Billing entitlement problems can also render the dashboard `BillingNotice`. That notice is separate from setup progress and can appear even when the setup focus card is hidden.
+Only owners load billing data and see billing actions. Billing entitlement problems can also render the dashboard `BillingNotice`. That notice is separate from setup progress and can appear even when the setup focus card is hidden.
 
 ## Dashboard Guidance Surfaces
 
@@ -130,9 +130,8 @@ These pages do not own the main QnA first-run sequence, but they contain guidanc
 
 | Area | Guidance currently implemented |
 |---|---|
-| [`auth-layout.tsx`](../../../apps/portal/src/domains/auth/auth-layout.tsx) | Static workspace-readiness preview on the unauthenticated shell, including a `Next: Public client key` readiness cue. This is presentation copy, not live setup logic. |
-| [`login-page.tsx`](../../../apps/portal/src/domains/auth/login-page.tsx) | Auth0 configuration warning, language selector, and collapsible auth runtime details. |
-| [`reset-password-placeholder-page.tsx`](../../../apps/portal/src/domains/auth/reset-password-placeholder-page.tsx) | Explains that password recovery is delegated to Auth0 and links back to sign in. |
+| [`auth-layout.tsx`](../../../apps/portal/src/domains/auth/auth-layout.tsx) | Shows the public module descriptions from the same navigation configuration as the sidebar. |
+| [`login-page.tsx`](../../../apps/portal/src/domains/auth/login-page.tsx) | Auth0 configuration warning and language selector. |
 | [`profile-settings-page.tsx`](../../../apps/portal/src/domains/settings/profile-settings-page.tsx) | Field descriptions for name, phone, language, and time zone, including language/time-zone resolution hints. |
 | [`general-settings-page.tsx`](../../../apps/portal/src/domains/settings/general-settings-page.tsx) | Appearance preference description for the current device. |
 | [`security-settings-page.tsx`](../../../apps/portal/src/domains/settings/security-settings-page.tsx) | Session sign-in explanation. |

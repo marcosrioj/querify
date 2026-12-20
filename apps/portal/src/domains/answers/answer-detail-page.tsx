@@ -1,10 +1,4 @@
-import {
-  startTransition,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { startTransition, useDeferredValue, useMemo, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -30,6 +24,7 @@ import {
 import { useActivationVisibilityPrompt } from "@/domains/qna/activation-visibility";
 import { QnaModuleNav } from "@/domains/qna/qna-module-nav";
 import { RecommendedNextActionCard } from "@/domains/qna/recommended-next-action-card";
+import { scrollToRelationshipSection } from "@/domains/qna/scroll-to-relationship-section";
 import {
   useCreateQuestion,
   useDeleteQuestion,
@@ -102,7 +97,7 @@ import {
 import { translateText } from "@/shared/lib/i18n-core";
 import { useLocalPagination } from "@/shared/lib/use-local-pagination";
 import { formatOptionalDateTimeInTimeZone } from "@/shared/lib/time-zone";
-import { clampPage } from "@/shared/lib/pagination";
+import { useClampedPage } from "@/shared/lib/use-clamped-page";
 import { useRelationshipListState } from "@/shared/lib/use-relationship-list-state";
 
 const questionSortingOptions = [
@@ -265,49 +260,8 @@ export function AnswerDetailPage() {
     Boolean(answerQuery.data && questionQuery.data?.spaceId) &&
     !blocksQuestions;
 
-  useEffect(() => {
-    const totalCount = followUpQuestionQuery.data?.totalCount;
-
-    if (totalCount === undefined) {
-      return;
-    }
-
-    const nextPage = clampPage(
-      questionListState.page,
-      totalCount,
-      questionListState.pageSize,
-    );
-    if (nextPage !== questionListState.page) {
-      questionListState.setPage(nextPage);
-    }
-  }, [
-    questionListState.page,
-    questionListState.pageSize,
-    questionListState.setPage,
-    followUpQuestionQuery.data?.totalCount,
-  ]);
-
-  useEffect(() => {
-    const totalCount = activityQuery.data?.totalCount;
-
-    if (totalCount === undefined) {
-      return;
-    }
-
-    const nextPage = clampPage(
-      activityListState.page,
-      totalCount,
-      activityListState.pageSize,
-    );
-    if (nextPage !== activityListState.page) {
-      activityListState.setPage(nextPage);
-    }
-  }, [
-    activityListState.page,
-    activityListState.pageSize,
-    activityListState.setPage,
-    activityQuery.data?.totalCount,
-  ]);
+  useClampedPage(questionListState, followUpQuestionQuery.data?.totalCount);
+  useClampedPage(activityListState, activityQuery.data?.totalCount);
 
   const showLoadingState =
     !answerQuery.data &&
@@ -380,51 +334,28 @@ export function AnswerDetailPage() {
       visibility,
     });
   };
-  const activateRelationshipTab = (tab: string, focusTargetId?: string) => {
-    setRelationshipTab(tab);
-
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const section = document.getElementById(`answer-${tab}-section`);
-        const focusTarget = focusTargetId
-          ? document.getElementById(focusTargetId)
-          : null;
-        const scrollTarget = focusTarget ?? section;
-
-        scrollTarget?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-
-        if (focusTarget instanceof HTMLElement) {
-          focusTarget.focus({ preventScroll: true });
-        }
-      });
-    });
+  const reviewActivity = () => {
+    setRelationshipTab("activity");
+    scrollToRelationshipSection("answer-activity-section");
   };
-  const answerNextAction = !answerQuery.data
-    ? {
-        label: "Open spaces",
-        to: "/app/spaces",
-        text: "Return to Spaces while this answer loads.",
-      }
-    : answerQuery.data.status === AnswerStatus.Draft
+  const answerNextAction =
+    answerQuery.data?.status === AnswerStatus.Draft
       ? {
           label: "Activate answer",
-          run: activateCurrentAnswer,
+          onClick: () => void activateCurrentAnswer(),
           disabled: updateAnswerStatus.isPending,
           text: "This draft is not reusable yet. Activate it when the content is ready.",
         }
-      : answerQuery.data.status === AnswerStatus.Archived
+      : answerQuery.data?.status === AnswerStatus.Archived
         ? {
             label: "Reactivate answer",
-            run: activateCurrentAnswer,
+            onClick: () => void activateCurrentAnswer(),
             disabled: updateAnswerStatus.isPending,
             text: "This answer is archived. Reactivate it only if it should return to the usable knowledge set.",
           }
         : {
             label: "Review activity",
-            tab: "activity",
+            onClick: reviewActivity,
             text: "This answer is active. Review recent events before changing lifecycle state.",
           };
 
@@ -707,39 +638,7 @@ export function AnswerDetailPage() {
         <DetailPageSkeleton cards={5} metrics={0} />
       ) : answerQuery.data ? (
         <>
-          <RecommendedNextActionCard
-            label={answerNextAction.label}
-            text={answerNextAction.text}
-            action={
-              "run" in answerNextAction ? (
-                <Button
-                  type="button"
-                  onClick={() => void answerNextAction.run()}
-                  disabled={answerNextAction.disabled}
-                >
-                  {translateText(answerNextAction.label)}
-                </Button>
-              ) : "to" in answerNextAction ? (
-                <Button asChild>
-                  <Link to={answerNextAction.to}>
-                    {translateText(answerNextAction.label)}
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() =>
-                    activateRelationshipTab(
-                      answerNextAction.tab,
-                      answerNextAction.focusTargetId,
-                    )
-                  }
-                >
-                  {translateText(answerNextAction.label)}
-                </Button>
-              )
-            }
-          />
+          <RecommendedNextActionCard {...answerNextAction} />
 
           <Card>
             <CardHeader>
@@ -855,13 +754,6 @@ export function AnswerDetailPage() {
                                 value: sourceLink.order,
                               })}
                             </Badge>
-                            {sourceLink.source ? (
-                              <>
-                                <VisibilityBadge
-                                  visibility={sourceLink.source.visibility}
-                                />
-                              </>
-                            ) : null}
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -1181,8 +1073,7 @@ export function AnswerDetailPage() {
                         <Button
                           type="submit"
                           disabled={
-                            !newQuestionTitle.trim() ||
-                            createQuestion.isPending
+                            !newQuestionTitle.trim() || createQuestion.isPending
                           }
                         >
                           <Plus className="size-4" />
@@ -1215,9 +1106,7 @@ export function AnswerDetailPage() {
                               {question.spaceSlug}
                             </Badge>
                             <QuestionStatusBadge status={question.status} />
-                            <VisibilityBadge
-                              visibility={question.visibility}
-                            />
+                            <VisibilityBadge visibility={question.visibility} />
                             <span className="text-xs text-muted-foreground">
                               {translateText("Last update {value}", {
                                 value: formatOptionalDateTimeInTimeZone(
@@ -1261,12 +1150,9 @@ export function AnswerDetailPage() {
                             )}
                           </Button>
                           <ConfirmAction
-                            title={translateText(
-                              'Delete question "{name}"?',
-                              {
-                                name: question.title,
-                              },
-                            )}
+                            title={translateText('Delete question "{name}"?', {
+                              name: question.title,
+                            })}
                             description={translateText(
                               "This removes the question from the portal and breaks any accepted-answer linkage.",
                             )}

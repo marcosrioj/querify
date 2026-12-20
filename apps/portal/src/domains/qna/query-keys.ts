@@ -16,10 +16,10 @@ export function createQnaDomainKeys<const Domain extends string>(
   };
 }
 
-export function keepPreviousQnaTenantData<T>(tenantId?: string) {
+export function keepPreviousQnaTenantData(tenantId?: string) {
   const tenantKey = tenantId ?? "none";
 
-  return (
+  return <T>(
     previousData: T | undefined,
     previousQuery?: { queryKey: readonly unknown[] },
   ) => (previousQuery?.queryKey[2] === tenantKey ? previousData : undefined);

@@ -21,13 +21,15 @@ The repository currently contains these backend-facing automated test projects:
 
 - `Querify.QnA.Portal.Test.IntegrationTests`
 - `Querify.QnA.Public.Test.IntegrationTests`
+- `Querify.QnA.Worker.Test.IntegrationTests`
+- `Querify.Mcp.Test.IntegrationTests`
 - `Querify.Tenant.BackOffice.Test.IntegrationTests`
 - `Querify.Tenant.Portal.Test.IntegrationTests`
-- `Querify.Direct.Portal.Business.Test.IntegrationTests`
-- `Querify.Broadcast.Portal.Business.Test.IntegrationTests`
+- `Querify.Planning.Portal.Test.IntegrationTests`
+- `Querify.Integrations.Portal.Test.IntegrationTests`
 - `Querify.Tenant.Public.Test.IntegrationTests`
 - `Querify.Tenant.Worker.Test.IntegrationTests`
-- `Querify.Common.Architecture.Test.IntegrationTest`
+- `Querify.Common.Architecture.Test.IntegrationTests`
 
 The service test projects focus on command/query behavior, EF relationships, tenant integrity, and negative paths. The architecture test project enforces repository rules such as the write-side contract expectations from [`../architecture/repository-rules.md`](../architecture/repository-rules.md).
 
@@ -67,7 +69,6 @@ The weaker areas are still:
 - queue callback end-to-end verification back into the caller services
 - observability assertions
 - resilience and fault-injection scenarios
-- Redis-backed collaboration paths
 
 ## Highest-risk areas
 
@@ -102,7 +103,7 @@ Focus:
 - concurrency and race conditions
 - migration drift
 - retry and idempotency behavior
-- Redis, RabbitMQ, and other container-backed collaboration points
+- RabbitMQ, and other container-backed collaboration points
 
 ### Pre-release tier
 
@@ -132,9 +133,19 @@ Focus:
 
 ## Test commands
 
-Run the current service integration suites individually:
+Run `devops/local/verify-databases.sh` on a Unix host with Bash, .NET 10 and local PostgreSQL server tools. Run as a regular user. Set `PG_BINDIR` to the directory containing `initdb`, `pg_ctl` and `psql` if `pg_config` is unavailable. The test creates a temporary cluster on a private Unix socket and removes it on exit. It exercises the Seed menu and the Migration CLI with shared and separate Planning storage, repeated updates, ownership checks and isolated cleanup. It discards inherited application connection settings.
+
+Run `dotnet test Querify.sln` for the complete suite. The Planning tests default to isolated SQLite. To repeat the Planning database scenarios against PostgreSQL, point `QUERIFY_PLANNING_TEST_DB` at a disposable database with the Planning migrations already applied. Each run creates personal records under unique tenant and user IDs. Do not point the tests at a shared database.
+
+The Integrations tests exercise the Tenant Portal HTTP pipeline with signed synthetic JWTs. They cover access revocation, user and workspace isolation, notification signatures, deduplication and mail classification with local provider responses. The MCP suite uses its own synthetic issuer. Neither suite needs live provider credentials.
+
+Run the current service integration suites individually.
 
 ```bash
+dotnet test dotnet/Querify.Planning.Portal.Test.IntegrationTests
+dotnet test dotnet/Querify.Integrations.Portal.Test.IntegrationTests
+dotnet test dotnet/Querify.Mcp.Test.IntegrationTests
+dotnet test dotnet/Querify.QnA.Worker.Test.IntegrationTests
 dotnet test dotnet/Querify.QnA.Portal.Test.IntegrationTests/Querify.QnA.Portal.Test.IntegrationTests.csproj
 dotnet test dotnet/Querify.QnA.Public.Test.IntegrationTests/Querify.QnA.Public.Test.IntegrationTests.csproj
 dotnet test dotnet/Querify.Tenant.BackOffice.Test.IntegrationTests/Querify.Tenant.BackOffice.Test.IntegrationTests.csproj
@@ -146,7 +157,7 @@ dotnet test dotnet/Querify.Tenant.Worker.Test.IntegrationTests/Querify.Tenant.Wo
 Run the architecture rules suite:
 
 ```bash
-dotnet test dotnet/Querify.Common.Architecture.Test.IntegrationTest/Querify.Common.Architecture.Test.IntegrationTest.csproj
+dotnet test dotnet/Querify.Common.Architecture.Test.IntegrationTests/Querify.Common.Architecture.Test.IntegrationTests.csproj
 ```
 
 ## Current priorities
@@ -162,7 +173,7 @@ dotnet test dotnet/Querify.Common.Architecture.Test.IntegrationTest/Querify.Comm
 
 - API-level auth coverage across protected endpoints
 - queue-driven platform worker scenarios
-- Redis-backed tenant access behavior
+- Active membership checks and immediate revocation
 - failure-path testing for provider or infrastructure outages
 
 ## Practical rules for new tests

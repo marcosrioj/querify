@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Models.QnA.Enums;
 
@@ -16,7 +16,6 @@ public class SourceGenerationRun : BaseEntity, IMustHaveTenant
     public const int MaxContentHintLength = 2000;
     public const int MaxFailureReasonLength = 2000;
     public const int MaxWarningLength = 2000;
-    public const int MaxRawOutputJsonLength = 12000;
 
     /// <summary>
     ///     Source used as the grounding input for generation.
@@ -132,11 +131,6 @@ public class SourceGenerationRun : BaseEntity, IMustHaveTenant
     ///     Optional content range or section hint for long sources.
     /// </summary>
     public string? ContentHint { get; set; }
-
-    /// <summary>
-    ///     Optional raw structured generator output for audit/debug.
-    /// </summary>
-    public string? RawOutputJson { get; set; }
 
     /// <summary>
     ///     UTC timestamp when execution started.

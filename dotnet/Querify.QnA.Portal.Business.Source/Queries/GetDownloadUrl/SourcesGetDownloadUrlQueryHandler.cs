@@ -6,7 +6,6 @@ using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Common.Infrastructure.Storage.Abstractions;
 using Querify.Common.Infrastructure.Storage.Options;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Source;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Sources;
@@ -24,7 +23,7 @@ public sealed class SourcesGetDownloadUrlQueryHandler(
     public async Task<SourceDownloadUrlDto> Handle(SourcesGetDownloadUrlQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var source = await dbContext.Sources.AsNoTracking()
             .Where(source => source.TenantId == tenantId && source.Id == request.Id)
             .Select(source => new SourceDownloadReadModel(

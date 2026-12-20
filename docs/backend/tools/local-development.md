@@ -1,321 +1,97 @@
-# Local Development and Docker
+# Local development
 
-## Purpose
+Run these commands at the repository root with Docker Compose v2. Choose either native .NET processes or containerized .NET processes for a given database. Their network addresses and default key directories differ. The initial EF migrations target new databases.
 
-This guide is the operational runbook for running the Querify backend locally. It combines the repository bootstrap flow, Docker infrastructure, optional full-container execution, and the backend-facing parts of local host and proxy setup.
+## Infrastructure
 
-## Recommended local model
-
-The repository is easiest to run in this mode:
-
-1. Start infrastructure with Docker.
-2. Run the `.NET` APIs on the host.
-3. Run the worker on the host.
-4. Run the Portal frontend on the host only when you need browser flows.
-
-This gives fast iteration without losing the production-like infrastructure components.
-
-## Prerequisites
-
-- Docker Engine and Docker Compose v2
-- `.NET SDK 10.0.100`
-- `dotnet dev-certs https --trust` if you want local HTTPS without certificate issues
-- Node.js LTS and npm only if you also need the Portal frontend
-
-## Step-by-step local bootstrap
-
-### 1. Restore and build
-
-```bash
-dotnet restore Querify.sln
-dotnet build Querify.sln --no-restore
+```sh
+docker compose -f devops/local/docker/compose.yml up -d
+docker compose -f devops/local/docker/compose.yml ps -a
 ```
 
-### 2. Start base services
+Wait for PostgreSQL, RabbitMQ and MinIO to be healthy and for `minio-init` to exit with status zero. The initializer ensures that the `querify-sources` bucket exists and is private.
 
-macOS/Linux:
+| Service | Host addresses | Consumer |
+|---|---|---|
+| PostgreSQL 16 | `127.0.0.1:5432` | Tenant, Integrations, Planning and QnA |
+| RabbitMQ | `127.0.0.1:5672`, management at `http://localhost:15672` | QnA upload verification and status notifications |
+| MinIO | `http://localhost:5900`, console at `http://localhost:5901` | QnA source files |
 
-```bash
-./devops/local/docker/base.sh
-```
+Compose publishes ports on loopback. Start only `postgres` by appending its name to the first command when working exclusively with Tenant, Planning or Integrations. Local credentials match development settings. Use protected environment files for overrides. The infrastructure consumes `POSTGRES_PASSWORD`, `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD`, `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD`. Align native application settings when overriding them.
 
-To recreate the base-services stack from scratch, including local data volumes:
+## Native .NET
 
-```bash
-./devops/local/docker/base.sh --reset
-```
+Use the .NET 10 SDK. Start the [seed tool](seed-tool.md) and choose option **2**. It provisions the control plane, creates module routes and applies migrations. By default Integrations shares `qf_tenant_db` and Planning shares `qf_qna_db_01`. Each has its own schema.
 
-Windows PowerShell:
-
-```powershell
-.\devops\local\docker\base.ps1
-```
-
-PowerShell reset:
-
-```powershell
-.\devops\local\docker\base.ps1 -Reset
-```
-
-The reset mode deletes local infrastructure data, including PostgreSQL, Redis, RabbitMQ, MinIO, SMTP4Dev, Prometheus, and Grafana volumes.
-
-After a reset, the scripts wait up to 30 seconds for Docker to release old host port bindings before starting the stack. If Docker leaves stale `docker-proxy`/`com.docker.proxy` processes holding the stack ports, reset mode stops only those Docker proxy processes and waits again. If your Docker/WSL environment needs longer, override the wait:
-
-```bash
-BASE_RESET_PORT_WAIT_SECONDS=60 ./devops/local/docker/base.sh --reset
-```
-
-What this starts:
-
-- PostgreSQL
-- RabbitMQ
-- Redis
-- MinIO
-- SMTP4Dev
-- Jaeger
-- Prometheus
-- Alertmanager
-- Grafana
-
-The helper script also recreates the expected PostgreSQL databases through `devops/local/docker/postgres/create_databases.sql`:
-
-- `qf_tenant_db`
-- `qf_qna_db_01` and `qf_qna_db_02`
-- `qf_direct_db_01`
-- `qf_broadcast_db_01`
-- `qf_hangfire_qna_db`
-
-Database creation does not apply product schema. Run the seed tool or the supported migration flow before using the module databases.
-
-### 3. Initialize local schema and seed data
-
-```bash
+```sh
 dotnet run --project dotnet/Querify.Tools.Seed
 ```
 
-Common choices:
+Run the required hosts in separate terminals. The usual Portal workflow uses these three.
 
-- `2`: seed essential tenant metadata and ensure QnA/Direct/Broadcast schemas
-- `4`: clean databases and seed essential plus sample QnA data
-
-On a clean machine, this is the fastest way to create the tenant schema, QnA/Direct/Broadcast tenant connections, and module schemas because the seed application runs EF Core migrations before inserting data.
-
-### 4. Use the migration tool when you change supported module schema
-
-Use the migration tool after tenant metadata already exists:
-
-```bash
-dotnet run --project dotnet/Querify.Tools.Migration
-```
-
-Or run a module database update non-interactively:
-
-```bash
-dotnet run --project dotnet/Querify.Tools.Migration -- --module QnA --command database-update
-dotnet run --project dotnet/Querify.Tools.Migration -- --module Direct --command database-update
-dotnet run --project dotnet/Querify.Tools.Migration -- --module Broadcast --command database-update
-```
-
-The QnA worker's Hangfire storage is not tenant-discovered. For manual control, apply it directly:
-
-```bash
-dotnet ef database update \
-  --project dotnet/Querify.QnA.Common.Persistence.HangfireQnaDb \
-  --startup-project dotnet/Querify.QnA.Worker.Api \
-  --context HangfireQnaDbContext
-```
-
-For local development, `HangFire:PrepareSchemaIfNecessary=true` also lets `Hangfire.PostgreSql` prepare its provider-owned tables when the worker starts.
-
-If you want full manual schema control from scratch, first migrate `TenantDbContext`, then use `Querify.Tools.Migration` for supported tenant module databases.
-
-Manual tenant database migration:
-
-```bash
-dotnet ef database update \
-  --project dotnet/Querify.Common.EntityFramework.Tenant \
-  --startup-project dotnet/Querify.Tenant.BackOffice.Api
-```
-
-### 5. Run the host-based services
-
-```bash
-dotnet run --project dotnet/Querify.Tenant.BackOffice.Api
+```sh
 dotnet run --project dotnet/Querify.Tenant.Portal.Api
-dotnet run --project dotnet/Querify.Tenant.Public.Api
 dotnet run --project dotnet/Querify.QnA.Portal.Api
-dotnet run --project dotnet/Querify.QnA.Public.Api
-dotnet run --project dotnet/Querify.Direct.Portal.Api
-dotnet run --project dotnet/Querify.Broadcast.Portal.Api
-dotnet run --project dotnet/Querify.Tenant.Worker.Api
 dotnet run --project dotnet/Querify.QnA.Worker.Api
 ```
 
-For the Portal frontend runtime and Auth0 setup, use [`../../frontend/tools/portal-runtime.md`](../../frontend/tools/portal-runtime.md).
+Use the same OS user for seed, [migration](migration-tool.md), APIs, MCP and workers, or set `DataProtection__KeyRingPath` to the same protected, persistent directory. ASP.NET Data Protection protects both module database credentials and provider connections. Losing the keys makes those values unreadable.
 
-## Docker runtime alternatives
+## Containerized .NET and Portal
 
-If you want the backend APIs and worker in containers:
+Initialize a new database with the containerized seed and choose **2**. Compose supplies the PostgreSQL service address and mounts the same `protection-keys` volume for every .NET service. Seed writes routes that resolve inside the Compose network.
 
-```bash
-./devops/local/docker/backend.sh
+Leave `ConnectionStrings__PlanningDb` unset to share the QnA database. To use a separate Planning database, supply its full connection string to Seed through the shell or a protected Compose `--env-file`. Use `Host=postgres` for the bundled server. Verify the displayed targets before selecting an action. Running Seed again can change the workspace route without moving existing data.
+
+```sh
+docker compose -f devops/local/docker/compose.yml run --rm --build seed
+docker compose -f devops/local/docker/compose.yml --profile backend --profile frontend up -d --build
 ```
 
-If you want the Portal frontend container only:
+For later schema updates, run the [migration tool](migration-tool.md) once for each affected module. Apply any pending Tenant update first. QnA and Planning use the routes already stored in TenantDb. Integrations updates its schema in TenantDb. Keep the same Compose project and key volume. Both tools run on demand and depend only on PostgreSQL.
 
-```bash
-./devops/local/docker/frontend.sh
+```sh
+docker compose -f devops/local/docker/compose.yml run --rm --build migration --module Tenant --command database-update
+docker compose -f devops/local/docker/compose.yml run --rm --build migration --module QnA --command database-update
+docker compose -f devops/local/docker/compose.yml run --rm --build migration --module Planning --command database-update
+docker compose -f devops/local/docker/compose.yml run --rm --build migration --module Integrations --command database-update
 ```
 
-If you want the entire container stack with the previous single-command behavior:
+The published image supports `database-update`. Generating a migration with `migrations-add` requires the source checkout and .NET SDK on the host.
 
-```bash
-./devops/local/docker/docker.sh
-```
+Provide `VITE_AUTH0_CLIENT_ID` for live login. Export variables in the shell or pass `--env-file` before the Compose subcommand. See [Portal runtime](../../frontend/tools/portal-runtime.md) for Auth0 and browser settings. The `backend` profile starts the five APIs and the QnA worker. The `frontend` profile starts Vite. To run fewer services, give their names explicitly to `up -d --build`, for example `querify.tenant.portal.api` for Planning. Compose starts required dependencies. Correct any reported startup errors and rerun the command to restart an exited service.
 
-Run `./devops/local/docker/base.sh` first. The full-stack app helper assumes base services are already running.
+## Host selection
 
-PowerShell equivalents live beside these scripts under `devops/local/docker/*.ps1`.
+Use `dotnet run --project dotnet/<project>` natively. The corresponding Compose service name is the project name in lowercase.
 
-Equivalent manual commands:
+| Project | Host HTTP port | Role |
+|---|---|---|
+| `Querify.Tenant.BackOffice.Api` | 5000 | Administrative operations |
+| `Querify.Tenant.Portal.Api` | 5002 | User, tenant, billing, Planning and Integrations |
+| `Querify.Tenant.Public.Api` | 5004 | Stripe webhook intake |
+| `Querify.QnA.Portal.Api` | 5010 | QnA authoring, upload intents and SignalR |
+| `Querify.QnA.Public.Api` | 5020 | Published content with `X-Client-Key` |
+| `Querify.QnA.Worker.Api` | None | RabbitMQ consumer and pending upload expiry |
+| `Querify.Tenant.Worker.Api` | None | Optional billing inbox and Planning reminder delivery |
+| `Querify.Mcp.Server` | 5060 | Optional [MCP endpoint](../../integrations/mcp-server.md) at `/api/mcp` |
 
-```bash
-./devops/local/docker/base.sh
-docker compose -p qf_services -f devops/local/docker/docker-compose.backend.yml up -d --build
-docker compose -p qf_services -f devops/local/docker/docker-compose.frontend.yml up -d --build
-docker compose -p qf_services \
-  -f devops/local/docker/docker-compose.backend.yml \
-  -f devops/local/docker/docker-compose.frontend.yml \
-  up -d --build
-```
+The Portal runs at `http://localhost:5500`. For Swagger sign-in, register `http://localhost:<port>/swagger/oauth2-redirect.html` for the authenticated API ports 5000, 5002 and 5010. For local HTTPS with named hosts, see [local subdomains](../../frontend/tools/local-subdomains.md).
 
-Notes:
+## Optional services
 
-- the app/API stack expects the external Docker network `qf-network`, which is created by the base-services stack
-- the application images use the repository root as the Docker build context
-- the backend Compose file overrides control-plane infrastructure hosts with Docker DNS names (`postgres`, `cache`, `rabbitmq`, `minio`, `jaeger`, and `smtp`)
-- tenant-specific product database connection strings stored in `TenantDbContext` may still use `host.docker.internal`, which keeps values usable from host-run tools and containers
-- infrastructure hosts, ports, credentials, database names, object-storage endpoints, and Portal/Auth0 values can be overridden through the environment without editing Compose files
-- long-running app containers use `restart: unless-stopped`; the Portal and local proxy also expose Compose healthchecks
-- `devops/local/docker/docker-compose.backend.yml` boots the Tenant, QnA, Direct, and Broadcast APIs plus the Tenant and QnA worker hosts
-- `devops/local/docker/docker-compose.frontend.yml` boots only `querify.portal.app`
-- `./devops/local/docker/docker.sh` combines `devops/local/docker/docker-compose.backend.yml` and `devops/local/docker/docker-compose.frontend.yml` for `qf_services`
-
-## Service endpoints
-
-| Service | URL |
-|---|---|
-| Tenant BackOffice API | `http://localhost:5000` |
-| Tenant Portal API | `http://localhost:5002` |
-| Tenant Public API | `http://localhost:5004` |
-| QnA Portal API | `http://localhost:5010` |
-| QnA Public API | `http://localhost:5020` |
-| QnA Worker Hangfire Dashboard | `http://localhost:5030/HangfireDashboard` |
-| Direct Portal API | `http://localhost:5040` |
-| Broadcast Portal API | `http://localhost:5050` |
-| Tenant Worker API | no HTTP surface; background host only |
-| PostgreSQL | `localhost:5432` |
-| Redis | `localhost:6379` |
-| MinIO API | `http://localhost:5900` |
-| MinIO Console | `http://localhost:5901` |
-| RabbitMQ UI | `http://localhost:15672` |
-| SMTP4Dev | `http://localhost:4590` |
-| Jaeger | `http://localhost:16686` |
-| Prometheus | `http://localhost:9090` |
-| Alertmanager | `http://localhost:9093` |
-| Grafana | `http://localhost:3000` |
-
-Grafana default local credentials are `admin` and `admin`.
-
-SMTP4Dev local delivery settings:
-
-- host: `host.docker.internal`
-- port: `1025`
-- username: empty
-- password: empty
-- SSL: `false`
-
-## Hostname strategy
-
-The repository defaults many connection strings to `host.docker.internal` so the same values can work from the host machine and from Docker containers.
-
-### Linux note
-
-Windows and macOS already expose `host.docker.internal`. On Linux, add it to `/etc/hosts` if your environment does not already resolve it:
-
-```bash
-echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts
-```
-
-## Local subdomains
-
-If you want local hostnames such as `dev.portal.querify.net`, `dev.qna.portal.querify.net`, and `dev.qna.public.querify.net`, use the helper documented in [`../../frontend/tools/local-subdomains.md`](../../frontend/tools/local-subdomains.md).
-
-The helper runs an Nginx reverse proxy in Docker and updates the hosts file with managed entries. Use elevated privileges because hosts-file updates are mandatory.
-
-## Auth0 and local login
-
-Protected APIs and the Portal frontend expect Auth0-based JWT flows.
-
-Local Swagger UI callbacks commonly needed:
-
-- `http://localhost:5000/swagger/oauth2-redirect.html`
-- `http://localhost:5002/swagger/oauth2-redirect.html`
-- `http://localhost:5010/swagger/oauth2-redirect.html`
-
-For the Portal SPA callbacks and logout URLs, see [`../../frontend/tools/portal-runtime.md`](../../frontend/tools/portal-runtime.md).
-
-## Common problems
-
-### `network qf-network declared as external, but could not be found`
-
-Start the base-services stack first.
-
-### Redis complains that `REDIS_PASSWORD` is missing
-
-Use `./devops/local/docker/base.sh` or export the variable manually before running Compose:
-
-```bash
-export REDIS_PASSWORD=RedisTempPassword
-```
-
-### A required local port or container name is already in use
-
-The base-service scripts check required host ports and fixed container names before `docker compose up`. If a port is busy, stop the listed process or container and run the script again. If the owner is a stale Querify base-service container, or if a base-service container name is left behind, reset the stack:
-
-```bash
-./devops/local/docker/base.sh --reset
-```
-
-PowerShell:
-
-```powershell
-.\devops\local\docker\base.ps1 -Reset
-```
-
-### Local HTTPS certificate warning
-
-Run:
-
-```bash
-dotnet dev-certs https --trust
-```
+- Add `--profile mcp` for the MCP server. For native MCP configure `ConnectionStrings__TenantDb` and `JwtAuthentication__Authority` explicitly. Write tools require `McpServer__EnableWriteTools=true` and corresponding authorization. Follow [Gmail and OpenAI](../../integrations/gmail-openai.md) for provider setup.
+- Add `--profile tenant-worker` for the [Tenant worker](../architecture/querify-tenant-worker.md). Its Compose configuration enables billing intake processing by default. Configure `TenantPublic__Billing__Stripe__WebhookSecret` on Tenant Public API for webhook verification.
+- For local Querify system notifications, enable `PLANNING_EMAIL_REMINDERS_ENABLED=true` and add both `--profile tenant-worker` and `--profile smtp`. Set `BILLING_WEBHOOK_INBOX_ENABLED=false` for reminders alone. SMTP4Dev accepts mail on port 1025 and shows it at `http://localhost:4590`. Schedule an email reminder with a test account and check that the recipient is that account's Querify address. The local sink can display notifications for every workspace, so use synthetic data. Personal Gmail messages use the Gmail API independently.
+- Set `OTEL_EXPORTER_OTLP_ENDPOINT` for QnA Portal and worker telemetry only when a collector is available.
+- Local upload verification uses `SourceUpload__ThreatScanningMode=Noop` in Development. Production requires `ClamAV` and access to the clamd Unix socket through `SourceUpload__ClamAvSocketPath`.
 
 ## Shutdown
 
-Stop base services:
+Stop native processes in their terminals. Shut down the optional subdomain proxy separately. Stop every Compose profile while preserving data and keys with this command.
 
-```bash
-docker compose -p qf_baseservices -f devops/local/docker/docker-compose.baseservices.yml down
+```sh
+docker compose -f devops/local/docker/compose.yml --profile "*" down
 ```
 
-Stop app and API containers:
-
-```bash
-docker compose -p qf_services \
-  -f devops/local/docker/docker-compose.backend.yml \
-  -f devops/local/docker/docker-compose.frontend.yml \
-  down
-```
-
-That same `down` command also stops containers started through `./devops/local/docker/backend.sh` and `./devops/local/docker/frontend.sh`.
+Adding `-v` also destroys the project's PostgreSQL, RabbitMQ, MinIO and key volumes. Reserve that option for disposable local data.

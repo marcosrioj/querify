@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using Querify.Mcp.Common.Constants;
 using Querify.Mcp.Common.Results;
-using Querify.Mcp.Common.Security;
 using Querify.Mcp.Server.Infrastructure;
 using Querify.Mcp.Server.Options;
 using Querify.Models.QnA.Dtos.Answer;
@@ -22,14 +21,12 @@ using Querify.QnA.Portal.Business.Question.Commands.CreateQuestion;
 using Querify.QnA.Portal.Business.Question.Queries.GetQuestion;
 using Querify.QnA.Portal.Business.Question.Queries.GetQuestionList;
 using Querify.QnA.Portal.Business.Source.Commands.CreateSource;
-using Querify.QnA.Portal.Business.SourceGeneration.Commands.CreateSpaceGenerationRun;
-using Querify.QnA.Portal.Business.SourceGeneration.Queries.GetSpaceGenerationRun;
+using Querify.QnA.Portal.Business.SourceGeneration.Abstractions;
 using Querify.QnA.Portal.Business.Source.Queries.GetSource;
 using Querify.QnA.Portal.Business.Source.Queries.GetSourceList;
 using Querify.QnA.Portal.Business.Space.Queries.GetSpace;
 using Querify.QnA.Portal.Business.Space.Queries.GetSpaceList;
 using Querify.QnA.Public.Business.Search.Queries.Search;
-using Querify.QnA.Worker.Business.SourceGeneration.Commands.ExecuteSpaceGenerationRun;
 using QuerifyMcpServerOptions = Querify.Mcp.Server.Options.McpServerOptions;
 
 namespace Querify.Mcp.Server.Tools;
@@ -37,7 +34,7 @@ namespace Querify.Mcp.Server.Tools;
 [McpServerToolType]
 public sealed class QnATools(
     IMediator mediator,
-    McpRequestContext requestContext,
+    ISourceGenerationService generation,
     IOptions<QuerifyMcpServerOptions> options)
 {
     [McpServerTool(
@@ -47,17 +44,16 @@ public sealed class QnATools(
         OpenWorld = false)]
     [Description("Reads QnA spaces for a tenant through the QnA Space query boundary.")]
     public Task<string> ListSpaces(
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional text filter for space name, slug, summary, or language.")]
         string? searchText = null,
         [Description("Zero-based item offset.")]
         int skipCount = 0,
         [Description("Requested page size. The server caps this with McpServer:ToolResultMaxItems.")]
         int maxResultCount = 20,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new SpacesGetSpaceListQuery
             {
                 Request = new SpaceGetAllRequestDto
@@ -78,11 +74,10 @@ public sealed class QnATools(
     public Task<string> GetSpace(
         [Description("Space id.")]
         Guid id,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new SpacesGetSpaceQuery { Id = id }, cancellationToken));
     }
 
@@ -93,8 +88,6 @@ public sealed class QnATools(
         OpenWorld = false)]
     [Description("Reads QnA questions for a tenant through the QnA Question query boundary.")]
     public Task<string> ListQuestions(
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional space filter.")]
         Guid? spaceId = null,
         [Description("Optional source filter.")]
@@ -105,9 +98,10 @@ public sealed class QnATools(
         int skipCount = 0,
         [Description("Requested page size. The server caps this with McpServer:ToolResultMaxItems.")]
         int maxResultCount = 20,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new QuestionsGetQuestionListQuery
             {
                 Request = new QuestionGetAllRequestDto
@@ -130,11 +124,10 @@ public sealed class QnATools(
     public Task<string> GetQuestion(
         [Description("Question id.")]
         Guid id,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new QuestionsGetQuestionQuery { Id = id }, cancellationToken));
     }
 
@@ -145,8 +138,6 @@ public sealed class QnATools(
         OpenWorld = false)]
     [Description("Searches tenant QnA content through the QnA Search query boundary. Supports question, answer, tag, and space text matching.")]
     public Task<string> Search(
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional search text matched against questions, answers, tags, and spaces.")]
         string? searchText = null,
         [Description("Optional space id filter.")]
@@ -161,12 +152,13 @@ public sealed class QnATools(
         int skipCount = 0,
         [Description("Requested page size. The server caps this with McpServer:ToolResultMaxItems.")]
         int maxResultCount = 20,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new QnASearchQuery
             {
-                Request = new QnASearchRequestDto
+                Request = new QnASearchGetAllRequestDto
                 {
                     SearchText = searchText,
                     SpaceId = spaceId,
@@ -186,17 +178,16 @@ public sealed class QnATools(
         OpenWorld = false)]
     [Description("Reads QnA sources for a tenant through the QnA Source query boundary.")]
     public Task<string> ListSources(
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional text filter.")]
         string? searchText = null,
         [Description("Zero-based item offset.")]
         int skipCount = 0,
         [Description("Requested page size. The server caps this with McpServer:ToolResultMaxItems.")]
         int maxResultCount = 20,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new SourcesGetSourceListQuery
             {
                 Request = new SourceGetAllRequestDto
@@ -217,11 +208,10 @@ public sealed class QnATools(
     public Task<string> GetSource(
         [Description("Source id.")]
         Guid id,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new SourcesGetSourceQuery { Id = id }, cancellationToken));
     }
 
@@ -234,12 +224,11 @@ public sealed class QnATools(
     public Task<string> GetSourceGenerationRun(
         [Description("Source generation run id.")]
         Guid runId,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
-            await mediator.Send(new SourcesGetSpaceGenerationRunQuery { RunId = runId }, cancellationToken));
+        return McpToolExecution.ExecuteAsync(async () =>
+            await generation.GetRun(runId, cancellationToken));
     }
 
     [McpServerTool(
@@ -251,28 +240,20 @@ public sealed class QnATools(
     public Task<string> GenerateSpaceFromSource(
         [Description("Source id used to ground the generated space.")]
         Guid sourceId,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional extraction goal or audience note.")]
         string? extractionGoal = null,
         [Description("Optional section or range hint for long sources.")]
         string? contentHint = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnAGenerateSpaceFromSource, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
-            var runId = await mediator.Send(new SourcesCreateSpaceGenerationRunCommand
+            var runId = await generation.GenerateSpace(sourceId, new SourceGenerateSpaceRequestDto
             {
-                SourceId = sourceId,
-                Request = new SourceGenerateSpaceRequestDto
-                {
-                    ExtractionGoal = extractionGoal,
-                    ContentHint = contentHint
-                }
+                ExtractionGoal = extractionGoal,
+                ContentHint = contentHint
             }, cancellationToken);
-
-            await mediator.Send(new SourcesExecuteSpaceGenerationRunCommand { RunId = runId }, cancellationToken);
-
             return new McpWriteResult(runId);
         });
     }
@@ -288,8 +269,6 @@ public sealed class QnATools(
         Guid spaceId,
         [Description("Question title.")]
         string title,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional short summary.")]
         string? summary = null,
         [Description("Optional operator note.")]
@@ -298,9 +277,10 @@ public sealed class QnATools(
         int sort = 0,
         [Description("Parent answer id when creating a follow-up question.")]
         Guid? parentAnswerId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnACreateQuestion, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
             var id = await mediator.Send(new QuestionsCreateQuestionCommand
             {
@@ -333,8 +313,6 @@ public sealed class QnATools(
         Guid questionId,
         [Description("Answer headline.")]
         string headline,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional answer body.")]
         string? body = null,
         [Description("Optional operator note.")]
@@ -345,9 +323,10 @@ public sealed class QnATools(
         int sort = 0,
         [Description("Optional follow-up question ids supported by this answer.")]
         IReadOnlyList<Guid>? followUpQuestionIds = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnACreateAnswer, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
             var id = await mediator.Send(new AnswersCreateAnswerCommand
             {
@@ -379,11 +358,10 @@ public sealed class QnATools(
     public Task<string> ActivateAnswer(
         [Description("Answer id.")]
         Guid answerId,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnAActivateAnswer, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
             var id = await mediator.Send(new AnswersActivateAnswerCommand { Id = answerId }, cancellationToken);
             return new McpWriteResult(id);
@@ -401,8 +379,6 @@ public sealed class QnATools(
         string locator,
         [Description("Source language code.")]
         string language = "en",
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Optional source label.")]
         string? label = null,
         [Description("Optional operator note.")]
@@ -413,9 +389,10 @@ public sealed class QnATools(
         string? mediaType = null,
         [Description("Optional metadata JSON.")]
         string? metadataJson = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnACreateSource, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
             var id = await mediator.Send(new SourcesCreateSourceCommand
             {
@@ -446,15 +423,14 @@ public sealed class QnATools(
         Guid questionId,
         [Description("Source id.")]
         Guid sourceId,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Source role.")]
         SourceRole role = SourceRole.Evidence,
         [Description("Display order for the source link.")]
         int order = 0,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnALinkQuestionSource, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
             var id = await mediator.Send(new QuestionsAddSourceCommand
             {
@@ -482,15 +458,14 @@ public sealed class QnATools(
         Guid answerId,
         [Description("Source id.")]
         Guid sourceId,
-        [Description("Tenant id. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
         [Description("Source role.")]
         SourceRole role = SourceRole.Evidence,
         [Description("Display order for the source link.")]
         int order = 0,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteWriteAsync(McpToolNames.QnALinkAnswerSource, tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
         {
             var id = await mediator.Send(new AnswersAddSourceCommand
             {
@@ -507,26 +482,7 @@ public sealed class QnATools(
         });
     }
 
-    private Task<string> ExecuteAsync(Guid? tenantId, Func<Task<object?>> action)
-    {
-        return McpToolExecution.ExecuteAsync(async () =>
-        {
-            requestContext.Configure(tenantId);
-            return await action();
-        });
-    }
-
-    private Task<string> ExecuteWriteAsync(string toolName, Guid? tenantId, Func<Task<object?>> action)
-    {
-        return McpToolExecution.ExecuteAsync(async () =>
-        {
-            McpToolAuthorization.EnsureWriteToolsEnabled(options.Value.EnableWriteTools, toolName);
-            requestContext.Configure(tenantId);
-            return await action();
-        });
-    }
-
-    private int NormalizeSkip(int skipCount)
+    private static int NormalizeSkip(int skipCount)
     {
         return Math.Max(0, skipCount);
     }

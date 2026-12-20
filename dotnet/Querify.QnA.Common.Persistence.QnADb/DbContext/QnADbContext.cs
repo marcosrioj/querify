@@ -2,12 +2,9 @@ using Querify.Common.EntityFramework.Core;
 using Querify.Common.EntityFramework.Core.AutoHistory.DbContext.AutoHistory;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.QnA.Common.Persistence.QnADb.DbContext.TenantIntegrity;
 using Querify.QnA.Common.Domain.Entities;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using System.Net;
 
 namespace Querify.QnA.Common.Persistence.QnADb.DbContext;
@@ -16,16 +13,10 @@ public class QnADbContext : BaseDbContext<QnADbContext>
 {
     public QnADbContext(
         DbContextOptions<QnADbContext> options,
-        ISessionService sessionService,
-        IConfiguration configuration,
-        ITenantConnectionStringProvider tenantConnectionStringProvider,
-        IHttpContextAccessor httpContextAccessor)
+        ISessionService sessionService)
         : base(
             options,
-            sessionService,
-            configuration,
-            tenantConnectionStringProvider,
-            httpContextAccessor)
+            sessionService)
     {
     }
 
@@ -47,7 +38,6 @@ public class QnADbContext : BaseDbContext<QnADbContext>
         "Querify.QnA.Common.Persistence.QnADb.Configurations"
     ];
 
-    protected override ModuleEnum SessionModule => ModuleEnum.QnA;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

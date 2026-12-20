@@ -43,10 +43,11 @@ public class SourceController(ISourceService sourceService) : ControllerBase
         return Ok(await sourceService.CreateUploadIntent(dto, token));
     }
 
-    [HttpPost("external-url-inspection")]
+    [HttpGet("external-url-inspection")]
+    [ResponseCache(NoStore = true)]
     [ProducesResponseType(typeof(SourceExternalUrlInspectionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> InspectExternalUrl([FromBody] SourceExternalUrlInspectionRequestDto dto,
+    public async Task<IActionResult> InspectExternalUrl([FromQuery] SourceExternalUrlInspectionRequestDto dto,
         CancellationToken token)
     {
         return Ok(await sourceService.InspectExternalUrl(dto, token));

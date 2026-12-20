@@ -6,7 +6,7 @@ public sealed class BillingProcessingOptions
 {
     public const string SectionName = "TenantWorker:BillingWebhookInbox";
 
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; }
 
     [Range(1, 500)]
     public int BatchSize { get; set; } = 25;

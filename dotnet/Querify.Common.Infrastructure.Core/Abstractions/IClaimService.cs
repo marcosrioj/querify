@@ -6,5 +6,7 @@ public interface IClaimService
 
     string? GetEmail();
 
+    bool IsEmailVerified();
+
     string? GetExternalUserId();
 }

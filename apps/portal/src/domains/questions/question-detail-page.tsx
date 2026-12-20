@@ -1,10 +1,4 @@
-import {
-  startTransition,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { startTransition, useDeferredValue, useMemo, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -28,6 +22,7 @@ import type { AnswerDto } from "@/domains/answers/types";
 import { useActivationVisibilityPrompt } from "@/domains/qna/activation-visibility";
 import { QnaModuleNav } from "@/domains/qna/qna-module-nav";
 import { RecommendedNextActionCard } from "@/domains/qna/recommended-next-action-card";
+import { scrollToRelationshipSection } from "@/domains/qna/scroll-to-relationship-section";
 import { usePortalTimeZone } from "@/domains/settings/settings-hooks";
 import {
   useQuestion,
@@ -105,7 +100,7 @@ import {
 import { translateText } from "@/shared/lib/i18n-core";
 import { useLocalPagination } from "@/shared/lib/use-local-pagination";
 import { formatOptionalDateTimeInTimeZone } from "@/shared/lib/time-zone";
-import { clampPage } from "@/shared/lib/pagination";
+import { useClampedPage } from "@/shared/lib/use-clamped-page";
 import { useRelationshipListState } from "@/shared/lib/use-relationship-list-state";
 
 const answerSortingOptions = [
@@ -380,49 +375,8 @@ export function QuestionDetailPage() {
     items: questionQuery.data?.sources ?? [],
   });
 
-  useEffect(() => {
-    const totalCount = answerListQuery.data?.totalCount;
-
-    if (totalCount === undefined) {
-      return;
-    }
-
-    const nextPage = clampPage(
-      answerListState.page,
-      totalCount,
-      answerListState.pageSize,
-    );
-    if (nextPage !== answerListState.page) {
-      answerListState.setPage(nextPage);
-    }
-  }, [
-    answerListQuery.data?.totalCount,
-    answerListState.page,
-    answerListState.pageSize,
-    answerListState.setPage,
-  ]);
-
-  useEffect(() => {
-    const totalCount = activityListQuery.data?.totalCount;
-
-    if (totalCount === undefined) {
-      return;
-    }
-
-    const nextPage = clampPage(
-      activityListState.page,
-      totalCount,
-      activityListState.pageSize,
-    );
-    if (nextPage !== activityListState.page) {
-      activityListState.setPage(nextPage);
-    }
-  }, [
-    activityListQuery.data?.totalCount,
-    activityListState.page,
-    activityListState.pageSize,
-    activityListState.setPage,
-  ]);
+  useClampedPage(answerListState, answerListQuery.data?.totalCount);
+  useClampedPage(activityListState, activityListQuery.data?.totalCount);
 
   const handleAnswerStatusChange = async (answer: AnswerDto) => {
     const status =
@@ -448,45 +402,9 @@ export function QuestionDetailPage() {
     });
   };
 
-  const activateRelationshipTab = (tab: string, focusTargetId?: string) => {
-    setRelationshipTab(tab);
-    if (tab === "answers" && focusTargetId === "new-answer-headline") {
-      setAnswerCreateOpen(true);
-    }
-
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const section = document.getElementById(`question-${tab}-section`);
-        const focusTarget = focusTargetId
-          ? document.getElementById(focusTargetId)
-          : null;
-        const scrollTarget = focusTarget ?? section;
-
-        scrollTarget?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-
-        if (focusTarget instanceof HTMLElement) {
-          focusTarget.focus({ preventScroll: true });
-        }
-      });
-    });
-  };
-
-  const scrollToDetailTarget = (targetId: string) => {
-    window.requestAnimationFrame(() => {
-      const target = document.getElementById(targetId);
-
-      target?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-
-      if (target instanceof HTMLElement) {
-        target.focus({ preventScroll: true });
-      }
-    });
+  const reviewActivity = () => {
+    setRelationshipTab("activity");
+    scrollToRelationshipSection("question-activity-section");
   };
 
   if (!id) {
@@ -501,19 +419,14 @@ export function QuestionDetailPage() {
   const spaceBlocksAnswers = spaceQuery.data
     ? !spaceQuery.data.acceptsAnswers
     : false;
-  const questionNextAction = !questionQuery.data
-    ? {
-        label: "Open spaces",
-        to: "/app/spaces",
-        text: "Return to Spaces while this question loads.",
-      }
-    : questionQuery.data.status === QuestionStatus.Draft
+  const questionNextAction =
+    questionQuery.data?.status === QuestionStatus.Draft
       ? {
           label: "Review status",
           to: `/app/questions/${id}/edit`,
           text: "This draft question is not reusable yet. Activate it when it should be available for operators and automation.",
         }
-      : questionQuery.data.status === QuestionStatus.Archived
+      : questionQuery.data?.status === QuestionStatus.Archived
         ? {
             label: "Review status",
             to: `/app/questions/${id}/edit`,
@@ -521,7 +434,7 @@ export function QuestionDetailPage() {
           }
         : {
             label: "Review activity",
-            tab: "activity",
+            onClick: reviewActivity,
             text: "This question is active and available for operators and automation.",
           };
 
@@ -743,40 +656,7 @@ export function QuestionDetailPage() {
         <DetailPageSkeleton cards={6} metrics={0} />
       ) : questionQuery.data ? (
         <>
-          <RecommendedNextActionCard
-            label={questionNextAction.label}
-            text={questionNextAction.text}
-            action={
-              "to" in questionNextAction ? (
-                <Button asChild>
-                  <Link to={questionNextAction.to}>
-                    {translateText(questionNextAction.label)}
-                  </Link>
-                </Button>
-              ) : "targetId" in questionNextAction ? (
-                <Button
-                  type="button"
-                  onClick={() =>
-                    scrollToDetailTarget(questionNextAction.targetId)
-                  }
-                >
-                  {translateText(questionNextAction.label)}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() =>
-                    activateRelationshipTab(
-                      questionNextAction.tab,
-                      questionNextAction.focusTargetId,
-                    )
-                  }
-                >
-                  {translateText(questionNextAction.label)}
-                </Button>
-              )
-            }
-          />
+          <RecommendedNextActionCard {...questionNextAction} />
 
           <Card>
             <CardHeader>
@@ -1065,13 +945,6 @@ export function QuestionDetailPage() {
                                 value: sourceLink.order,
                               })}
                             </Badge>
-                            {sourceLink.source ? (
-                              <>
-                                <VisibilityBadge
-                                  visibility={sourceLink.source.visibility}
-                                />
-                              </>
-                            ) : null}
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-2">

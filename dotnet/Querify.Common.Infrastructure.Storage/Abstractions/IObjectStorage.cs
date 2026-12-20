@@ -25,9 +25,9 @@ public interface IObjectStorage
     Task<ObjectMetadata?> HeadAsync(string key, CancellationToken ct);
 
     /// <summary>
-    ///     Copies an object inside the configured private bucket.
+    ///     Copies an object inside the private bucket only if its source ETag still matches.
     /// </summary>
-    Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct);
+    Task CopyAsync(string sourceKey, string destinationKey, string etag, CancellationToken ct);
 
     /// <summary>
     ///     Deletes an object from the configured private bucket.
@@ -35,9 +35,9 @@ public interface IObjectStorage
     Task DeleteAsync(string key, CancellationToken ct);
 
     /// <summary>
-    ///     Opens an object stream for reading without buffering the whole object in memory.
+    ///     Opens the object version identified by its ETag for streaming reads.
     /// </summary>
-    Task<Stream> OpenReadAsync(string key, CancellationToken ct);
+    Task<Stream> OpenReadAsync(string key, string etag, CancellationToken ct);
 }
 
 /// <summary>

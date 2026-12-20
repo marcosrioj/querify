@@ -4,13 +4,9 @@ namespace Querify.Tenant.Worker.Business.Billing.Models;
 
 public sealed record BillingWebhookEvent
 {
-    public required Guid InboxId { get; init; }
     public required BillingProviderType Provider { get; init; }
     public required BillingWebhookEventKind Kind { get; init; }
-    public required string ExternalEventId { get; init; }
-    public required string EventType { get; init; }
     public Guid? TenantId { get; init; }
-    public string? ExternalCheckoutSessionId { get; init; }
     public string? ExternalCustomerId { get; init; }
     public string? CustomerEmail { get; init; }
     public string? ExternalSubscriptionId { get; init; }
@@ -39,8 +35,4 @@ public sealed record BillingWebhookEvent
     public string? FailureCode { get; init; }
     public string? FailureMessage { get; init; }
     public DateTime? EventCreatedAtUtc { get; init; }
-    public bool IsLiveMode { get; init; }
-    public string? ProviderAccountId { get; init; }
-    public required string RawPayloadJson { get; init; }
-    public required string RawObjectJson { get; init; }
 }

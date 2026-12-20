@@ -1,5 +1,4 @@
 import {
-  ModuleEnum,
   TenantEdition,
   TenantUserRoleType,
 } from "@/shared/constants/backend-enums";
@@ -9,7 +8,6 @@ export type TenantSummaryDto = {
   slug: string;
   name: string;
   edition: TenantEdition;
-  module: ModuleEnum;
   isActive: boolean;
   currentUserRole: TenantUserRoleType;
 };

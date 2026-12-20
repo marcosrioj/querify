@@ -5,7 +5,6 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsTestProject>true</IsTestProject>
-        <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     </PropertyGroup>
 
     <ItemGroup>
@@ -22,7 +21,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Querify.Common.Architecture.Test.IntegrationTest\Querify.Common.Architecture.Test.IntegrationTest.csproj"/>
+        <ProjectReference Include="..\Querify.Common.Architecture.Test.IntegrationTests\Querify.Common.Architecture.Test.IntegrationTests.csproj"/>
         <ProjectReference Include="..\Querify.Common.EntityFramework.Tenant\Querify.Common.EntityFramework.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Core\Querify.Common.Infrastructure.Core.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.Worker.Business.Billing\Querify.Tenant.Worker.Business.Billing.csproj"/>

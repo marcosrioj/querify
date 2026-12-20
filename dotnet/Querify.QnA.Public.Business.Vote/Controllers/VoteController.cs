@@ -1,4 +1,3 @@
-using Querify.Common.Infrastructure.Core.Attributes;
 using Querify.Models.QnA.Dtos.Answer;
 using Querify.QnA.Public.Business.Vote.Abstractions;
 using Microsoft.AspNetCore.Http;
@@ -7,7 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 namespace Querify.QnA.Public.Business.Vote.Controllers;
 
 [ApiController]
-[SkipTenantAccessValidation]
 [Route("api/qna/vote")]
 public class VoteController(IVoteService voteService) : ControllerBase
 {

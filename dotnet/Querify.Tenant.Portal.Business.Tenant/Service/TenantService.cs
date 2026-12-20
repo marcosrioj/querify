@@ -2,7 +2,6 @@ using Querify.Models.Tenant.Dtos.Tenant;
 using Querify.Tenant.Portal.Business.Tenant.Abstractions;
 using Querify.Tenant.Portal.Business.Tenant.Commands.CreateOrUpdateTenants;
 using Querify.Tenant.Portal.Business.Tenant.Commands.GenerateNewClientKey;
-using Querify.Tenant.Portal.Business.Tenant.Commands.RefreshAllowedTenantCache;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetAllTenants;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetClientKey;
 using MediatR;
@@ -29,11 +28,6 @@ public class TenantService(IMediator mediator) : ITenantService
         };
 
         return mediator.Send(command, token);
-    }
-
-    public Task<bool> RefreshAllowedTenantCache(CancellationToken token)
-    {
-        return mediator.Send(new TenantsRefreshAllowedTenantCacheCommand(), token);
     }
 
     public Task<string?> GetClientKey(Guid tenantId, CancellationToken token)

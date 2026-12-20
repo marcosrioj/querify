@@ -1,6 +1,5 @@
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.Common.Dtos;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Answer;
 using Querify.Models.QnA.Dtos.Source;
 using Querify.Models.QnA.Enums;
@@ -22,7 +21,7 @@ public sealed class AnswersGetAnswerListQueryHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Request);
 
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var query = dbContext.Answers
             .AsNoTracking()
             .Where(answer => answer.TenantId == tenantId);

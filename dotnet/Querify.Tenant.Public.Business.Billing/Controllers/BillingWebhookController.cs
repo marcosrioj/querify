@@ -1,5 +1,4 @@
 using System.Text;
-using Querify.Common.Infrastructure.Core.Attributes;
 using Querify.Tenant.Public.Business.Billing.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +8,6 @@ namespace Querify.Tenant.Public.Business.Billing.Controllers;
 
 [AllowAnonymous]
 [ApiController]
-[SkipTenantAccessValidation]
 [Route("api/public/billing/webhooks/stripe")]
 public class BillingWebhookController(IBillingWebhookService billingWebhookService) : ControllerBase
 {

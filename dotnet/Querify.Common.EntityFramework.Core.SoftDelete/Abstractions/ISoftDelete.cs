@@ -1,4 +1,4 @@
-namespace Querify.Common.EntityFramework.Core.Abstractions;
+namespace Querify.Common.EntityFramework.Core.SoftDelete.Abstractions;
 
 public interface ISoftDelete
 {

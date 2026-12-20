@@ -1,5 +1,6 @@
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
+using Querify.Models.Tenant.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
@@ -19,6 +20,10 @@ public class UsersDeleteUserCommandHandler(TenantDbContext dbContext)
                 $"User '{request.Id}' was not found.",
                 errorCode: (int)HttpStatusCode.NotFound);
         }
+
+        if (await dbContext.TenantUsers.AnyAsync(m => m.UserId == user.Id &&
+                m.Role == TenantUserRoleType.Owner && !m.Tenant.IsDeleted, cancellationToken))
+            throw new ApiErrorException("Transfer workspace ownership before deleting this user.", 409);
 
         dbContext.Users.Remove(user);
         await dbContext.SaveChangesAsync(cancellationToken);

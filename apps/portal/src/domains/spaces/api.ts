@@ -1,4 +1,5 @@
-import { portalRequest, requireAccessToken, requireTenantId } from '@/platform/api/http-client';
+import type { GetAccessToken } from '@/platform/auth/types';
+import { portalRequest, requireTenantId } from '@/platform/api/http-client';
 import { toPagedQuery } from '@/shared/lib/pagination';
 import type { PagedResultDto } from '@/shared/types/api';
 import type {
@@ -11,7 +12,7 @@ import type {
 } from '@/domains/spaces/types';
 
 export function listSpaces(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   {
     page,
@@ -37,7 +38,7 @@ export function listSpaces(
   return portalRequest<PagedResultDto<SpaceDto>>({
     service: 'qna',
     path: '/api/qna/space',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize, sorting, {
       SearchText: searchText,
@@ -51,7 +52,7 @@ export function listSpaces(
 }
 
 export function getSpace(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -59,14 +60,14 @@ export function getSpace(
   return portalRequest<SpaceDetailDto>({
     service: 'qna',
     path: `/api/qna/space/${id}`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   });
 }
 
 export function createSpace(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: SpaceCreateRequestDto,
 ) {
@@ -74,14 +75,14 @@ export function createSpace(
     service: 'qna',
     path: '/api/qna/space',
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function updateSpace(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: SpaceUpdateRequestDto,
@@ -90,14 +91,14 @@ export function updateSpace(
     service: 'qna',
     path: `/api/qna/space/${id}`,
     method: 'PUT',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function deleteSpace(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
@@ -105,13 +106,13 @@ export function deleteSpace(
     service: 'qna',
     path: `/api/qna/space/${id}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function addSpaceTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: SpaceTagCreateRequestDto,
@@ -120,14 +121,14 @@ export function addSpaceTag(
     service: 'qna',
     path: `/api/qna/space/${id}/tag`,
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function removeSpaceTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   tagId: string,
@@ -136,13 +137,13 @@ export function removeSpaceTag(
     service: 'qna',
     path: `/api/qna/space/${id}/tag/${tagId}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function addSpaceSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: SpaceSourceCreateRequestDto,
@@ -151,14 +152,14 @@ export function addSpaceSource(
     service: 'qna',
     path: `/api/qna/space/${id}/source`,
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function removeSpaceSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   sourceId: string,
@@ -167,7 +168,7 @@ export function removeSpaceSource(
     service: 'qna',
     path: `/api/qna/space/${id}/source/${sourceId}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }

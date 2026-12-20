@@ -1,5 +1,3 @@
-"use client";
-
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -67,30 +65,6 @@ const cardContentVariants = cva("min-w-0 grow p-5", {
   },
 });
 
-const cardTableVariants = cva("grid grow", {
-  variants: {
-    variant: {
-      default: "",
-      accent: "bg-card rounded-xl",
-    },
-  },
-  defaultVariants: {
-    variant: "default",
-  },
-});
-
-const cardFooterVariants = cva("flex min-w-0 items-center px-5 py-4", {
-  variants: {
-    variant: {
-      default: "border-t border-border/60",
-      accent: "bg-card rounded-b-lg mt-[2px]",
-    },
-  },
-  defaultVariants: {
-    variant: "default",
-  },
-});
-
 // Card Component
 function Card({
   className,
@@ -133,36 +107,6 @@ function CardContent({
     <div
       data-slot="card-content"
       className={cn(cardContentVariants({ variant }), className)}
-      {...props}
-    />
-  );
-}
-
-// CardTable Component
-function CardTable({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  const { variant } = useCardContext();
-  return (
-    <div
-      data-slot="card-table"
-      className={cn(cardTableVariants({ variant }), className)}
-      {...props}
-    />
-  );
-}
-
-// CardFooter Component
-function CardFooter({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  const { variant } = useCardContext();
-  return (
-    <div
-      data-slot="card-footer"
-      className={cn(cardFooterVariants({ variant }), className)}
       {...props}
     />
   );
@@ -236,10 +180,8 @@ export {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardHeading,
-  CardTable,
   CardTitle,
   CardToolbar,
 };

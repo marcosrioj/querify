@@ -6,7 +6,7 @@ public sealed class EmailProcessingOptions
 {
     public const string SectionName = "TenantWorker:EmailOutbox";
 
-    public bool Enabled { get; set; } = true;
+    public bool PlanningRemindersEnabled { get; set; }
 
     [Range(1, 500)]
     public int BatchSize { get; set; } = 25;

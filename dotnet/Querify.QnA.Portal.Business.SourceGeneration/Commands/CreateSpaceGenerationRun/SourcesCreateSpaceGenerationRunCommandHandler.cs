@@ -4,7 +4,6 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.SourceGeneration;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Spaces;
@@ -21,7 +20,7 @@ public sealed class SourcesCreateSpaceGenerationRunCommandHandler(
     public async Task<Guid> Handle(SourcesCreateSpaceGenerationRunCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId().ToString();
         var source = await dbContext.Sources
             .AsNoTracking()

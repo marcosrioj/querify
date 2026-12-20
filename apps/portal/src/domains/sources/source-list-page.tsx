@@ -10,7 +10,7 @@ import { usePortalTimeZone } from "@/domains/settings/settings-hooks";
 import {
   useDeleteSource,
   useSourceList,
-  useSourceUploadStatusListNotifications,
+  useSourceUploadStatusNotifications,
 } from "@/domains/sources/hooks";
 import type { SourceDto } from "@/domains/sources/types";
 import { useRemoveSpaceSource, useSpace } from "@/domains/spaces/hooks";
@@ -69,7 +69,7 @@ const sortingOptions = [
 
 const SOURCE_FILTER_DEFAULTS = {
   uploadStatus: "all",
-} as const;
+};
 
 type SourceRelationshipKind = "space" | "question" | "answer";
 
@@ -210,7 +210,7 @@ function sortSources(sources: SourceListRow[], sorting: string) {
 export function SourceListPage() {
   const navigate = useNavigate();
   const portalTimeZone = usePortalTimeZone();
-  useSourceUploadStatusListNotifications();
+  useSourceUploadStatusNotifications();
   const [searchParams] = useSearchParams();
   const spaceId = searchParams.get("spaceId") ?? "";
   const questionId = searchParams.get("questionId") ?? "";
@@ -275,43 +275,27 @@ export function SourceListPage() {
       }));
     }
 
-    if (questionId) {
-      return (questionQuery.data?.sources ?? [])
-        .map((link) =>
-          link.source
-            ? {
-                ...link.source,
-                relationship: {
-                  parentKind: "question" as const,
-                  linkId: link.id,
-                  role: link.role,
-                  order: link.order,
-                },
-              }
-            : null,
-        )
-        .filter((source): source is SourceListRow => Boolean(source));
-    }
+    const links = questionId
+      ? questionQuery.data?.sources
+      : answerId
+        ? answerQuery.data?.sources
+        : undefined;
 
-    if (answerId) {
-      return (answerQuery.data?.sources ?? [])
-        .map((link) =>
-          link.source
-            ? {
-                ...link.source,
-                relationship: {
-                  parentKind: "answer" as const,
-                  linkId: link.id,
-                  role: link.role,
-                  order: link.order,
-                },
-              }
-            : null,
-        )
-        .filter((source): source is SourceListRow => Boolean(source));
-    }
-
-    return [];
+    return (links ?? []).flatMap<SourceListRow>((link) =>
+      link.source
+        ? [
+            {
+              ...link.source,
+              relationship: {
+                parentKind: questionId ? "question" : "answer",
+                linkId: link.id,
+                role: link.role,
+                order: link.order,
+              },
+            },
+          ]
+        : [],
+    );
   }, [
     answerId,
     answerQuery.data?.sources,

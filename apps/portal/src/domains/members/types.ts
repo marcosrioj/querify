@@ -14,5 +14,4 @@ export type TenantUserDto = {
 export type AddTenantMemberRequestDto = {
   name: string;
   email: string;
-  role: TenantUserRoleType;
 };

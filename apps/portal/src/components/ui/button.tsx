@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { ChevronDown, LucideIcon } from 'lucide-react';
 import { Slot as SlotPrimitive } from 'radix-ui';
 import { type VariantProps } from 'class-variance-authority';
 import { buttonVariants } from '@/components/ui/button.variants';
@@ -52,12 +51,4 @@ function Button({
   );
 }
 
-interface ButtonArrowProps extends React.SVGProps<SVGSVGElement> {
-  icon?: LucideIcon; // Allows passing any Lucide icon
-}
-
-function ButtonArrow({ icon: Icon = ChevronDown, className, ...props }: ButtonArrowProps) {
-  return <Icon data-slot="button-arrow" className={cn('ms-auto -me-1', className)} {...props} />;
-}
-
-export { Button, ButtonArrow };
+export { Button };

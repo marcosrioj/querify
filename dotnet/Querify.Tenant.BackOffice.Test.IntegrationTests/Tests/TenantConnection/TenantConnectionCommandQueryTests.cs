@@ -1,4 +1,5 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Models.Common.Enums;
 using Querify.Models.Tenant.Dtos.TenantConnection;
@@ -15,6 +16,37 @@ namespace Querify.Tenant.BackOffice.Test.IntegrationTests.Tests.TenantConnection
 public class TenantConnectionCommandQueryTests
 {
     [Fact]
+    public async Task ControlPlaneCannotBeConfiguredAsWorkspaceDatabase()
+    {
+        using var context = TestContext.Create();
+        var handler = new TenantConnectionsCreateTenantConnectionCommandHandler(context.DbContext);
+        var request = new TenantConnectionsCreateTenantConnectionCommand
+        {
+            Module = ModuleEnum.Tenant, ConnectionString = IntegrationTestConnectionStrings.Tenant, IsCurrent = true
+        };
+        var error = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(request, default));
+        Assert.Equal(400, error.ErrorCode);
+    }
+
+    [Fact]
+    public async Task DuplicateCurrentRouteIsRejectedWithoutChangingTheSelectedDatabase()
+    {
+        using var context = TestContext.Create();
+        var current = await TestDataFactory.SeedTenantConnectionAsync(context.DbContext,
+            module: ModuleEnum.QnA, isCurrent: true);
+        var handler = new TenantConnectionsCreateTenantConnectionCommandHandler(context.DbContext);
+        var request = new TenantConnectionsCreateTenantConnectionCommand
+        {
+            Module = ModuleEnum.QnA,
+            ConnectionString = IntegrationTestConnectionStrings.CreateNamed("second"),
+            IsCurrent = true
+        };
+        var error = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(request, default));
+        Assert.Equal(409, error.ErrorCode);
+        Assert.Equal(current.Id, (await context.DbContext.GetCurrentTenantConnection(ModuleEnum.QnA)).Id);
+    }
+
+    [Fact]
     public async Task CreateTenantConnection_PersistsEntityAndReturnsId()
     {
         using var context = TestContext.Create();
@@ -22,7 +54,7 @@ public class TenantConnectionCommandQueryTests
         var handler = new TenantConnectionsCreateTenantConnectionCommandHandler(context.DbContext);
         var request = new TenantConnectionsCreateTenantConnectionCommand
         {
-            Module = ModuleEnum.Tenant,
+            Module = ModuleEnum.Planning,
             ConnectionString = IntegrationTestConnectionStrings.Tenant,
             IsCurrent = true
         };
@@ -31,7 +63,7 @@ public class TenantConnectionCommandQueryTests
 
         var connection = await context.DbContext.TenantConnections.FindAsync(id);
         Assert.NotNull(connection);
-        Assert.Equal(ModuleEnum.Tenant, connection!.Module);
+        Assert.Equal(ModuleEnum.Planning, connection!.Module);
         Assert.Equal(request.ConnectionString, connection.ConnectionString);
         Assert.True(connection.IsCurrent);
     }
@@ -46,7 +78,7 @@ public class TenantConnectionCommandQueryTests
         var request = new TenantConnectionsUpdateTenantConnectionCommand
         {
             Id = connection.Id,
-            Module = ModuleEnum.Tenant,
+            Module = ModuleEnum.Planning,
             ConnectionString = IntegrationTestConnectionStrings.CreateNamed("updated"),
             IsCurrent = false
         };
@@ -55,9 +87,36 @@ public class TenantConnectionCommandQueryTests
 
         var updated = await context.DbContext.TenantConnections.FindAsync(connection.Id);
         Assert.NotNull(updated);
-        Assert.Equal(ModuleEnum.Tenant, updated!.Module);
+        Assert.Equal(ModuleEnum.Planning, updated!.Module);
         Assert.Equal(request.ConnectionString, updated.ConnectionString);
         Assert.False(updated.IsCurrent);
+    }
+
+    [Fact]
+    public async Task ActivatingRedactedPlanningRouteKeepsItsDatabase()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var tenant = await TestDataFactory.SeedTenantAsync(db);
+        var assigned = IntegrationTestConnectionStrings.CreateNamed("shared-planning");
+        var connection = await TestDataFactory.SeedTenantConnectionAsync(db,
+            ModuleEnum.Planning, assigned, isCurrent: false);
+        db.ChangeTracker.Clear();
+        var dto = await new TenantConnectionsGetTenantConnectionQueryHandler(db)
+            .Handle(new() { Id = connection.Id }, default);
+        Assert.NotNull(dto);
+        Assert.Empty(dto.ConnectionString);
+
+        await new TenantConnectionsUpdateTenantConnectionCommandHandler(db).Handle(new()
+        {
+            Id = dto.Id,
+            Module = dto.Module,
+            ConnectionString = dto.ConnectionString,
+            IsCurrent = true
+        }, default);
+
+        db.ChangeTracker.Clear();
+        Assert.Equal(assigned, db.GetTenantConnectionString(tenant.Id, ModuleEnum.Planning));
     }
 
     [Fact]
@@ -89,8 +148,7 @@ public class TenantConnectionCommandQueryTests
         await handler.Handle(new TenantConnectionsDeleteTenantConnectionCommand { Id = connection.Id },
             CancellationToken.None);
 
-        context.DbContext.SoftDeleteFiltersEnabled = false;
-        var deleted = await context.DbContext.TenantConnections.FindAsync(connection.Id);
+        var deleted = await context.DbContext.TenantConnections.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(x => x.Id == connection.Id);
         Assert.NotNull(deleted);
         Assert.True(deleted!.IsDeleted);
     }
@@ -131,7 +189,7 @@ public class TenantConnectionCommandQueryTests
     {
         using var context = TestContext.Create();
         await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.QnA);
-        await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Tenant);
+        await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Planning);
 
         var handler = new TenantConnectionsGetTenantConnectionListQueryHandler(context.DbContext);
         var request = new TenantConnectionsGetTenantConnectionListQuery
@@ -150,7 +208,7 @@ public class TenantConnectionCommandQueryTests
     {
         using var context = TestContext.Create();
         await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.QnA, isCurrent: false);
-        await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Tenant, isCurrent: true);
+        await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Planning, isCurrent: true);
 
         var handler = new TenantConnectionsGetTenantConnectionListQueryHandler(context.DbContext);
         var request = new TenantConnectionsGetTenantConnectionListQuery
@@ -173,7 +231,7 @@ public class TenantConnectionCommandQueryTests
     public async Task GetTenantConnectionList_FallsBackToUpdatedDateWhenSortingInvalid()
     {
         using var context = TestContext.Create();
-        var first = await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Tenant);
+        var first = await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Planning);
         await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.QnA);
         first.IsCurrent = !first.IsCurrent;
         await context.DbContext.SaveChangesAsync();
@@ -191,7 +249,7 @@ public class TenantConnectionCommandQueryTests
 
         var result = await handler.Handle(request, CancellationToken.None);
 
-        Assert.Equal(ModuleEnum.Tenant, result.Items[0].Module);
+        Assert.Equal(ModuleEnum.Planning, result.Items[0].Module);
         Assert.Equal(ModuleEnum.QnA, result.Items[1].Module);
     }
 
@@ -240,7 +298,7 @@ public class TenantConnectionCommandQueryTests
     {
         using var context = TestContext.Create();
         await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.QnA, isCurrent: false);
-        await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Tenant, isCurrent: true);
+        await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.Planning, isCurrent: true);
         await TestDataFactory.SeedTenantConnectionAsync(context.DbContext, module: ModuleEnum.QnA, isCurrent: true);
 
         var handler = new TenantConnectionsGetTenantConnectionListQueryHandler(context.DbContext);

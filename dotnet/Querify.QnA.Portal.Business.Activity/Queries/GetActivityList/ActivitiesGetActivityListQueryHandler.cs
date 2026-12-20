@@ -1,6 +1,5 @@
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.Common.Dtos;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Activity;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -20,7 +19,7 @@ public sealed class ActivitiesGetActivityListQueryHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Request);
 
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var query = dbContext.Activities
             .Where(activity => activity.TenantId == tenantId);
 

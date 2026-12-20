@@ -1,88 +1,27 @@
-using System.Net;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Attributes;
 using Querify.Common.Infrastructure.Core.Constants;
-using Querify.Models.Common.Enums;
-using Microsoft.AspNetCore.Http;
+using Querify.Common.Infrastructure.Core.Extensions;
 
 namespace Querify.Common.Infrastructure.Core.Middleware;
 
-public sealed class TenantResolutionMiddleware(
-    RequestDelegate next,
-    TenantResolutionOptions options)
+public sealed class TenantResolutionMiddleware(RequestDelegate next)
 {
     public const string TenantHeaderName = "X-Tenant-Id";
 
-    public async Task Invoke(
-        HttpContext context,
-        ISessionService sessionService,
-        IAllowedTenantStore allowedTenantStore,
-        IAllowedTenantProvider allowedTenantProvider)
+    public async Task Invoke(HttpContext context, ISessionService session, ITenantMembership membership)
     {
-        var skipTenantValidation = IsTenantAccessValidationSkipped(context);
-
-        if (!context.Request.Headers.TryGetValue(TenantHeaderName, out var headerValues))
+        var metadata = context.GetEndpoint()?.Metadata;
+        if (metadata?.GetMetadata<WorkspaceRequiredAttribute>() != null && metadata.GetMetadata<IAllowAnonymous>() == null)
         {
-            if (skipTenantValidation)
-            {
-                await next(context);
-                return;
-            }
+            var tenantId = context.GetTenantIdFromHeader();
+            if (!await membership.IsMember(tenantId, session.GetUserId(), context.RequestAborted))
+                throw new ApiErrorException("The selected workspace is not available for the current user.", 403);
 
-            throw new ApiErrorException(
-                $"Missing required header '{TenantHeaderName}'.",
-                errorCode: (int)HttpStatusCode.BadRequest);
+            context.Items[TenantContextKeys.TenantIdItemKey] = tenantId;
         }
-
-        var rawTenantId = headerValues.FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(rawTenantId) || !Guid.TryParse(rawTenantId, out var tenantId))
-        {
-            throw new ApiErrorException(
-                $"Header '{TenantHeaderName}' must be a valid GUID.",
-                errorCode: (int)HttpStatusCode.BadRequest);
-        }
-
-        if (!skipTenantValidation)
-        {
-            var userId = sessionService.GetUserId();
-            var allowedTenants = await allowedTenantStore.GetAllowedTenantIds(userId, context.RequestAborted);
-            if (allowedTenants is null)
-            {
-                allowedTenants = await allowedTenantProvider.GetAllowedTenantIds(userId, context.RequestAborted);
-                await allowedTenantStore.SetAllowedTenantIds(userId, allowedTenants,
-                    cancellationToken: context.RequestAborted);
-            }
-
-            if (!IsTenantAllowed(allowedTenants, options.Module, tenantId))
-            {
-                throw new ApiErrorException(
-                    $"Tenant '{tenantId}' is not allowed for the current user.",
-                    errorCode: (int)HttpStatusCode.Forbidden);
-            }
-        }
-
-        context.Items[TenantContextKeys.TenantIdItemKey] = tenantId;
-
         await next(context);
     }
-
-    private static bool IsTenantAccessValidationSkipped(HttpContext context)
-    {
-        var endpoint = context.GetEndpoint();
-        return endpoint?.Metadata.GetMetadata<SkipTenantAccessValidationAttribute>() is not null;
-    }
-
-    private static bool IsTenantAllowed(IReadOnlyDictionary<string, IReadOnlyCollection<Guid>> allowedTenants,
-        ModuleEnum module,
-        Guid tenantId)
-    {
-        var moduleKey = module.ToString();
-        return allowedTenants.TryGetValue(moduleKey, out var tenantIds) && tenantIds.Contains(tenantId);
-    }
-}
-
-public sealed class TenantResolutionOptions
-{
-    public ModuleEnum Module { get; init; }
 }

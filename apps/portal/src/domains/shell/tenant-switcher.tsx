@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Check, ChevronsUpDown, LoaderCircle } from "lucide-react";
-import { flushSync } from "react-dom";
-import { useLocation, useMatches, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Command,
   CommandEmpty,
@@ -11,7 +9,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { useRefreshAllowedTenantCache } from "@/domains/tenants/hooks";
 import { useTenant } from "@/platform/tenant/use-tenant";
 import { cn } from "@/lib/utils";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
@@ -28,93 +25,24 @@ import {
   TenantUserRoleBadge,
 } from "@/shared/ui/status-badges";
 
-const tenantScopedQueryRoots = new Set([
-  "qna",
-  "members",
-  "billing",
-  "settings",
-  "tenant-domain",
-]);
-
-function isTenantScopedPortalQueryKey(queryKey: readonly unknown[]) {
-  return (
-    queryKey[0] === "portal" &&
-    typeof queryKey[1] === "string" &&
-    tenantScopedQueryRoots.has(queryKey[1])
-  );
-}
-
-function hasIdSearchParam(search: string) {
-  const searchParams = new URLSearchParams(search);
-
-  for (const [key, value] of searchParams) {
-    const normalizedKey = key.trim();
-    const isIdParam =
-      normalizedKey === "id" ||
-      normalizedKey.endsWith("Id") ||
-      normalizedKey.endsWith("ID");
-
-    if (isIdParam && value.trim()) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 export function TenantSwitcher() {
   const { t } = usePortalI18n();
   const [open, setOpen] = useState(false);
-  const location = useLocation();
-  const matches = useMatches();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { tenants, currentTenantId, setCurrentTenantId, isLoading } =
-    useTenant();
-  const refreshAllowedTenantCache = useRefreshAllowedTenantCache();
-  const currentTenant =
-    tenants.find((tenant) => tenant.id === currentTenantId) ?? tenants[0];
-  const selectedTenantId = currentTenantId ?? currentTenant?.id;
-  const currentUrlHasId =
-    matches.some((match) => Boolean(match.params.id)) ||
-    hasIdSearchParam(location.search);
+  const {
+    tenants,
+    currentTenantId,
+    currentTenant,
+    selectTenant,
+    isLoading,
+    isSwitchingTenant,
+  } = useTenant();
 
   async function handleTenantChange(tenantId: string) {
-    if (tenantId === selectedTenantId || refreshAllowedTenantCache.isPending) {
-      return;
-    }
+    if (tenantId === currentTenantId || isSwitchingTenant) return;
 
-    try {
-      const cacheUpdated = await refreshAllowedTenantCache.mutateAsync();
-      if (!cacheUpdated) {
-        return;
-      }
-
-      if (currentUrlHasId) {
-        await queryClient.cancelQueries({
-          predicate: (query) => isTenantScopedPortalQueryKey(query.queryKey),
-        });
-        await Promise.resolve(
-          navigate("/app/dashboard", {
-            replace: true,
-            state: null,
-            flushSync: true,
-          }),
-        );
-        setCurrentTenantId(tenantId);
-        return;
-      }
-
-      flushSync(() => {
-        setCurrentTenantId(tenantId);
-      });
-
-      await queryClient.invalidateQueries({
-        predicate: (query) => isTenantScopedPortalQueryKey(query.queryKey),
-        refetchType: "active",
-      });
-    } catch {
-      // Mutation errors are surfaced by the shared query provider.
+    if (await selectTenant(tenantId)) {
+      navigate("/app/dashboard", { replace: true });
     }
   }
 
@@ -156,7 +84,7 @@ export function TenantSwitcher() {
           autoHeight
           className="h-auto w-full justify-start rounded-xl border-border/80 bg-background px-3 py-2.5 text-left shadow-xs shadow-black/5 hover:border-primary/20 hover:bg-primary/[0.03]"
           aria-label={t("Switch workspace")}
-          disabled={refreshAllowedTenantCache.isPending}
+          disabled={isSwitchingTenant}
         >
           <div className="flex w-full items-center gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/15">
@@ -178,7 +106,7 @@ export function TenantSwitcher() {
             </div>
 
             <div className="pt-1 text-muted-foreground">
-              {refreshAllowedTenantCache.isPending ? (
+              {isSwitchingTenant ? (
                 <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <ChevronsUpDown className="size-4" />
@@ -220,7 +148,7 @@ export function TenantSwitcher() {
               className="p-0 [&_[cmdk-group-heading]]:px-1 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:pt-0"
             >
               {tenants.map((tenant) => {
-                const isSelected = tenant.id === selectedTenantId;
+                const isSelected = tenant.id === currentTenantId;
                 const roleLabel = t(
                   tenantUserRoleTypeLabels[tenant.currentUserRole],
                 );
@@ -230,7 +158,7 @@ export function TenantSwitcher() {
                     key={tenant.id}
                     value={`${tenant.name} ${tenant.slug} ${roleLabel}`}
                     keywords={[tenant.slug, roleLabel]}
-                    disabled={refreshAllowedTenantCache.isPending}
+                    disabled={isSwitchingTenant}
                     onSelect={() => {
                       setOpen(false);
                       void handleTenantChange(tenant.id);

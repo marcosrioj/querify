@@ -3,8 +3,7 @@ using MediatR;
 using ModelContextProtocol.Server;
 using Querify.Mcp.Common.Constants;
 using Querify.Mcp.Server.Infrastructure;
-using Querify.Tenant.Portal.Business.Billing.Queries.GetBillingSubscription;
-using Querify.Tenant.Portal.Business.Billing.Queries.GetBillingSummary;
+using Querify.Tenant.Portal.Business.Billing.Abstractions;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetAllTenants;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetClientKey;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetTenantUserList;
@@ -15,6 +14,7 @@ namespace Querify.Mcp.Server.Tools;
 [McpServerToolType]
 public sealed class TenantTools(
     IMediator mediator,
+    IBillingPortalService billing,
     McpRequestContext requestContext)
 {
     [McpServerTool(
@@ -22,13 +22,12 @@ public sealed class TenantTools(
         ReadOnly = true,
         Destructive = false,
         OpenWorld = false)]
-    [Description("Reads workspaces available to the configured MCP service user through the Tenant query boundary.")]
+    [Description("Reads workspaces available to the authenticated user through the Tenant query boundary.")]
     public Task<string> ListWorkspaces(
-        [Description("Tenant id used to establish MCP session context. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new TenantsGetAllTenantsQuery(), cancellationToken));
     }
 
@@ -39,12 +38,11 @@ public sealed class TenantTools(
         OpenWorld = false)]
     [Description("Reads a workspace client key through the Tenant query boundary. This tool never generates or rotates keys.")]
     public Task<string> GetClientKey(
-        [Description("Tenant id.")]
-        Guid tenantId,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
-            await mediator.Send(new TenantsGetClientKeyQuery { TenantId = tenantId }, cancellationToken));
+        return McpToolExecution.ExecuteAsync(async () =>
+            await mediator.Send(new TenantsGetClientKeyQuery { TenantId = requestContext.Session.TenantId }, cancellationToken));
     }
 
     [McpServerTool(
@@ -54,12 +52,11 @@ public sealed class TenantTools(
         OpenWorld = false)]
     [Description("Reads workspace members through the Tenant query boundary.")]
     public Task<string> ListMembers(
-        [Description("Tenant id.")]
-        Guid tenantId,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
-            await mediator.Send(new TenantUsersGetTenantUserListQuery { TenantId = tenantId }, cancellationToken));
+        return McpToolExecution.ExecuteAsync(async () =>
+            await mediator.Send(new TenantUsersGetTenantUserListQuery { TenantId = requestContext.Session.TenantId }, cancellationToken));
     }
 
     [McpServerTool(
@@ -67,13 +64,12 @@ public sealed class TenantTools(
         ReadOnly = true,
         Destructive = false,
         OpenWorld = false)]
-    [Description("Reads the configured MCP service user's profile through the Tenant User query boundary.")]
+    [Description("Reads the authenticated user's profile through the Tenant User query boundary.")]
     public Task<string> GetProfile(
-        [Description("Tenant id used to establish MCP session context. When omitted, McpServer:DefaultTenantId is used.")]
-        Guid? tenantId = null,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
+        return McpToolExecution.ExecuteAsync(async () =>
             await mediator.Send(new UsersGetUserProfileQuery(), cancellationToken));
     }
 
@@ -84,12 +80,11 @@ public sealed class TenantTools(
         OpenWorld = false)]
     [Description("Reads workspace billing summary through the Tenant Billing query boundary.")]
     public Task<string> GetBillingSummary(
-        [Description("Tenant id.")]
-        Guid tenantId,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
-            await mediator.Send(new GetBillingSummaryQuery { TenantId = tenantId }, cancellationToken));
+        return McpToolExecution.ExecuteAsync(async () =>
+            await billing.GetSummary(requestContext.Session.TenantId, cancellationToken));
     }
 
     [McpServerTool(
@@ -99,20 +94,11 @@ public sealed class TenantTools(
         OpenWorld = false)]
     [Description("Reads workspace subscription details through the Tenant Billing query boundary.")]
     public Task<string> GetSubscription(
-        [Description("Tenant id.")]
-        Guid tenantId,
+        [Description(McpInvocation.DetailHint)] string? detail = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(tenantId, async () =>
-            await mediator.Send(new GetBillingSubscriptionQuery { TenantId = tenantId }, cancellationToken));
+        return McpToolExecution.ExecuteAsync(async () =>
+            await billing.GetSubscription(requestContext.Session.TenantId, cancellationToken));
     }
 
-    private Task<string> ExecuteAsync(Guid? tenantId, Func<Task<object?>> action)
-    {
-        return McpToolExecution.ExecuteAsync(async () =>
-        {
-            requestContext.Configure(tenantId);
-            return await action();
-        });
-    }
 }

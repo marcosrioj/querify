@@ -3,7 +3,6 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.SourceGeneration;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 
@@ -17,7 +16,7 @@ public sealed class SourcesGetSpaceGenerationRunQueryHandler(
     public async Task<SourceGenerationRunDto> Handle(SourcesGetSpaceGenerationRunQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.SourceGenerationRuns
             .AsNoTracking()
             .Where(run => run.TenantId == tenantId && run.Id == request.RunId)

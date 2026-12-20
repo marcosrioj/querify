@@ -1,5 +1,4 @@
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Source;
 using Querify.QnA.Common.Domain.BusinessRules.Sources;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
@@ -18,7 +17,7 @@ public sealed class SourcesCreateSourceCommandHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Request);
 
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId().ToString();
         var entity = new Common.Domain.Entities.Source
         {

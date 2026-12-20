@@ -1,118 +1,52 @@
-# Migration Tool
+# Migration tool
 
-## Purpose
+`Querify.Tools.Migration` applies pending EF Core migrations and runs design-time scaffolding for one selected context. The initial migrations in this repository target **new databases**. For a fresh local installation, [seed option 2](seed-tool.md) provisions the databases, applies the migrations and creates the required routes.
 
-`Querify.Tools.Migration` is the tenant-aware migration runner for Querify module databases. It reads tenant metadata first, then applies supported module migrations to the correct tenant databases.
+## Context ownership
 
-## What it manages
+| Menu | Module | Context | Target for database updates |
+|---|---|---|---|
+| 1 | QnA | `QnADbContext` | QnA primary tenant databases and the current QnA route |
+| 2 | Planning | `PlanningDbContext` | Planning primary tenant databases and the current Planning route, with a separate `planning` schema |
+| 3 | Integrations | `IntegrationsDbContext` | The `integrations` schema in TenantDb |
+| 4 | Tenant | `TenantDbContext` | The control-plane database, TenantDb |
 
-The tool manages supported module databases. Current supported module targets:
+Run the commands from the repository root. Environment variables override `dotnet/Querify.Tools.Seed/appsettings.json` when that file is present. Set `ConnectionStrings__TenantDb` explicitly when targeting a different control plane. Each PostgreSQL connection must specify a database name. Use the same `DataProtection__KeyRingPath` as the services that stored the module routes. The database addresses stored by the seed must resolve in the environment running the tool.
 
-- `QnA`
-- `Direct`
-- `Broadcast`
+Run `dotnet run --project dotnet/Querify.Tools.Migration` without arguments for the interactive menu. Choose a module above and then **1** for `migrations-add` or **2** for `database-update`. Only the first command asks for a migration name. CLI mode requires both `--module` and `--command`.
 
-It uses the tenant database to discover which module database connection strings exist and then applies migrations across those databases. For a tenant whose primary module is QnA, sibling module databases are discovered through current `TenantConnections` for `Direct` and `Broadcast`.
+## Apply migrations
 
-It does not manage the QnA worker Hangfire storage database. Use [`hangfire-qna-db.md`](hangfire-qna-db.md) for `Querify.QnA.Common.Persistence.HangfireQnaDb` commands.
+For a new deployment without local seed data, initialize Tenant first. Integrations shares that database and maintains its own migration history. Neither command requires workspace routes.
 
-## How it works
-
-1. Load the solution root.
-2. Read the tenant database connection string.
-3. Choose a module.
-4. Choose a command.
-5. Either:
-   - add a new EF Core migration, or
-   - run database update across all tenant databases for the selected module.
-
-## Interactive usage
-
-```bash
-dotnet run --project dotnet/Querify.Tools.Migration
+```sh
+dotnet run --project dotnet/Querify.Tools.Migration -- --module Tenant --command database-update
+dotnet run --project dotnet/Querify.Tools.Migration -- --module Integrations --command database-update
 ```
 
-The tool prompts for:
+Provision the appropriate primary and current module routes in the control plane before running QnA or Planning updates.
 
-- module (`QnA`, `Direct`, or `Broadcast`)
-- migration command
-- migration name when you choose `migrations-add`
-
-## CLI usage
-
-### Apply QnA database updates
-
-```bash
+```sh
 dotnet run --project dotnet/Querify.Tools.Migration -- --module QnA --command database-update
+dotnet run --project dotnet/Querify.Tools.Migration -- --module Planning --command database-update
 ```
 
-### Apply Direct database updates
+The tool reads the current route and all primary tenant routes for the selected module in one query. Soft-deleted rows are excluded. Each distinct host, port, database and search path is updated once, even when multiple workspaces share it. The tool decrypts and validates these routes before applying updates. An empty target list, an unreadable route or a missing database name fails the command. The QnA and Planning design-time settings cannot substitute for a missing workspace route.
 
-```bash
-dotnet run --project dotnet/Querify.Tools.Migration -- --module Direct --command database-update
+EF Core creates a missing database if the PostgreSQL identity has permission. Existing databases require permissions to apply pending schema changes. Check the target count and exit status. A failure stops the run. Databases updated earlier keep their changes. Correct the failure and rerun the same command to resume from each context’s migration history.
+
+The direct EF CLI remains available for a specific database. For example, to update Tenant with the same design-time configuration, run
+
+```sh
+dotnet ef database update --context TenantDbContext --project dotnet/Querify.Common.EntityFramework.Tenant --startup-project dotnet/Querify.Tools.Migration
 ```
 
-### Apply Broadcast database updates
+## Generate an explicitly requested migration
 
-```bash
-dotnet run --project dotnet/Querify.Tools.Migration -- --module Broadcast --command database-update
+Follow the [behavior change playbook](../../behavior-change-playbook.md). Update model configuration, ownership checks and isolation tests in the responsible project. Generate a migration only for the requested context. For example, the following command targets Planning.
+
+```sh
+dotnet run --project dotnet/Querify.Tools.Migration -- --module Planning --command migrations-add --migration-name AddExampleChange
 ```
 
-### Add a new QnA migration
-
-```bash
-dotnet run --project dotnet/Querify.Tools.Migration -- --module QnA --command migrations-add --migration-name AddExampleChange
-```
-
-Use the same pattern with `--module Direct` or `--module Broadcast` when the schema change belongs to those persistence projects.
-
-## Configuration source
-
-The tool reads the tenant database connection through the repository configuration used by the solution, ultimately relying on the tenant-side configuration rather than hardcoding a second migration-only environment model.
-
-Operationally, that means:
-
-- the tenant database must already be reachable
-- tenant records or current `TenantConnections` must contain the relevant module database connection strings
-- `dotnet/Querify.Tools.Seed/appsettings.json` carries the local fallback connection strings for QnA, Direct, and Broadcast design-time scaffolding
-
-## Recommended workflow
-
-### On a fresh local environment
-
-1. Start the base services.
-2. Run the seed tool first, or manually migrate `TenantDbContext`:
-
-```bash
-dotnet ef database update \
-  --project dotnet/Querify.Common.EntityFramework.Tenant \
-  --startup-project dotnet/Querify.Tenant.BackOffice.Api
-```
-
-3. Run the migration tool with `database-update` when tenant metadata already exists.
-
-The seed tool ensures current `TenantConnections` for QnA, Direct, and Broadcast. If you skip the seed tool, create those tenant-side records before using `database-update` for Direct or Broadcast.
-
-### When introducing a schema change
-
-1. make the EF model change in the correct persistence project
-2. update the owning module `DbContext/TenantIntegrity` rule when the schema adds or changes a tenant-owned relationship
-3. add the migration with `migrations-add`
-4. apply the update locally
-5. run the relevant integration tests
-
-Tenant-integrity code is part of the model change, not a later command-handler task. The migration should represent the schema; the owning `DbContext` should enforce cross-tenant relationship validity before the changed schema is used.
-
-## Common failure cases
-
-- tenant database is not reachable
-- tenant metadata does not have the expected module database connection string
-- the solution root cannot be located
-- `migrations-add` is used without `--migration-name` in CLI mode
-
-## Related documents
-
-- [`seed-tool.md`](seed-tool.md)
-- [`hangfire-qna-db.md`](hangfire-qna-db.md)
-- [`local-development.md`](local-development.md)
-- [`../architecture/dotnet-backend-overview.md`](../architecture/dotnet-backend-overview.md)
+The design-time factories use `ConnectionStrings__TenantDb` for Tenant and Integrations, `ConnectionStrings__QnADb` for QnA and `ConnectionStrings__PlanningDb` for Planning. An absent or blank Planning setting defaults to QnADb. Design-time construction does not query tenant records. Inspect the generated operations and validate them on a disposable database with the appropriate integration tests.

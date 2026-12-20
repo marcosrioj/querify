@@ -56,7 +56,7 @@ export function useQuestionList(params: {
   gcTime?: number;
   refetchOnMount?: boolean | "always";
 }) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
   const {
     enabled = true,
@@ -69,12 +69,7 @@ export function useQuestionList(params: {
   return useQuery({
     queryKey: questionKeys.list(currentTenantId, requestParams),
     queryFn: ({ signal }) =>
-      listQuestions(
-        session?.accessToken,
-        currentTenantId,
-        requestParams,
-        signal,
-      ),
+      listQuestions(getAccessToken, currentTenantId, requestParams, signal),
     enabled: enabled && status === "ready" && Boolean(currentTenantId),
     placeholderData: keepPreviousQnaTenantData(currentTenantId),
     gcTime,
@@ -84,13 +79,13 @@ export function useQuestionList(params: {
 }
 
 export function useQuestion(id: string | undefined) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
 
   return useQuery({
     queryKey: questionKeys.detail(currentTenantId, id ?? "unknown"),
     queryFn: ({ signal }) =>
-      getQuestion(session?.accessToken, currentTenantId, id ?? "", signal),
+      getQuestion(getAccessToken, currentTenantId, id ?? "", signal),
     enabled: status === "ready" && Boolean(currentTenantId) && Boolean(id),
   });
 }
@@ -107,14 +102,14 @@ function useInvalidateQna() {
 }
 
 export function useCreateQuestion() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "create"],
     mutationFn: (body: QuestionCreateRequestDto) =>
-      createQuestion(session?.accessToken, currentTenantId, body),
+      createQuestion(getAccessToken, currentTenantId, body),
     onSuccess: async () => {
       toast.success(translateText("Question created."));
       await invalidateQna();
@@ -123,14 +118,14 @@ export function useCreateQuestion() {
 }
 
 export function useUpdateQuestion(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "update", id],
     mutationFn: (body: QuestionUpdateRequestDto) =>
-      updateQuestion(session?.accessToken, currentTenantId, id, body),
+      updateQuestion(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Question updated."));
       await invalidateQna();
@@ -139,7 +134,7 @@ export function useUpdateQuestion(id: string) {
 }
 
 export function useUpdateQuestionStatus() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
@@ -154,7 +149,7 @@ export function useUpdateQuestionStatus() {
       status: QuestionStatus;
       visibility?: VisibilityScope;
     }) =>
-      updateQuestion(session?.accessToken, currentTenantId, question.id, {
+      updateQuestion(getAccessToken, currentTenantId, question.id, {
         title: question.title,
         summary: question.summary ?? undefined,
         contextNote: question.contextNote ?? undefined,
@@ -176,14 +171,14 @@ export function useUpdateQuestionStatus() {
 }
 
 export function useDeleteQuestion() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "delete"],
     mutationFn: (id: string) =>
-      deleteQuestion(session?.accessToken, currentTenantId, id),
+      deleteQuestion(getAccessToken, currentTenantId, id),
     onSuccess: async () => {
       toast.success(translateText("Question deleted."));
       await invalidateQna();
@@ -192,14 +187,14 @@ export function useDeleteQuestion() {
 }
 
 export function useAddQuestionTag(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "tag", id, "add"],
     mutationFn: (body: QuestionTagCreateRequestDto) =>
-      addQuestionTag(session?.accessToken, currentTenantId, id, body),
+      addQuestionTag(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Question tag added."));
       await invalidateQna();
@@ -208,14 +203,14 @@ export function useAddQuestionTag(id: string) {
 }
 
 export function useRemoveQuestionTag(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "tag", id, "remove"],
     mutationFn: (tagId: string) =>
-      removeQuestionTag(session?.accessToken, currentTenantId, id, tagId),
+      removeQuestionTag(getAccessToken, currentTenantId, id, tagId),
     onSuccess: async () => {
       toast.success(translateText("Question tag removed."));
       await invalidateQna();
@@ -224,14 +219,14 @@ export function useRemoveQuestionTag(id: string) {
 }
 
 export function useAddQuestionSource(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "source", id, "add"],
     mutationFn: (body: QuestionSourceLinkCreateRequestDto) =>
-      addQuestionSource(session?.accessToken, currentTenantId, id, body),
+      addQuestionSource(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Question source added."));
       await invalidateQna();
@@ -240,19 +235,14 @@ export function useAddQuestionSource(id: string) {
 }
 
 export function useRemoveQuestionSource(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...questionKeys.all(currentTenantId), "source", id, "remove"],
     mutationFn: (sourceLinkId: string) =>
-      removeQuestionSource(
-        session?.accessToken,
-        currentTenantId,
-        id,
-        sourceLinkId,
-      ),
+      removeQuestionSource(getAccessToken, currentTenantId, id, sourceLinkId),
     onSuccess: async () => {
       toast.success(translateText("Question source removed."));
       await invalidateQna();

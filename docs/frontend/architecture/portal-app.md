@@ -9,10 +9,10 @@ This document is the main frontend guide for `apps/portal`. It covers scope, tec
 `apps/portal` is the tenant-facing web application for Querify. It is responsible for:
 
 - authenticated workspace access
-- Tenant workspace context, settings, Channel Connections, member, profile, and billing flows
+- Tenant workspace context, settings, member, profile, and billing flows
 - QnA management screens for spaces, questions, answers, sources, tags, and activity
-- Direct contact, conversation, and chronological message workflows
-- Broadcast thread and chronological captured-item workflows
+- Planning tasks, lists, calendar events and activity
+- Integrations for Gmail, OpenAI and MCP clients
 - frontend-owned localization and direction handling
 
 It is not the BackOffice UI and it does not own BackOffice API concerns.
@@ -22,12 +22,12 @@ It is not the BackOffice UI and it does not own BackOffice API concerns.
 - React 19
 - Vite
 - Tailwind CSS v4
-- TanStack Query and TanStack Table
+- TanStack Query and shared responsive list controls
 - Auth0 SPA authentication with `@auth0/auth0-spa-js`
 - `react-hook-form` plus `zod` for forms and validation
 - `lucide-react` for icons
 - `sonner` for toast notifications
-- `react-intl` for frontend-owned localization and RTL or LTR handling
+- Portal locale catalogs, `Intl` and Temporal for presentation and date handling
 - `@microsoft/signalr` for Portal realtime notifications from backend hubs
 
 ## Typography
@@ -40,7 +40,7 @@ Implementation rules:
 
 - do not reintroduce Inter, Arial, Helvetica, or ad hoc `system-ui` stacks in product UI
 - use the shared CSS variable or Tailwind font tokens instead of per-component font-family rules
-- keep vendor icon fonts, such as KeenIcons, isolated to their icon CSS
+- use Lucide icons for actions and context hints
 - keep `font-mono` only for code, keyboard shortcuts, generated ids, JSON, logs, and other values
   where monospace carries semantic scanning value
 
@@ -50,9 +50,9 @@ Implementation rules:
 apps/portal/
   src/
     app/           # bootstrap, router, layouts
-    domains/       # feature domains (qna, settings, billing, members, auth, workspace)
-    platform/      # auth, permissions, runtime, API client, telemetry, tenant context
-    providers/     # React providers (Auth0, i18n, QueryClient, themes)
+    domains/       # feature domains (QnA, Planning, integrations, settings, billing, members, auth, tenants)
+    platform/      # auth, runtime, API client, telemetry, tenant context
+    providers/     # React providers (QueryClient, toast, theme)
     shared/
       ui/          # reusable components (tables, forms, placeholders, badges)
       layout/      # page layout primitives, shells, navigation
@@ -60,7 +60,7 @@ apps/portal/
       realtime/    # SignalR Portal notification client/provider/hooks
       constants/   # backend enum UI metadata
       types/       # shared TypeScript types
-    components/    # demo/legacy components
+    components/    # UI component implementations
     css/           # global styles, Tailwind extensions
 ```
 
@@ -72,21 +72,19 @@ The Portal currently integrates with:
 
 - `Querify.Tenant.Portal.Api`
 - `Querify.QnA.Portal.Api`
-- `Querify.Direct.Portal.Api`
-- `Querify.Broadcast.Portal.Api`
+
 
 Operational constraints reflected in the frontend:
 
-- protected flows require Auth0 JWT authentication
-- tenant-scoped backend calls require `X-Tenant-Id`
-- Portal realtime connects to `Querify.QnA.Portal.Api` through SignalR at
-  `/api/qna/hubs/portal-notifications`, sends the Auth0 access token through the SignalR access
-  token factory, and normally connects without a `tenantId` query so the backend can subscribe the
-  session to every QnA workspace the user is allowed to access
-- tenant summaries expose `module`, backed by `ModuleEnum` values: Tenant, QnA, Direct, Broadcast, and Trust
-- the workspace switcher lists active QnA tenants and sends the selected `Tenant.Id` unchanged to QnA, Direct, Broadcast, and Tenant APIs
-- Channel Connections are requested with the selected `Tenant.Id` and remain Tenant control-plane resources shared by Direct and Broadcast
-- pagination contracts use `SkipCount`, `MaxResultCount`, and `Sorting`
+- Auth0 supplies the authenticated subject. The Portal requests tokens through the SDK for API calls and SignalR. It rejects a changed subject before sending any request created by the previous account.
+- A new subject receives an independent QueryClient, inbox and workspace selection. Only an internal `/app/` route is accepted as a login return path.
+- The user profile resolves before workspace discovery. First sign-in requires a verified email. A failed identity or membership lookup blocks protected routes and offers retry and sign-out.
+- The switcher uses active memberships from `GET /api/tenant/tenants/get-all`. It checks membership again when switching. A workspace selection is a preference scoped to the account and never grants access.
+- Workspace summaries contain identity, edition, activity and `currentUserRole`. The owner can edit the workspace and edition, read or regenerate its public key, manage members and view billing. Members can read the workspace and its member list. The API enforces these permissions.
+- QnA, Planning, Integrations and Billing receive the selected `Tenant.Id` in `X-Tenant-Id`. Workspace and membership administration send the ID in the endpoint's query or request body. The user profile is account-scoped.
+- The Portal remounts workspace views when the selected workspace or role changes, clearing drafts and pending confirmations. Switching from the sidebar opens the dashboard. Confirmed notification links open the requested resource.
+- SignalR uses `/api/qna/hubs/portal-notifications` on the QnA Portal API with no workspace query parameter.
+- Tenant and QnA pagination uses `SkipCount`, `MaxResultCount`, and `Sorting`. Planning uses a one-based `page` and `pageSize`
 - backend error payloads follow `{ ErrorCode, MessageError, Data }`; the frontend also accepts camelCase fields defensively
 - Portal UI translation is frontend-owned; backend DTOs do not provide translated labels
 - SignalR notifications are UX acceleration only. Domain pages must still load authoritative state
@@ -99,8 +97,8 @@ API errors shown in toasts, confirmation failures, or page placeholders must go 
 - Keep the tenant/workspace switcher in the sidebar header. Do not move it to the top toolbar.
 - Keep primary navigation grouped by user tasks: Modules, Administration, and Account.
 - Under Modules, identify QnA as **Base** with the knowledge-base icon and description. Base is the primary knowledge module, not a generic dashboard group.
-- Keep Direct and Broadcast as sibling module parents with their own child workflows. Direct owns Conversations and Contacts; Broadcast owns Threads.
-- Keep Channel Connections under Settings because connections are workspace infrastructure shared across product modules, not records owned by either product timeline.
+- Keep Planning and Integrations as sibling module parents. Preserve the existing MCP route under Integrations.
+- Build navigation, login module descriptions and quick links from `src/shared/constants/navigation.tsx`. Hide owner-only links for members.
 - The top toolbar is for route context and global utilities: breadcrumbs, command search, language, notifications, and user menu.
 - Render page location as one toolbar trail: parent navigation links plus the current page title. Page headers register the current title, back target, and hint text instead of rendering a second competing title in the page body.
 - Toolbar breadcrumb labels must truncate on one line using `min-w-0`; do not wrap or force page overflow.
@@ -110,16 +108,27 @@ API errors shown in toasts, confirmation failures, or page placeholders must go 
 - Keep the JavaScript shell breakpoint in `useIsMobile` aligned with the Tailwind breakpoint used by the sidebar and mobile header. Do not let React render one shell mode while CSS displays another.
 - The Portal must work down to a 320 CSS pixel viewport. Root, shell, and page flex containers must allow shrinking with `min-w-0`.
 
+## Planning and Integrations
+
+The Tenant Portal host serves both modules at `/api/planning` and `/api/integrations`. Their request hooks use the Auth0 session and selected workspace ID. Query keys include the module, workspace and user. A changed workspace or account remounts the feature subtree and drops any open forms and selections.
+
+- `/app/planning/today` groups tasks by the earlier scheduled date or deadline. Quick capture here schedules for today. Inbox and Tasks create undated tasks. The agenda uses the user profile time zone, defaulting to UTC.
+- `/app/planning/inbox` uses the built-in inbox. `/app/planning/tasks` supports lists, search, date ranges, completion filters and sorting. Select up to 25 visible tasks to review a batch. The client sends versioned changes in order and stops on the first error. Refresh the results before retrying.
+- `/app/planning/events` shows a day, Monday-based week, 30 days or upcoming events. Busy overlaps are calculated before filtering. Agenda copy includes the selected times, titles and display time zone. The last all-day date shown in the editor is inclusive. The wire format uses an exclusive end date.
+- A task or event opens its own history and editor. Blocking time drafts an independent event. Repetition is defined at creation. Later edits, completion, deferral and deletion target one occurrence. A task with a known next date can verify that date before completing the current one. A stale revision must be reloaded.
+- Explicit pop-up reminders appear in any authenticated Portal view while the relevant workspace is open. The Portal asks for events with custom reminders at sign-in, after a local event change, on workspace or time-zone changes and at local midnight. It sets a timer for the next alert. The tab can be suspended by the browser, so delivery may wait until it resumes. Leaving the workspace closes its alerts. All-day notices count back from midnight in the event's time zone.
+- `/app/planning/activity` searches interaction details and filters by source, action and status. **Changes only** shows deleted records and field comparisons. **Notes** groups the original interaction and its replies. Ctrl+K or Cmd+K opens the Portal launcher and searches task records and events in the next 30 days.
+- `/app/integrations/gmail` shows the current workspace and mailbox beside the copyable push URL. Configure both the endpoint and OIDC audience in Pub/Sub, save the subscription, then listen or renew to verify a signed delivery. The status query refreshes for up to 45 seconds after a test. Sorting uses the selected OpenAI provider. See the [setup and troubleshooting guide](../../integrations/gmail-openai.md).
+- `/app/integrations/openai` keeps separate ChatGPT and Platform credentials. Only **Activate** selects the provider for the current user and workspace. The ChatGPT login needs a local loopback host. Copying requires confirmation on the chosen card and sends the source workspace ID and provider. The server checks membership and handles credentials.
+- `/app/mcp` provides the workspace header, endpoint and a scope picker for client configuration. Scope selection only prepares text to copy. Auth0 and the MCP host enforce grants. See the [MCP guide](../../integrations/mcp-server.md).
+
 ## Realtime Notifications
 
 The Portal notification layer is user-global, not scoped to the currently selected workspace.
 
 - `PortalNotificationsProvider` opens one SignalR connection per authenticated Portal session.
   Tenant switching must not recreate the connection or clear the notification inbox.
-- The normal frontend connection calls `buildPortalNotificationsHubUrl()` without `tenantId`. The
-  hub authorizes the user, loads the allowed tenant cache, and joins the connection to all allowed
-  QnA tenant/module groups for the user. A `tenantId` query is still supported as a scoped
-  connection mode, but the hub must reject it when the tenant is not allowed for the current user.
+- The hub authenticates the user and delivers notifications for active memberships through the user group. The browser filters incoming messages and the visible inbox against active workspace summaries.
 - The inbox is an in-memory browser inbox for the authenticated user. It is cleared on logout or
   user change, not on workspace change. It is not a durable notification store.
 - Every notification item must identify the notification's `tenantId` using the user's known
@@ -135,7 +144,7 @@ The Portal notification layer is user-global, not scoped to the currently select
   from every allowed workspace.
 - Clicking a notification for the current workspace marks it read and navigates normally. Clicking a
   notification for another workspace must ask for confirmation before changing workspace. On
-  confirmation, refresh the allowed-tenant cache, set the notification workspace as current, then
+  confirmation, check the current membership list, set the notification workspace as current, then
   navigate to the notification target. If the workspace is no longer available to the user, show an
   error and do not navigate.
 - Any new notification UI strings must be added to every file in
@@ -155,8 +164,8 @@ Preferred pattern:
 ```text
 components/ui/button.tsx
 components/ui/button.variants.ts
-components/ui/data-grid.tsx
-components/ui/data-grid-context.ts
+components/ui/input.tsx
+components/ui/input.variants.ts
 ```
 
 ## Localization and direction
@@ -204,20 +213,16 @@ For the Portal's Getting Started sequence, setup-progress completion criteria, e
 
 ## Current implementation notes
 
-- Member creation depends on the Tenant Portal member API and may require an already-existing Querify user account depending on backend validation.
+- Owners add members by name and email. The API assigns the member role and links a new account only after its email is verified.
 - Billing is backed by the Tenant Portal billing summary, subscription, invoice, and payment endpoints.
 - Some QnA filtering remains constrained by backend list contracts and should stay page-scoped where the API surface is intentionally narrow.
-- Direct and Broadcast pages use the selected `Tenant.Id` directly and show the standard workspace-required state only when no tenant is selected.
-
-## Vendor baseline note
-
-Vendor or demo assets under `apps/demos` are reference material only. Outdated demo instructions or vendor-specific setup patterns must not be copied into the Portal implementation standards without first being aligned to the actual project architecture.
+- Planning and Integrations pages use the selected `Tenant.Id` directly and show the standard workspace-required state only when no tenant is selected.
 
 ## Local runtime and operating workflow
 
 Use [`../../execution-guide.md`](../../execution-guide.md) first when you need to decide whether the task is frontend-only, backend-only, or cross-boundary.
 
-For environment variables, Auth0 setup, `npm install`, `npm run dev`, and build or lint commands, use [`../tools/portal-runtime.md`](../tools/portal-runtime.md).
+For environment variables, Auth0 setup, `npm ci`, `npm run dev`, and build or lint commands, use [`../tools/portal-runtime.md`](../tools/portal-runtime.md).
 
 For browser-facing local hostnames such as `dev.portal.querify.net`, use [`../tools/local-subdomains.md`](../tools/local-subdomains.md).
 

@@ -66,17 +66,14 @@ public class TenantUserCommandQueryTests
 
         var handler = new TenantUsersAddTenantMemberCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
-            new TenantPortalAccessService(context.DbContext, context.SessionService),
-            context.SessionService);
+            new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var id = await handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
                 TenantId = tenantId,
                 Name = "Invitee",
-                Email = "invitee@example.test",
-                Role = TenantUserRoleType.Member
+                Email = "invitee@example.test"
             },
             CancellationToken.None);
 
@@ -92,7 +89,7 @@ public class TenantUserCommandQueryTests
     }
 
     [Fact]
-    public async Task AddTenantMember_CreatesMissingUserUsingEnsureUser()
+    public async Task AddTenantMember_CreatesPendingMemberWithoutLogin()
     {
         var tenantId = Guid.NewGuid();
         var currentUserId = Guid.NewGuid();
@@ -105,17 +102,14 @@ public class TenantUserCommandQueryTests
 
         var handler = new TenantUsersAddTenantMemberCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
-            new TenantPortalAccessService(context.DbContext, context.SessionService),
-            context.SessionService);
+            new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var id = await handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
                 TenantId = tenantId,
                 Name = "Invitee",
-                Email = "invitee@example.test",
-                Role = TenantUserRoleType.Member
+                Email = "invitee@example.test"
             },
             CancellationToken.None);
 
@@ -126,7 +120,7 @@ public class TenantUserCommandQueryTests
         Assert.NotNull(createdUser);
         Assert.Equal("Invitee", createdUser!.GivenName);
         Assert.Equal("invitee@example.test", createdUser.Email);
-        Assert.Equal("invitee@example.test", createdUser.ExternalId);
+        Assert.Null(createdUser.ExternalId);
     }
 
     [Fact]
@@ -145,12 +139,7 @@ public class TenantUserCommandQueryTests
             context.DbContext,
             givenName: "Before",
             email: "member@example.test",
-            externalId: "legacy-member");
-        await TestDataFactory.SeedUserAsync(
-            context.DbContext,
-            givenName: "Duplicate",
-            email: "member@example.test",
-            externalId: "legacy-member-duplicate");
+            externalId: "registered-member");
         await TestDataFactory.SeedTenantUserAsync(
             context.DbContext,
             tenantId,
@@ -159,17 +148,14 @@ public class TenantUserCommandQueryTests
 
         var handler = new TenantUsersAddTenantMemberCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
-            new TenantPortalAccessService(context.DbContext, context.SessionService),
-            context.SessionService);
+            new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
                 TenantId = tenantId,
                 Name = "After",
-                Email = "member@example.test",
-                Role = TenantUserRoleType.Member
+                Email = "member@example.test"
             },
             CancellationToken.None));
 
@@ -188,7 +174,7 @@ public class TenantUserCommandQueryTests
     }
 
     [Fact]
-    public async Task AddTenantMember_AllowsCurrentUserToChangeOwnNameWhenEmailAlreadyExistsInTenant()
+    public async Task AddTenantMember_RejectsOwnerAndPreservesName()
     {
         var tenantId = Guid.NewGuid();
         var currentUserId = Guid.NewGuid();
@@ -199,30 +185,25 @@ public class TenantUserCommandQueryTests
             id: tenantId,
             userId: currentUserId);
 
-        var ownerTenantUser = await context.DbContext.TenantUsers
-            .SingleAsync(entity => entity.TenantId == tenantId && entity.UserId == currentUserId);
 
         var handler = new TenantUsersAddTenantMemberCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
-            new TenantPortalAccessService(context.DbContext, context.SessionService),
-            context.SessionService);
+            new TenantPortalAccessService(context.DbContext, context.SessionService));
 
-        var id = await handler.Handle(
+        var error = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
                 TenantId = tenantId,
                 Name = "Updated Owner",
-                Email = $"{currentUserId:N}@example.test",
-                Role = TenantUserRoleType.Member
+                Email = $"{currentUserId:N}@example.test"
             },
-            CancellationToken.None);
+            CancellationToken.None));
 
-        Assert.Equal(ownerTenantUser.Id, id);
+        Assert.Equal(400, error.ErrorCode);
 
         var currentUser = await context.DbContext.Users.FindAsync(currentUserId);
         Assert.NotNull(currentUser);
-        Assert.Equal("Updated Owner", currentUser!.GivenName);
+        Assert.NotEqual("Updated Owner", currentUser!.GivenName);
     }
 
     [Fact]
@@ -248,55 +229,18 @@ public class TenantUserCommandQueryTests
 
         var handler = new TenantUsersAddTenantMemberCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
-            new TenantPortalAccessService(context.DbContext, context.SessionService),
-            context.SessionService);
+            new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
                 TenantId = tenantId,
                 Name = "Invitee",
-                Email = "invitee@example.test",
-                Role = TenantUserRoleType.Member
+                Email = "invitee@example.test"
             },
             CancellationToken.None));
 
         Assert.Equal(403, exception.ErrorCode);
-    }
-
-    [Fact]
-    public async Task AddTenantMember_ThrowsWhenRequestRoleIsOwner()
-    {
-        var tenantId = Guid.NewGuid();
-        var currentUserId = Guid.NewGuid();
-        using var context = TestContext.Create(tenantId: tenantId, userId: currentUserId);
-
-        await TestDataFactory.SeedTenantAsync(
-            context.DbContext,
-            id: tenantId,
-            userId: currentUserId);
-        await TestDataFactory.SeedUserAsync(
-            context.DbContext,
-            email: "invitee@example.test");
-
-        var handler = new TenantUsersAddTenantMemberCommandHandler(
-            context.DbContext,
-            new TestAllowedTenantStore(),
-            new TenantPortalAccessService(context.DbContext, context.SessionService),
-            context.SessionService);
-
-        var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
-            new TenantUsersAddTenantMemberCommand
-            {
-                TenantId = tenantId,
-                Name = "Invitee",
-                Email = "invitee@example.test",
-                Role = TenantUserRoleType.Owner
-            },
-            CancellationToken.None));
-
-        Assert.Equal(400, exception.ErrorCode);
     }
 
     [Fact]
@@ -321,7 +265,6 @@ public class TenantUserCommandQueryTests
 
         var handler = new TenantUsersDeleteTenantUserCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
             new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         await handler.Handle(
@@ -333,8 +276,7 @@ public class TenantUserCommandQueryTests
             .FirstOrDefaultAsync(entity => entity.Id == memberLink.Id);
         Assert.Null(visibleTenantUser);
 
-        context.DbContext.SoftDeleteFiltersEnabled = false;
-        var deletedTenantUser = await context.DbContext.TenantUsers
+        var deletedTenantUser = await context.DbContext.TenantUsers.IgnoreQueryFilters(["SoftDelete"])
             .AsNoTracking()
             .FirstOrDefaultAsync(entity => entity.Id == memberLink.Id);
         Assert.NotNull(deletedTenantUser);
@@ -369,7 +311,6 @@ public class TenantUserCommandQueryTests
 
         var handler = new TenantUsersDeleteTenantUserCommandHandler(
             context.DbContext,
-            new TestAllowedTenantStore(),
             new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(

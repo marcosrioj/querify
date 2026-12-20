@@ -15,18 +15,6 @@ public enum ModuleEnum
     /// </summary>
     QnA = 6,
 
-    /// <summary>
-    /// Owns direct 1:1 resolution conversations, messages, handoff context, and agent-assist records.
-    /// </summary>
-    Direct = 11,
-
-    /// <summary>
-    /// Owns public and community interaction capture, response coordination, and social signal records.
-    /// </summary>
-    Broadcast = 16,
-
-    /// <summary>
-    /// Owns validation, governance, decision history, and auditability records.
-    /// </summary>
-    Trust = 21
+    Planning = 11,
+    Integrations = 16
 }

@@ -4,7 +4,6 @@ import {
   createOrUpdateTenant,
   generateTenantClientKey,
   getTenantClientKey,
-  refreshAllowedTenantCache,
 } from '@/domains/tenants/api';
 import type { TenantCreateOrUpdateRequestDto } from '@/domains/tenants/types';
 import { useAuth } from '@/platform/auth/use-auth';
@@ -17,13 +16,14 @@ const tenantKeys = {
 };
 
 export function useTenantWorkspace() {
-  const { session, status } = useAuth();
-  const { currentTenantId } = useTenant();
+  const { getAccessToken, status } = useAuth();
+  const { currentTenantId, isOwner } = useTenant();
 
   const clientKeyQuery = useQuery({
     queryKey: tenantKeys.workspace(currentTenantId),
-    queryFn: () => getTenantClientKey(session?.accessToken, currentTenantId),
-    enabled: status === 'ready' && Boolean(session?.accessToken) && Boolean(currentTenantId),
+    queryFn: () => getTenantClientKey(getAccessToken, currentTenantId),
+    gcTime: 0,
+    enabled: isOwner && status === 'ready' && Boolean(currentTenantId),
   });
 
   return {
@@ -32,14 +32,14 @@ export function useTenantWorkspace() {
 }
 
 export function useUpdateTenantWorkspace() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationKey: ['portal', 'tenant-domain', 'update-workspace'],
     mutationFn: (body: TenantCreateOrUpdateRequestDto) =>
-      createOrUpdateTenant(session?.accessToken, currentTenantId, body),
+      createOrUpdateTenant(getAccessToken, currentTenantId, body),
     onSuccess: async () => {
       toast.success(translateText('Workspace settings saved.'));
       await Promise.all([
@@ -55,13 +55,13 @@ export function useUpdateTenantWorkspace() {
 }
 
 export function useGenerateClientKey() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationKey: ['portal', 'tenant-domain', 'generate-client-key'],
-    mutationFn: () => generateTenantClientKey(session?.accessToken, currentTenantId),
+    mutationFn: () => generateTenantClientKey(getAccessToken, currentTenantId),
     onSuccess: async () => {
       toast.success(translateText('A new public client key was generated.'));
       await queryClient.invalidateQueries({
@@ -69,17 +69,4 @@ export function useGenerateClientKey() {
       });
     },
   });
-}
-
-export function useRefreshAllowedTenantCache() {
-  const { session } = useAuth();
-
-  return useMutation({
-    mutationKey: ['portal', 'tenant-domain', 'refresh-allowed-tenant-cache'],
-    mutationFn: () => refreshAllowedTenantCache(session?.accessToken),
-  });
-}
-
-export function useCurrentWorkspace() {
-  return useTenant().currentTenant;
 }

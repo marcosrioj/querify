@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Answer;
 using Querify.Models.QnA.Dtos.Question;
 using Querify.Models.QnA.Dtos.Source;
@@ -20,7 +19,7 @@ public sealed class AnswersGetAnswerQueryHandler(
 {
     public async Task<AnswerDto> Handle(AnswersGetAnswerQuery request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Answers
             .AsNoTracking()
             .Where(answer => answer.TenantId == tenantId && answer.Id == request.Id)

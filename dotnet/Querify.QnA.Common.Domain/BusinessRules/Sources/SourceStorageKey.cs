@@ -36,9 +36,9 @@ public static partial class SourceStorageKey
         return $"{ToLocatorStage(segments.Stage)}/{segments.FileName}";
     }
 
-    public static bool IsStagingKey(string? key)
+    public static bool IsStagingKey(string? key, Guid tenantId, Guid sourceId)
     {
-        return IsKeyInStage(key, StagingSegment);
+        return IsKeyInStage(key, StagingSegment, tenantId, sourceId);
     }
 
     public static bool IsVerifiedKey(string? key)
@@ -83,7 +83,7 @@ public static partial class SourceStorageKey
         };
     }
 
-    private static bool IsKeyInStage(string? key, string stage)
+    private static bool IsKeyInStage(string? key, string stage, Guid? tenantId = null, Guid? sourceId = null)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -93,7 +93,9 @@ public static partial class SourceStorageKey
         try
         {
             var segments = ParseKey(key);
-            return StringComparer.Ordinal.Equals(segments.Stage, stage);
+            return StringComparer.Ordinal.Equals(segments.Stage, stage) &&
+                   (tenantId == null || segments.TenantId == tenantId) &&
+                   (sourceId == null || segments.SourceId == sourceId);
         }
         catch (ArgumentException)
         {

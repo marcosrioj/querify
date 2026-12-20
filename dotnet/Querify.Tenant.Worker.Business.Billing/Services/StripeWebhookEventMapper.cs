@@ -2,68 +2,49 @@ using System.Text.Json;
 using Querify.Common.EntityFramework.Tenant.Entities;
 using Querify.Models.Tenant.Enums;
 using Querify.Tenant.Worker.Business.Billing.Models;
-using Stripe;
 
 namespace Querify.Tenant.Worker.Business.Billing.Services;
 
-public sealed class StripeWebhookEventMapper
+internal static class StripeWebhookEventMapper
 {
-    public BillingWebhookEvent Map(BillingWebhookInbox workItem)
+    public static BillingWebhookEvent Map(BillingWebhookInbox workItem)
     {
-        ArgumentNullException.ThrowIfNull(workItem);
+        if (workItem.Provider != BillingProviderType.Stripe || !workItem.SignatureValid)
+            throw new InvalidDataException("The billing inbox item is not a verified Stripe event.");
 
-        _ = EventUtility.ParseEvent(workItem.PayloadJson);
+        using var document = JsonDocument.Parse(workItem.PayloadJson);
+        var root = document.RootElement;
+        if (GetString(root, "id") != workItem.ExternalEventId || GetString(root, "type") != workItem.EventType)
+            throw new InvalidDataException("The Stripe event does not match the inbox record.");
 
-        using var payloadDocument = JsonDocument.Parse(workItem.PayloadJson);
-        var payloadRoot = payloadDocument.RootElement;
-        var dataObject = GetDataObject(payloadRoot);
+        var data = root.GetProperty("data").GetProperty("object");
         var kind = MapKind(workItem.EventType);
-        var rawObjectJson = dataObject.ValueKind == JsonValueKind.Undefined
-            ? workItem.PayloadJson
-            : dataObject.GetRawText();
-
+        var billingEvent = new BillingWebhookEvent
+        {
+            Provider = workItem.Provider,
+            Kind = kind,
+            TenantId = workItem.TenantId,
+            EventCreatedAtUtc = workItem.EventCreatedAtUtc
+        };
         return kind switch
         {
-            BillingWebhookEventKind.CheckoutCompleted => BuildCheckoutCompleted(workItem, dataObject, rawObjectJson),
-            BillingWebhookEventKind.SubscriptionCreated => BuildSubscriptionEvent(
-                workItem,
-                dataObject,
-                rawObjectJson,
-                BillingWebhookEventKind.SubscriptionCreated),
-            BillingWebhookEventKind.SubscriptionUpdated => BuildSubscriptionEvent(
-                workItem,
-                dataObject,
-                rawObjectJson,
-                BillingWebhookEventKind.SubscriptionUpdated),
-            BillingWebhookEventKind.SubscriptionCanceled => BuildSubscriptionEvent(
-                workItem,
-                dataObject,
-                rawObjectJson,
-                BillingWebhookEventKind.SubscriptionCanceled),
-            BillingWebhookEventKind.InvoicePaid => BuildInvoiceEvent(
-                workItem,
-                dataObject,
-                rawObjectJson,
-                BillingWebhookEventKind.InvoicePaid),
-            BillingWebhookEventKind.InvoicePaymentFailed => BuildInvoiceEvent(
-                workItem,
-                dataObject,
-                rawObjectJson,
-                BillingWebhookEventKind.InvoicePaymentFailed),
-            _ => BuildUnknown(workItem, rawObjectJson)
+            BillingWebhookEventKind.CheckoutCompleted => BuildCheckoutCompleted(billingEvent, data),
+            BillingWebhookEventKind.SubscriptionCreated or BillingWebhookEventKind.SubscriptionUpdated
+                or BillingWebhookEventKind.SubscriptionCanceled => BuildSubscriptionEvent(billingEvent, data),
+            BillingWebhookEventKind.InvoicePaid or BillingWebhookEventKind.InvoicePaymentFailed =>
+                BuildInvoiceEvent(billingEvent, data),
+            _ => billingEvent
         };
     }
 
     private static BillingWebhookEvent BuildCheckoutCompleted(
-        BillingWebhookInbox workItem,
-        JsonElement dataObject,
-        string rawObjectJson)
+        BillingWebhookEvent billingEvent,
+        JsonElement dataObject)
     {
         var paymentStatus = GetString(dataObject, "payment_status");
 
-        return CreateBaseEvent(workItem, BillingWebhookEventKind.CheckoutCompleted, rawObjectJson) with
+        return billingEvent with
         {
-            ExternalCheckoutSessionId = GetString(dataObject, "id"),
             ExternalCustomerId = GetString(dataObject, "customer"),
             CustomerEmail = FirstNonEmpty(
                 GetString(dataObject, "customer_email"),
@@ -78,23 +59,20 @@ public sealed class StripeWebhookEventMapper
     }
 
     private static BillingWebhookEvent BuildSubscriptionEvent(
-        BillingWebhookInbox workItem,
-        JsonElement dataObject,
-        string rawObjectJson,
-        BillingWebhookEventKind kind)
+        BillingWebhookEvent billingEvent,
+        JsonElement dataObject)
     {
         var firstPrice = GetFirstArrayItemNestedObject(dataObject, "items", "data", "price");
 
-        return CreateBaseEvent(workItem, kind, rawObjectJson) with
+        return billingEvent with
         {
-            TenantId = TryGetTenantId(dataObject),
             ExternalCustomerId = GetString(dataObject, "customer"),
             ExternalSubscriptionId = GetString(dataObject, "id"),
             ExternalPriceId = GetString(firstPrice, "id"),
             ExternalProductId = GetString(firstPrice, "product"),
             PlanCode = ResolvePlanCode(dataObject, firstPrice),
             BillingInterval = MapBillingInterval(GetNestedString(firstPrice, "recurring", "interval")),
-            SubscriptionStatus = kind == BillingWebhookEventKind.SubscriptionCanceled
+            SubscriptionStatus = billingEvent.Kind == BillingWebhookEventKind.SubscriptionCanceled
                 ? TenantSubscriptionStatus.Canceled
                 : MapSubscriptionStatus(GetString(dataObject, "status")),
             Currency = NormalizeCurrency(FirstNonEmpty(
@@ -109,19 +87,16 @@ public sealed class StripeWebhookEventMapper
     }
 
     private static BillingWebhookEvent BuildInvoiceEvent(
-        BillingWebhookInbox workItem,
-        JsonElement dataObject,
-        string rawObjectJson,
-        BillingWebhookEventKind kind)
+        BillingWebhookEvent billingEvent,
+        JsonElement dataObject)
     {
         var firstPrice = GetFirstArrayItemNestedObject(dataObject, "lines", "data", "price");
-        var amountMinor = kind == BillingWebhookEventKind.InvoicePaid
+        var amountMinor = billingEvent.Kind == BillingWebhookEventKind.InvoicePaid
             ? GetLong(dataObject, "amount_paid") ?? GetLong(dataObject, "amount_due")
             : GetLong(dataObject, "amount_due");
 
-        return CreateBaseEvent(workItem, kind, rawObjectJson) with
+        return billingEvent with
         {
-            TenantId = TryGetTenantId(dataObject),
             ExternalCustomerId = GetString(dataObject, "customer"),
             CustomerEmail = FirstNonEmpty(
                 GetString(dataObject, "customer_email"),
@@ -135,13 +110,13 @@ public sealed class StripeWebhookEventMapper
             ExternalProductId = GetString(firstPrice, "product"),
             PlanCode = ResolvePlanCode(dataObject, firstPrice),
             BillingInterval = MapBillingInterval(GetNestedString(firstPrice, "recurring", "interval")),
-            SubscriptionStatus = kind == BillingWebhookEventKind.InvoicePaid
+            SubscriptionStatus = billingEvent.Kind == BillingWebhookEventKind.InvoicePaid
                 ? TenantSubscriptionStatus.Active
                 : TenantSubscriptionStatus.PastDue,
-            InvoiceStatus = kind == BillingWebhookEventKind.InvoicePaid
+            InvoiceStatus = billingEvent.Kind == BillingWebhookEventKind.InvoicePaid
                 ? BillingInvoiceStatus.Paid
                 : BillingInvoiceStatus.Failed,
-            PaymentStatus = kind == BillingWebhookEventKind.InvoicePaid
+            PaymentStatus = billingEvent.Kind == BillingWebhookEventKind.InvoicePaid
                 ? BillingPaymentStatus.Succeeded
                 : BillingPaymentStatus.Failed,
             Currency = NormalizeCurrency(GetString(dataObject, "currency")),
@@ -150,7 +125,7 @@ public sealed class StripeWebhookEventMapper
             DueDateUtc = GetUnixDateTimeUtc(dataObject, "due_date"),
             PaidAtUtc = CoalesceDate(
                 GetNestedUnixDateTimeUtc(dataObject, "status_transitions", "paid_at"),
-                kind == BillingWebhookEventKind.InvoicePaid ? workItem.EventCreatedAtUtc : null),
+                billingEvent.Kind == BillingWebhookEventKind.InvoicePaid ? billingEvent.EventCreatedAtUtc : null),
             HostedInvoiceUrl = GetString(dataObject, "hosted_invoice_url"),
             PdfUrl = GetString(dataObject, "invoice_pdf"),
             PaymentMethod = FirstNonEmpty(
@@ -158,32 +133,6 @@ public sealed class StripeWebhookEventMapper
                 GetString(dataObject, "default_payment_method")),
             FailureCode = GetNestedString(dataObject, "last_payment_error", "code"),
             FailureMessage = GetNestedString(dataObject, "last_payment_error", "message")
-        };
-    }
-
-    private static BillingWebhookEvent BuildUnknown(BillingWebhookInbox workItem, string rawObjectJson)
-    {
-        return CreateBaseEvent(workItem, BillingWebhookEventKind.Unknown, rawObjectJson);
-    }
-
-    private static BillingWebhookEvent CreateBaseEvent(
-        BillingWebhookInbox workItem,
-        BillingWebhookEventKind kind,
-        string rawObjectJson)
-    {
-        return new BillingWebhookEvent
-        {
-            InboxId = workItem.Id,
-            Provider = workItem.Provider,
-            Kind = kind,
-            ExternalEventId = workItem.ExternalEventId,
-            EventType = workItem.EventType,
-            TenantId = workItem.TenantId,
-            EventCreatedAtUtc = workItem.EventCreatedAtUtc,
-            IsLiveMode = workItem.IsLiveMode,
-            ProviderAccountId = workItem.ProviderAccountId,
-            RawPayloadJson = workItem.PayloadJson,
-            RawObjectJson = rawObjectJson
         };
     }
 
@@ -246,22 +195,6 @@ public sealed class StripeWebhookEventMapper
             FirstNonEmpty(
                 GetMetadataValue(priceObject, "plan_code"),
                 FirstNonEmpty(GetString(priceObject, "lookup_key"), GetString(priceObject, "id"))));
-    }
-
-    private static Guid? TryGetTenantId(JsonElement sourceObject)
-    {
-        var tenantIdRaw = GetMetadataValue(sourceObject, "tenant_id");
-        return Guid.TryParse(tenantIdRaw, out var tenantId) ? tenantId : null;
-    }
-
-    private static JsonElement GetDataObject(JsonElement payloadRoot)
-    {
-        if (TryGetNestedElement(payloadRoot, out var dataObject, "data", "object"))
-        {
-            return dataObject;
-        }
-
-        return default;
     }
 
     private static string? GetMetadataValue(JsonElement sourceObject, string key)

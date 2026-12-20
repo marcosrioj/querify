@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.1" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
         <ProjectReference Include="..\Querify.Common.EntityFramework.Core.SoftDelete\Querify.Common.EntityFramework.Core.SoftDelete.csproj" />
     </ItemGroup>
 

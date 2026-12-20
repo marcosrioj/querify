@@ -14,10 +14,8 @@ import type { NavigationItem } from "@/shared/constants/navigation";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
-import {
-  portalNavigation,
-  portalNavigationGroups,
-} from "@/shared/constants/navigation";
+import { useTenant } from "@/platform/tenant/use-tenant";
+import { getNavigationGroups } from "@/shared/constants/navigation";
 
 export function SidebarMenuPrimary({
   compact = false,
@@ -39,13 +37,16 @@ export function SidebarMenuPrimary({
     matchPath(item.path) ||
     Boolean(item.activePaths?.some(matchPath)) ||
     Boolean(item.children?.some((child) => isItemActive(child)));
-  const activeRootItem = portalNavigation.find(isItemActive);
+  const { isOwner } = useTenant();
+  const portalNavigationGroups = getNavigationGroups(isOwner);
+  const activeRootItem = portalNavigationGroups
+    .flatMap((group) => group.items)
+    .find(isItemActive);
   const activeRootValue = activeRootItem?.children
     ? `${activeRootItem.key}:${pathname}`
     : (activeRootItem?.key ?? pathname);
   const selectedNavigationValue = activeRootItem?.children
-    ? (activeRootItem.children.find(isItemActive)?.path ??
-      (activeRootItem.key === "qna" ? "/app/spaces" : pathname))
+    ? (activeRootItem.children.find(isItemActive)?.path ?? pathname)
     : (activeRootItem?.path ?? pathname);
 
   const getNavigationTarget = (item: NavigationItem) =>

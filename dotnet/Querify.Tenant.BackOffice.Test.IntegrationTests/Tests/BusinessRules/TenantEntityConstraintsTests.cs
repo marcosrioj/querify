@@ -1,5 +1,4 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
-using Querify.Models.Common.Enums;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.Models.Tenant.Enums;
 using Querify.Tenant.BackOffice.Test.IntegrationTests.Helpers;
 using Microsoft.EntityFrameworkCore;

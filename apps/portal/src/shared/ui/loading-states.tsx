@@ -69,7 +69,10 @@ export function DetailPageSkeleton({
           </CardHeader>
           <CardContent className="space-y-4">
             {Array.from({ length: 4 }, (_, rowIndex) => (
-              <div key={`detail-row-skeleton-${index}-${rowIndex}`} className="space-y-2">
+              <div
+                key={`detail-row-skeleton-${index}-${rowIndex}`}
+                className="space-y-2"
+              >
                 <Skeleton className="h-4 w-28" />
                 <Skeleton className="h-4 w-full" />
               </div>
@@ -81,11 +84,7 @@ export function DetailPageSkeleton({
   );
 }
 
-export function FormCardSkeleton({
-  fields = 6,
-}: {
-  fields?: number;
-}) {
+export function FormCardSkeleton({ fields = 6 }: { fields?: number }) {
   return (
     <Card>
       <CardHeader className="space-y-2">
@@ -108,11 +107,7 @@ export function FormCardSkeleton({
   );
 }
 
-export function SectionGridSkeleton({
-  items = 4,
-}: {
-  items?: number;
-}) {
+export function SectionGridSkeleton({ items = 4 }: { items?: number }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 lg:gap-7.5">
       {Array.from({ length: items }, (_, index) => (
@@ -131,11 +126,7 @@ export function SectionGridSkeleton({
   );
 }
 
-export function KeyValueListSkeleton({
-  items = 4,
-}: {
-  items?: number;
-}) {
+export function KeyValueListSkeleton({ items = 4 }: { items?: number }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/70">
       {Array.from({ length: items }, (_, index) => (
@@ -170,9 +161,13 @@ export function TableCardSkeleton({
         <CardHeader className="gap-4 md:flex-row md:items-center md:justify-between">
           <CardHeading>
             {title ? <CardTitle>{title}</CardTitle> : null}
-            {description ? <CardDescription>{description}</CardDescription> : null}
+            {description ? (
+              <CardDescription>{description}</CardDescription>
+            ) : null}
           </CardHeading>
-          {toolbar ? <CardToolbar className="flex-wrap gap-2">{toolbar}</CardToolbar> : null}
+          {toolbar ? (
+            <CardToolbar className="flex-wrap gap-2">{toolbar}</CardToolbar>
+          ) : null}
         </CardHeader>
       ) : null}
 
@@ -213,7 +208,9 @@ export function TableCardSkeleton({
               {Array.from({ length: rows }, (_, rowIndex) => (
                 <TableRow key={`table-row-skeleton-${rowIndex}`}>
                   {Array.from({ length: columns }, (_, columnIndex) => (
-                    <TableCell key={`table-cell-skeleton-${rowIndex}-${columnIndex}`}>
+                    <TableCell
+                      key={`table-cell-skeleton-${rowIndex}-${columnIndex}`}
+                    >
                       <Skeleton className="h-5 w-[75%]" />
                     </TableCell>
                   ))}
@@ -224,36 +221,5 @@ export function TableCardSkeleton({
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-export function TileGridSkeleton({
-  items = 4,
-  className = "grid gap-4 md:grid-cols-2",
-}: {
-  items?: number;
-  className?: string;
-}) {
-  return (
-    <div className={className}>
-      {Array.from({ length: items }, (_, index) => (
-        <div
-          key={`tile-grid-skeleton-${index}`}
-          className="rounded-2xl border border-border bg-muted/15 p-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-4 w-36" />
-            </div>
-            <Skeleton className="h-6 w-24 rounded-full" />
-          </div>
-          <div className="mt-3 space-y-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-[70%]" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }

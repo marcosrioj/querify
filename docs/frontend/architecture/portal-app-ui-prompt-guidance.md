@@ -40,8 +40,8 @@ If a shared primitive already matches the use case, do not replace it with ad ho
 - The workspace switcher belongs in the sidebar header.
 - Group primary navigation by user task: Modules, Administration, and Account. Module records and workspace infrastructure must not be mixed into one flat list.
 - Label the QnA module **Base** and pair it with the knowledge-base icon so its role as the primary knowledge foundation is visible without hiding the QnA implementation boundary.
-- Direct and Broadcast are sibling module parents. Keep their feature routes nested beneath the module parent so active state and breadcrumbs preserve module context.
-- Channel Connections belongs in Settings because it configures shared workspace infrastructure used by multiple modules.
+- Planning and Integrations are sibling module parents. Keep their feature routes nested beneath the module parent so active state and breadcrumbs preserve module context.
+- Use the current workspace role to show billing, membership actions and public keys only to owners. All members can see who belongs to their workspace.
 - The top toolbar is for the unified page trail, command search, language, notifications, and the user menu.
 - The unified page trail combines parent breadcrumbs, the current page title, optional back navigation, and compact title hints. Do not render a second page title in the content header.
 - QnA child breadcrumbs must follow the owning lineage with the generic parent label, for example Space -> Question -> question title, Space -> Question -> Answer -> Activity, or Answer -> Follow-up question navigation. Only the Space detail page itself should show the Space name.
@@ -177,7 +177,7 @@ Relationship sections manage children and related records without leaving the or
 - use Host Grotesk for all product UI text through the global Portal font tokens; do not hardcode
   alternate sans-serif stacks or bring Inter back into components
 - reserve monospace only for code-like content, ids, logs, JSON, keyboard shortcuts, and values that
-  benefit from fixed-width scanning; icon fonts remain implementation details of icon libraries
+  benefit from fixed-width scanning; use the Lucide info icon for contextual hints
 - show status, key metrics, and compact summaries before dense text
 - use muted supporting copy and stronger titles
 - avoid flat pages made only of repeated bordered boxes

@@ -1,4 +1,3 @@
-using Querify.Common.Infrastructure.Core.Attributes;
 using Querify.Models.Common.Dtos;
 using Querify.Models.QnA.Dtos.Space;
 using Querify.QnA.Public.Business.Space.Abstractions;
@@ -8,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 namespace Querify.QnA.Public.Business.Space.Controllers;
 
 [ApiController]
-[SkipTenantAccessValidation]
 [Route("api/qna/space")]
 public class SpaceController(ISpaceService spaceService) : ControllerBase
 {

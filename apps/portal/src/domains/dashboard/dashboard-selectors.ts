@@ -254,7 +254,9 @@ export function getAccountAdministration({
         }
       : {
           label: "Administration is ready",
-          detail: "Billing, profile, and settings are ready to review.",
+          detail: billingSummary
+            ? "Billing, profile, and settings are ready to review."
+            : "Review tenant, general, and security settings before scaling access.",
           tone: "success" as DashboardSignalTone,
           to: "/app/settings/tenant",
         };
@@ -262,17 +264,21 @@ export function getAccountAdministration({
   return {
     ...summary,
     items: [
-      {
-        key: "billing",
-        label: "Billing",
-        value: billingNeedsAttention ? "Needs review" : "Current",
-        detail: billingNeedsAttention
-          ? "Subscription or entitlement needs attention."
-          : "Subscription and entitlement are ready for normal workspace operation.",
-        actionLabel: "Review billing",
-        tone: billingTone,
-        to: "/app/billing",
-      },
+      ...(billingSummary
+        ? [
+            {
+              key: "billing",
+              label: "Billing",
+              value: billingNeedsAttention ? "Needs review" : "Current",
+              detail: billingNeedsAttention
+                ? "Subscription or entitlement needs attention."
+                : "Subscription and entitlement are ready for normal workspace operation.",
+              actionLabel: "Review billing",
+              tone: billingTone,
+              to: "/app/billing",
+            } satisfies DashboardAdministrationItem,
+          ]
+        : []),
       {
         key: "profile",
         label: "Profile",

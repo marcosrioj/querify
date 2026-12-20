@@ -52,8 +52,7 @@ public class TenantUserCommandQueryTests
             email: "member@example.test");
 
         var handler = new TenantUsersCreateTenantUserCommandHandler(
-            context.DbContext,
-            new TestAllowedTenantStore());
+            context.DbContext);
 
         var id = await handler.Handle(
             new TenantUsersCreateTenantUserCommand
@@ -72,15 +71,14 @@ public class TenantUserCommandQueryTests
     }
 
     [Fact]
-    public async Task CreateTenantUser_CreatesMissingUserUsingEnsureUser()
+    public async Task CreateTenantUser_CreatesPendingMemberWithoutLogin()
     {
         using var context = TestContext.Create();
 
         var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext);
 
         var handler = new TenantUsersCreateTenantUserCommandHandler(
-            context.DbContext,
-            new TestAllowedTenantStore());
+            context.DbContext);
 
         var id = await handler.Handle(
             new TenantUsersCreateTenantUserCommand
@@ -99,7 +97,7 @@ public class TenantUserCommandQueryTests
         Assert.NotNull(createdUser);
         Assert.Equal("Member", createdUser!.GivenName);
         Assert.Equal("member@example.test", createdUser.Email);
-        Assert.Equal("member@example.test", createdUser.ExternalId);
+        Assert.Null(createdUser.ExternalId);
     }
 
     [Fact]
@@ -121,8 +119,7 @@ public class TenantUserCommandQueryTests
             role: TenantUserRoleType.Member);
 
         var handler = new TenantUsersUpdateTenantUserCommandHandler(
-            context.DbContext,
-            new TestAllowedTenantStore());
+            context.DbContext);
 
         await handler.Handle(
             new TenantUsersUpdateTenantUserCommand
@@ -153,8 +150,7 @@ public class TenantUserCommandQueryTests
         var ownerLink = tenant.TenantUsers.Single(entity => entity.Role == TenantUserRoleType.Owner);
 
         var handler = new TenantUsersDeleteTenantUserCommandHandler(
-            context.DbContext,
-            new TestAllowedTenantStore());
+            context.DbContext);
 
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() =>
             handler.Handle(

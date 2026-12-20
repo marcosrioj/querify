@@ -43,14 +43,15 @@ public sealed class FakeObjectStorage : IObjectStorage
         return Task.FromResult<ObjectMetadata?>(new ObjectMetadata(
             value.Content.LongLength,
             value.ContentType,
-            "etag",
+            value.ETag,
             DateTime.UtcNow));
     }
 
-    public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct)
+    public Task CopyAsync(string sourceKey, string destinationKey, string etag, CancellationToken ct)
     {
         if (_objects.TryGetValue(sourceKey, out var value))
         {
+            if (value.ETag != etag) throw new IOException("Object changed.");
             _objects[destinationKey] = value;
         }
 
@@ -64,15 +65,19 @@ public sealed class FakeObjectStorage : IObjectStorage
         return Task.CompletedTask;
     }
 
-    public Task<Stream> OpenReadAsync(string key, CancellationToken ct)
+    public Task<Stream> OpenReadAsync(string key, string etag, CancellationToken ct)
     {
         if (!_objects.TryGetValue(key, out var value))
         {
             throw new FileNotFoundException("Object not found.", key);
         }
 
+        if (value.ETag != etag) throw new IOException("Object changed.");
         return Task.FromResult<Stream>(new MemoryStream(value.Content, writable: false));
     }
 
-    private sealed record FakeObject(byte[] Content, string ContentType);
+    private sealed record FakeObject(byte[] Content, string ContentType)
+    {
+        public string ETag { get; } = Guid.NewGuid().ToString();
+    }
 }

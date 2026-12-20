@@ -1,4 +1,6 @@
-﻿using Querify.Common.EntityFramework.Tenant.Extensions;
+using Querify.Common.EntityFramework.Tenant;
+using Querify.Common.Infrastructure.Core.Middleware;
+using Querify.Common.EntityFramework.Tenant.Extensions;
 using Querify.Common.Infrastructure.ApiErrorHandling.Extensions;
 using Querify.Common.Infrastructure.Core.Extensions;
 using Querify.Common.Infrastructure.MediatR.Extensions;
@@ -22,11 +24,11 @@ public class Program
         });
 
         builder.Services.AddOpenApi();
-        builder.Services.AddCustomCors(builder.Configuration);
+        builder.Services.AddPortalCors(builder.Configuration, builder.Environment);
         builder.Services.AddSwaggerWithAuth(builder.Configuration);
         builder.Services.AddDefaultAuthentication(builder.Configuration);
         builder.Services.AddTenantDb(builder.Configuration.GetConnectionString("TenantDb"));
-        builder.Services.AddSessionService(builder.Configuration);
+        builder.Services.AddSessionService();
 
         builder.Services.AddLogging(c =>
         {
@@ -37,10 +39,9 @@ public class Program
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddFeatures(builder.Configuration);
         builder.Services.AddMediatRLogging();
-        builder.WebHost.AddConfiguredSentry(builder.Environment);
+        builder.AddConfiguredSentry();
 
-        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); })
-            .AddJsonOptions(options => { });
+        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); });
 
         var app = builder.Build();
 
@@ -54,10 +55,11 @@ public class Program
             app.MapOpenApi();
         }
 
-        app.UseCustomCors(builder.Configuration);
-        app.UseConfiguredSentry();
+        app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseMiddleware<UserResolutionMiddleware>(false);
+        app.UseMiddleware<TenantResolutionMiddleware>();
         app.MapControllers().RequireAuthorization();
 
         app.Run();

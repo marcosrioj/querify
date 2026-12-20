@@ -55,7 +55,7 @@ const SPACE_FILTER_DEFAULTS = {
   status: "all",
   acceptsQuestions: "all",
   acceptsAnswers: "all",
-} as const;
+};
 
 const spaceStatusBuckets = [
   { label: "All", value: "all" },

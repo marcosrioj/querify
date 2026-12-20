@@ -1,3 +1,4 @@
+import { captureCallback } from "@/domains/integrations/oauth";
 import { createElement } from "react";
 import { createBrowserRouter } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
@@ -12,9 +13,9 @@ import { AnswerRoutes } from "@/domains/answers/routes";
 import { RequirePortalAuth } from "@/domains/auth/require-portal-auth";
 import { AuthRoutes } from "@/domains/auth/routes";
 import { BillingRoutes } from "@/domains/billing/routes";
-import { BroadcastRoutes } from "@/domains/broadcast/routes";
+import { PlanningRoutes } from "@/domains/planning/routes";
 import { DashboardRoutes } from "@/domains/dashboard/routes";
-import { DirectRoutes } from "@/domains/direct/routes";
+import { IntegrationRoutes } from "@/domains/integrations/routes";
 import { MembersRoutes } from "@/domains/members/routes";
 import { McpRoutes } from "@/domains/mcp/routes";
 import { QuestionRoutes } from "@/domains/questions/routes";
@@ -26,8 +27,8 @@ import { RuntimeEnv } from "@/platform/runtime/env";
 
 const protectedChildren: RouteObject[] = [
   ...DashboardRoutes,
-  ...BroadcastRoutes,
-  ...DirectRoutes,
+  ...PlanningRoutes,
+  ...IntegrationRoutes,
   ...SpaceRoutes,
   ...QuestionRoutes,
   ...AnswerRoutes,
@@ -42,6 +43,8 @@ const protectedChildren: RouteObject[] = [
 
 const routerErrorElement = createElement(RouterErrorPage);
 
+captureCallback();
+
 export const AppRouter = createBrowserRouter(
   [
     {
@@ -53,6 +56,10 @@ export const AppRouter = createBrowserRouter(
     {
       path: "/app",
       Component: RequirePortalAuth,
+      hydrateFallbackElement: createElement("div", {
+        "aria-busy": true,
+        className: "min-h-screen bg-muted",
+      }),
       errorElement: routerErrorElement,
       children: [
         {

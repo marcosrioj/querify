@@ -1,20 +1,15 @@
 import { createContext } from 'react';
-import type {
-  AuthStatus,
-  PortalSession,
-  PortalUser,
-} from '@/platform/auth/types';
+import type { AuthStatus, GetAccessToken, PortalUser } from '@/platform/auth/types';
 
 export type AuthContextValue = {
   isConfigured: boolean;
   status: AuthStatus;
-  session?: PortalSession;
+  returnPath?: string;
   user?: PortalUser;
   error?: string;
   login: (nextPath?: string) => Promise<void>;
   logout: () => Promise<void>;
-  refreshSession: () => Promise<void>;
-  getAccessToken: () => Promise<string | undefined>;
+  getAccessToken: GetAccessToken;
 };
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);

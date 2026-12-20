@@ -1,5 +1,9 @@
 using System.Diagnostics;
+using Querify.Common.EntityFramework.Tenant;
+using Querify.Integrations.Common.Persistence.IntegrationsDb.DbContext;
 using Querify.Models.Common.Enums;
+using Querify.Planning.Common.Persistence.PlanningDb.DbContext;
+using Querify.QnA.Common.Persistence.QnADb.DbContext;
 
 namespace Querify.Tools.Migration.Runners;
 
@@ -7,101 +11,28 @@ internal static class EfMigrationsRunner
 {
     public static int AddMigration(string solutionRoot, string migrationName, ModuleEnum module)
     {
-        var projectPath = ResolveProjectPath(solutionRoot, module);
-
-        var startupProjectPath = Path.Combine(
-            solutionRoot,
-            "dotnet",
-            "Querify.Tools.Migration",
-            "Querify.Tools.Migration.csproj");
-
-        if (!File.Exists(projectPath))
+        var context = module switch
         {
-            Console.Error.WriteLine($"Migration project not found: {projectPath}");
-            return 1;
-        }
-
-        if (!File.Exists(startupProjectPath))
-        {
-            Console.Error.WriteLine($"Startup project not found: {startupProjectPath}");
-            return 1;
-        }
-
-        var processInfo = new ProcessStartInfo("dotnet")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = solutionRoot
+            ModuleEnum.Tenant => typeof(TenantDbContext),
+            ModuleEnum.QnA => typeof(QnADbContext),
+            ModuleEnum.Planning => typeof(PlanningDbContext),
+            ModuleEnum.Integrations => typeof(IntegrationsDbContext),
+            _ => throw new InvalidOperationException($"Migrations are not supported for {module}.")
         };
 
-        processInfo.ArgumentList.Add("ef");
-        processInfo.ArgumentList.Add("migrations");
-        processInfo.ArgumentList.Add("add");
-        processInfo.ArgumentList.Add(migrationName);
-        processInfo.ArgumentList.Add("--context");
-        processInfo.ArgumentList.Add(ResolveContextName(module));
-        processInfo.ArgumentList.Add("--project");
-        processInfo.ArgumentList.Add(projectPath);
-        processInfo.ArgumentList.Add("--startup-project");
-        processInfo.ArgumentList.Add(startupProjectPath);
-        processInfo.ArgumentList.Add("--");
-        processInfo.ArgumentList.Add("--module");
-        processInfo.ArgumentList.Add(module.ToString());
-
-        using var process = Process.Start(processInfo);
-        if (process is null)
+        var start = new ProcessStartInfo("dotnet")
         {
-            Console.Error.WriteLine("Failed to start dotnet ef process.");
-            return 1;
-        }
-
-        process.OutputDataReceived += (_, eventArgs) =>
-        {
-            if (!string.IsNullOrWhiteSpace(eventArgs.Data))
+            WorkingDirectory = solutionRoot,
+            ArgumentList =
             {
-                Console.WriteLine(eventArgs.Data);
+                "ef", "migrations", "add", migrationName,
+                "--context", context.Name,
+                "--project", Path.Combine("dotnet", context.Assembly.GetName().Name!),
+                "--startup-project", Path.Combine("dotnet", "Querify.Tools.Migration")
             }
         };
-        process.ErrorDataReceived += (_, eventArgs) =>
-        {
-            if (!string.IsNullOrWhiteSpace(eventArgs.Data))
-            {
-                Console.Error.WriteLine(eventArgs.Data);
-            }
-        };
-
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Failed to start dotnet ef.");
         process.WaitForExit();
-
         return process.ExitCode;
-    }
-
-    private static string ResolveProjectPath(string solutionRoot, ModuleEnum module)
-    {
-        var projectName = module switch
-        {
-            ModuleEnum.QnA => "Querify.QnA.Common.Persistence.QnADb",
-            ModuleEnum.Direct => "Querify.Direct.Common.Persistence.DirectDb",
-            ModuleEnum.Broadcast => "Querify.Broadcast.Common.Persistence.BroadcastDb",
-            _ => throw new InvalidOperationException($"Migrations are not supported for {module}.")
-        };
-
-        return Path.Combine(
-            solutionRoot,
-            "dotnet",
-            projectName,
-            $"{projectName}.csproj");
-    }
-
-    private static string ResolveContextName(ModuleEnum module)
-    {
-        return module switch
-        {
-            ModuleEnum.QnA => "QnADbContext",
-            ModuleEnum.Direct => "DirectDbContext",
-            ModuleEnum.Broadcast => "BroadcastDbContext",
-            _ => throw new InvalidOperationException($"Migrations are not supported for {module}.")
-        };
     }
 }

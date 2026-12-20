@@ -5,7 +5,6 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsTestProject>true</IsTestProject>
-        <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     </PropertyGroup>
 
     <ItemGroup>
@@ -22,13 +21,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Querify.Common.Architecture.Test.IntegrationTest\Querify.Common.Architecture.Test.IntegrationTest.csproj"/>
+        <ProjectReference Include="..\Querify.Common.Architecture.Test.IntegrationTests\Querify.Common.Architecture.Test.IntegrationTests.csproj"/>
         <ProjectReference Include="..\Querify.Common.EntityFramework.Tenant\Querify.Common.EntityFramework.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Core\Querify.Common.Infrastructure.Core.csproj"/>
         <ProjectReference Include="..\Querify.Models.Tenant\Querify.Models.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Models.User\Querify.Models.User.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.Portal.Business.Billing\Querify.Tenant.Portal.Business.Billing.csproj"/>
-        <ProjectReference Include="..\Querify.Tenant.Portal.Business.ChannelConnection\Querify.Tenant.Portal.Business.ChannelConnection.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.Portal.Business.Tenant\Querify.Tenant.Portal.Business.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.Portal.Business.User\Querify.Tenant.Portal.Business.User.csproj"/>
     </ItemGroup>

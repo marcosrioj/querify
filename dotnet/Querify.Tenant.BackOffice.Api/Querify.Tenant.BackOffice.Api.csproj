@@ -4,21 +4,14 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-        <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.2"/>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.1">
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-    </ItemGroup>
-
-    <ItemGroup>
-        <Content Include="..\..\.dockerignore">
-            <Link>.dockerignore</Link>
-        </Content>
     </ItemGroup>
 
     <ItemGroup>
@@ -27,7 +20,6 @@
         <ProjectReference Include="..\Querify.Common.Infrastructure.Swagger\Querify.Common.Infrastructure.Swagger.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.ApiErrorHandling\Querify.Common.Infrastructure.ApiErrorHandling.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.BackOffice.Business.Billing\Querify.Tenant.BackOffice.Business.Billing.csproj"/>
-        <ProjectReference Include="..\Querify.Tenant.BackOffice.Business.ChannelConnection\Querify.Tenant.BackOffice.Business.ChannelConnection.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.BackOffice.Business.Tenant\Querify.Tenant.BackOffice.Business.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Tenant.BackOffice.Business.User\Querify.Tenant.BackOffice.Business.User.csproj"/>
     </ItemGroup>

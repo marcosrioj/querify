@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Common.Infrastructure.Storage.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Enums;
 using Querify.Models.QnA.Events;
 using Querify.QnA.Common.Domain.BusinessRules.Sources;
@@ -28,7 +27,7 @@ public sealed class SourcesCompleteUploadCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId().ToString();
         var entity = await dbContext.Sources
             .SingleOrDefaultAsync(source => source.TenantId == tenantId && source.Id == request.SourceId,

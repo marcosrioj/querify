@@ -6,6 +6,7 @@ public sealed class FakeObjectStorage : IObjectStorage
 {
     private readonly Dictionary<string, FakeObject> _objects = new(StringComparer.Ordinal);
 
+    public int ReadCount { get; private set; }
     public List<string> DeletedKeys { get; } = [];
     public List<(string SourceKey, string DestinationKey)> CopiedKeys { get; } = [];
 
@@ -43,13 +44,14 @@ public sealed class FakeObjectStorage : IObjectStorage
         return Task.FromResult<ObjectMetadata?>(new ObjectMetadata(
             value.Content.LongLength,
             value.ContentType,
-            "etag",
+            value.ETag,
             DateTime.UtcNow));
     }
 
-    public Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct)
+    public Task CopyAsync(string sourceKey, string destinationKey, string etag, CancellationToken ct)
     {
         var value = _objects[sourceKey];
+        if (value.ETag != etag) throw new IOException("Object changed.");
         _objects[destinationKey] = value;
         CopiedKeys.Add((sourceKey, destinationKey));
         return Task.CompletedTask;
@@ -62,11 +64,16 @@ public sealed class FakeObjectStorage : IObjectStorage
         return Task.CompletedTask;
     }
 
-    public Task<Stream> OpenReadAsync(string key, CancellationToken ct)
+    public Task<Stream> OpenReadAsync(string key, string etag, CancellationToken ct)
     {
+        ReadCount++;
         var value = _objects[key];
+        if (value.ETag != etag) throw new IOException("Object changed.");
         return Task.FromResult<Stream>(new MemoryStream(value.Content, writable: false));
     }
 
-    private sealed record FakeObject(byte[] Content, string ContentType);
+    private sealed record FakeObject(byte[] Content, string ContentType)
+    {
+        public string ETag { get; } = Guid.NewGuid().ToString();
+    }
 }

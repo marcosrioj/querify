@@ -1,14 +1,11 @@
-import { portalRequest, requireAccessToken, requireTenantId } from '@/platform/api/http-client';
+import type { GetAccessToken } from '@/platform/auth/types';
+import { portalRequest, requireTenantId } from '@/platform/api/http-client';
 import { toPagedQuery } from '@/shared/lib/pagination';
 import type { PagedResultDto } from '@/shared/types/api';
-import type {
-  TagCreateRequestDto,
-  TagDto,
-  TagUpdateRequestDto,
-} from '@/domains/tags/types';
+import type { TagCreateRequestDto, TagDto, TagUpdateRequestDto } from '@/domains/tags/types';
 
 export function listTags(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   {
     page,
@@ -26,7 +23,7 @@ export function listTags(
   return portalRequest<PagedResultDto<TagDto>>({
     service: 'qna',
     path: '/api/qna/tag',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize, sorting, {
       SearchText: searchText,
@@ -36,7 +33,7 @@ export function listTags(
 }
 
 export function getTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -44,14 +41,14 @@ export function getTag(
   return portalRequest<TagDto>({
     service: 'qna',
     path: `/api/qna/tag/${id}`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   });
 }
 
 export function createTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: TagCreateRequestDto,
 ) {
@@ -59,14 +56,14 @@ export function createTag(
     service: 'qna',
     path: '/api/qna/tag',
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function updateTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: TagUpdateRequestDto,
@@ -75,14 +72,14 @@ export function updateTag(
     service: 'qna',
     path: `/api/qna/tag/${id}`,
     method: 'PUT',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function deleteTag(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
@@ -90,7 +87,7 @@ export function deleteTag(
     service: 'qna',
     path: `/api/qna/tag/${id}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }

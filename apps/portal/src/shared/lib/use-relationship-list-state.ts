@@ -15,7 +15,7 @@ export function useRelationshipListState<
   searchDebounceMs?: number;
 }) {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeState] = useState(
+  const [pageSize, setPageSizeState] = useState<number>(
     RELATIONSHIP_PAGE_SIZE_OPTIONS[0],
   );
   const [sorting, setSortingState] = useState(defaultSorting);
@@ -24,12 +24,9 @@ export function useRelationshipListState<
   const debouncedSearch = useDebouncedValue(search.trim(), searchDebounceMs);
 
   const setPageSize = useCallback((nextPageSize: number) => {
-    const resolvedPageSize = RELATIONSHIP_PAGE_SIZE_OPTIONS.includes(
-      nextPageSize as (typeof RELATIONSHIP_PAGE_SIZE_OPTIONS)[number],
-    )
-      ? nextPageSize
-      : RELATIONSHIP_PAGE_SIZE_OPTIONS[0];
-
+    const resolvedPageSize =
+      RELATIONSHIP_PAGE_SIZE_OPTIONS.find((size) => size === nextPageSize) ??
+      RELATIONSHIP_PAGE_SIZE_OPTIONS[0];
     setPageSizeState(resolvedPageSize);
     setPage(1);
   }, []);

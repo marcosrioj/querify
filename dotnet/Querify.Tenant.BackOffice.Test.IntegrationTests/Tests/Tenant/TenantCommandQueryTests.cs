@@ -1,4 +1,4 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Models.Common.Enums;
 using Querify.Models.Tenant.Dtos.Tenant;
@@ -23,7 +23,7 @@ public class TenantCommandQueryTests
 
         var userId = Guid.NewGuid();
         await TestDataFactory.SeedUserAsync(context.DbContext, id: userId);
-        var handler = new TenantsCreateTenantCommandHandler(context.DbContext, new TestAllowedTenantStore());
+        var handler = new TenantsCreateTenantCommandHandler(context.DbContext);
         var request = new TenantsCreateTenantCommand
         {
             Slug = "tenant-one",
@@ -60,7 +60,7 @@ public class TenantCommandQueryTests
 
         var updatedUserId = Guid.NewGuid();
         await TestDataFactory.SeedUserAsync(context.DbContext, id: updatedUserId);
-        var handler = new TenantsUpdateTenantCommandHandler(context.DbContext, new TestAllowedTenantStore());
+        var handler = new TenantsUpdateTenantCommandHandler(context.DbContext);
         var request = new TenantsUpdateTenantCommand
         {
             Id = tenant.Id,
@@ -89,12 +89,43 @@ public class TenantCommandQueryTests
     }
 
     [Fact]
+    public async Task UpdatingRedactedPlanningWorkspacePreservesItsPrimaryDatabase()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var assigned = IntegrationTestConnectionStrings.CreateNamed("private-planning");
+        var tenant = await TestDataFactory.SeedTenantAsync(db,
+            module: ModuleEnum.Planning, connectionString: assigned);
+        await TestDataFactory.SeedTenantConnectionAsync(db, ModuleEnum.Planning,
+            IntegrationTestConnectionStrings.CreateNamed("shared-planning"));
+        db.ChangeTracker.Clear();
+        var dto = await new TenantsGetTenantQueryHandler(db).Handle(new() { Id = tenant.Id }, default);
+        Assert.NotNull(dto);
+        Assert.Empty(dto.ConnectionString);
+
+        await new TenantsUpdateTenantCommandHandler(db).Handle(new()
+        {
+            Id = dto.Id,
+            Slug = dto.Slug,
+            Name = "Renamed workspace",
+            Edition = TenantEdition.Enterprise,
+            ConnectionString = dto.ConnectionString,
+            IsActive = dto.IsActive,
+            UserId = dto.UserId
+        }, default);
+
+        db.ChangeTracker.Clear();
+        Assert.Equal("Renamed workspace", (await db.Tenants.SingleAsync()).Name);
+        Assert.Equal(assigned, db.GetTenantConnectionString(dto.Id, ModuleEnum.Planning));
+    }
+
+    [Fact]
     public async Task UpdateTenant_ThrowsWhenMissing()
     {
         using var context = TestContext.Create();
         var userId = Guid.NewGuid();
         await TestDataFactory.SeedUserAsync(context.DbContext, id: userId);
-        var handler = new TenantsUpdateTenantCommandHandler(context.DbContext, new TestAllowedTenantStore());
+        var handler = new TenantsUpdateTenantCommandHandler(context.DbContext);
         var request = new TenantsUpdateTenantCommand
         {
             Id = Guid.NewGuid(),
@@ -118,11 +149,10 @@ public class TenantCommandQueryTests
         using var context = TestContext.Create();
         var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext, slug: "delete");
 
-        var handler = new TenantsDeleteTenantCommandHandler(context.DbContext, new TestAllowedTenantStore());
+        var handler = new TenantsDeleteTenantCommandHandler(context.DbContext);
         await handler.Handle(new TenantsDeleteTenantCommand { Id = tenant.Id }, CancellationToken.None);
 
-        context.DbContext.SoftDeleteFiltersEnabled = false;
-        var deleted = await context.DbContext.Tenants.FindAsync(tenant.Id);
+        var deleted = await context.DbContext.Tenants.IgnoreQueryFilters(["SoftDelete"]).SingleAsync(x => x.Id == tenant.Id);
         Assert.NotNull(deleted);
         Assert.True(deleted!.IsDeleted);
     }
@@ -271,7 +301,7 @@ public class TenantCommandQueryTests
 
         var userId = Guid.NewGuid();
         await TestDataFactory.SeedUserAsync(context.DbContext, id: userId);
-        var handler = new TenantsCreateTenantCommandHandler(context.DbContext, new TestAllowedTenantStore());
+        var handler = new TenantsCreateTenantCommandHandler(context.DbContext);
         var request = new TenantsCreateTenantCommand
         {
             Slug = "dup",

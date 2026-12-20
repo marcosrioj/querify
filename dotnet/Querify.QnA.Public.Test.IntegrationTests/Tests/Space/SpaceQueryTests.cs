@@ -17,9 +17,7 @@ public class SpaceQueryTests
             "public-portal");
         var handler = new SpacesGetSpaceBySlugQueryHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
-            context.HttpContextAccessor);
+            context.SessionService);
 
         var result = await handler.Handle(new SpacesGetSpaceBySlugQuery
         {

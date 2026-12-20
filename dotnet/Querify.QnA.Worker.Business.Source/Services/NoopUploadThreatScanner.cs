@@ -5,8 +5,10 @@ namespace Querify.QnA.Worker.Business.Source.Services;
 
 public sealed class NoopUploadThreatScanner : IUploadThreatScanner
 {
-    public Task<UploadThreatScanResult> ScanAsync(Stream content, CancellationToken cancellationToken)
+    public async Task<UploadThreatScanResult> ScanAsync(
+        IAsyncEnumerable<ReadOnlyMemory<byte>> chunks, CancellationToken cancellationToken)
     {
-        return Task.FromResult(UploadThreatScanResult.Safe());
+        await foreach (var _ in chunks.WithCancellation(cancellationToken)) { }
+        return UploadThreatScanResult.Safe();
     }
 }

@@ -14,10 +14,12 @@ public static class TelemetryServiceCollectionExtensions
         IHostEnvironment environment,
         params string[] additionalActivitySources)
     {
-        var serviceName = configuration["OpenTelemetry:ServiceName"] ?? "querify-service";
+        var otlpEndpoint = configuration["OpenTelemetry:Otlp:Endpoint"];
+        if (string.IsNullOrWhiteSpace(otlpEndpoint)) return services;
+
+        var serviceName = configuration["OpenTelemetry:ServiceName"] ?? environment.ApplicationName;
         var serviceVersion = typeof(TelemetryServiceCollectionExtensions).Assembly.GetName().Version?.ToString() ??
                              "unknown";
-        var otlpEndpoint = configuration["OpenTelemetry:Otlp:Endpoint"];
 
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource
@@ -29,6 +31,7 @@ public static class TelemetryServiceCollectionExtensions
             .WithTracing(tracing =>
             {
                 tracing
+                    .SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(0.1)))
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddEntityFrameworkCoreInstrumentation()
@@ -39,10 +42,7 @@ public static class TelemetryServiceCollectionExtensions
                     tracing.AddSource(source);
                 }
 
-                if (!string.IsNullOrWhiteSpace(otlpEndpoint))
-                {
-                    tracing.AddOtlpExporter(exporter => { exporter.Endpoint = new Uri(otlpEndpoint); });
-                }
+                tracing.AddOtlpExporter(exporter => exporter.Endpoint = new Uri(otlpEndpoint));
             });
 
         return services;

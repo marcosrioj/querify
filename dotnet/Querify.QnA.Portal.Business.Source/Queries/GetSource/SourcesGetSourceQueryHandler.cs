@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Source;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -17,7 +16,7 @@ public sealed class SourcesGetSourceQueryHandler(
     public async Task<SourceDetailDto> Handle(SourcesGetSourceQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Sources.AsNoTracking()
             .Where(source => source.TenantId == tenantId && source.Id == request.Id)
             .Select(source => new SourceDetailDto

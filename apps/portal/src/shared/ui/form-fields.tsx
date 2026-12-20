@@ -12,7 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Checkbox,
   ContextHint,
   FormControl,
   FormDescription,
@@ -391,46 +390,6 @@ export function SwitchField<TFieldValues extends FieldValues>({
             </FormControl>
           </div>
           <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-}
-
-export function CheckboxField<TFieldValues extends FieldValues>({
-  control,
-  name,
-  label,
-  description,
-  hint,
-  disabled = false,
-}: BaseFieldProps<TFieldValues> & {
-  disabled?: boolean;
-}) {
-  const { t } = usePortalI18n();
-
-  return (
-    <FormField
-      control={control}
-      name={name}
-      render={({ field }) => (
-        <FormItem className="flex flex-row items-start gap-3 rounded-xl border border-border p-4">
-          <FormControl>
-            <Checkbox
-              checked={Boolean(field.value)}
-              onCheckedChange={field.onChange}
-              disabled={disabled}
-            />
-          </FormControl>
-          <div className="space-y-1 leading-none">
-            <FieldLabel label={label} description={description} hint={hint} />
-            {description ? (
-              <FormDescription className="sr-only">
-                {translateMaybeString(description, t)}
-              </FormDescription>
-            ) : null}
-            <FormMessage />
-          </div>
         </FormItem>
       )}
     />

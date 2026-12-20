@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Models.QnA.Enums;
 

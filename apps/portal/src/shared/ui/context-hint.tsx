@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
-import { KeenIcon } from "@/components/keenicons";
+import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { translateMaybeString } from "@/shared/lib/i18n-render";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
@@ -47,12 +47,7 @@ export function ContextHint({
             className,
           )}
         >
-          <KeenIcon
-            icon="information-2"
-            style="outline"
-            className="text-[0.875rem]"
-            aria-hidden="true"
-          />
+          <Info className="size-3.5" aria-hidden="true" />
         </button>
       </TooltipTrigger>
       <TooltipContent

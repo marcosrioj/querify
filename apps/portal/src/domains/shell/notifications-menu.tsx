@@ -3,7 +3,6 @@ import { Bell, BellDot, CheckCheck, Inbox, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { usePortalTimeZone } from "@/domains/settings/settings-hooks";
-import { useRefreshAllowedTenantCache } from "@/domains/tenants/hooks";
 import { cn } from "@/lib/utils";
 import { useTenant } from "@/platform/tenant/use-tenant";
 import { usePortalNotificationsInbox } from "@/shared/realtime/use-portal-notifications-inbox";
@@ -157,8 +156,8 @@ export function NotificationsMenu({
   const { language, t } = usePortalI18n();
   const timeZone = usePortalTimeZone();
   const navigate = useNavigate();
-  const refreshAllowedTenantCache = useRefreshAllowedTenantCache();
-  const { currentTenantId, setCurrentTenantId, tenants } = useTenant();
+  const { currentTenantId, selectTenant, isSwitchingTenant, tenants } =
+    useTenant();
   const {
     clearNotifications,
     markAllNotificationsRead,
@@ -169,7 +168,6 @@ export function NotificationsMenu({
   const [pendingNavigation, setPendingNavigation] =
     useState<NotificationNavigationTarget>();
   const hasNotifications = notifications.length > 0;
-  const isSwitchingTenant = refreshAllowedTenantCache.isPending;
 
   const tenantLabelById = useMemo(
     () =>
@@ -184,24 +182,6 @@ export function NotificationsMenu({
 
   const getTenantLabel = (tenantId: string) =>
     tenantLabelById.get(tenantId) ?? t("Unknown workspace");
-
-  async function switchTenantAndNavigate(target: NotificationNavigationTarget) {
-    const tenantExists = tenants.some(
-      (tenant) => tenant.id === target.tenantId,
-    );
-    if (!tenantExists) {
-      toast.error(t("The workspace for this notification is not available."));
-      return;
-    }
-
-    const cacheUpdated = await refreshAllowedTenantCache.mutateAsync();
-    if (!cacheUpdated) {
-      return;
-    }
-
-    navigate(target.href, { state: null });
-    setCurrentTenantId(target.tenantId);
-  }
 
   function handleNotificationNavigation(target: NotificationNavigationTarget) {
     markNotificationRead(target.notificationId);
@@ -220,12 +200,12 @@ export function NotificationsMenu({
       return;
     }
 
-    try {
-      await switchTenantAndNavigate(target);
-      setPendingNavigation(undefined);
-    } catch {
-      // Mutation errors are surfaced by the shared query provider.
+    if (await selectTenant(target.tenantId)) {
+      navigate(target.href);
+    } else {
+      toast.error(t("The workspace for this notification is not available."));
     }
+    setPendingNavigation(undefined);
   }
 
   return (

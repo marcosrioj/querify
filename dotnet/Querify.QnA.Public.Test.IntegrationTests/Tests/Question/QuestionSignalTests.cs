@@ -140,9 +140,7 @@ public class QuestionSignalTests
 
         var result = await new QuestionsGetQuestionQueryHandler(
             context.DbContext,
-            new TestClientKeyContextService(context.ClientKey),
-            new TestTenantClientKeyResolver(context.TenantId, context.ClientKey),
-            context.HttpContextAccessor).Handle(new QuestionsGetQuestionQuery
+            context.SessionService).Handle(new QuestionsGetQuestionQuery
         {
             Id = question.Id,
             Request = new QuestionGetRequestDto()

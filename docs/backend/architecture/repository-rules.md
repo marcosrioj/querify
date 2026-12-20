@@ -18,20 +18,29 @@ If this file conflicts with those sources, those sources win.
 Apply these rules to:
 
 - `Querify.QnA.*`
-- `Querify.Direct.*`
-- `Querify.Broadcast.*`
-- `Querify.Trust.*`
+- `Querify.Planning.*`
+- `Querify.Integrations.*`
 - `Querify.Tenant.*`
 - `Querify.Common.*`
 - `Querify.Models.Common`
 - `Querify.Models.QnA`
-- `Querify.Models.Direct`
-- `Querify.Models.Broadcast`
+- `Querify.Models.Planning`
+- `Querify.Models.Integrations`
 - `Querify.Models.Tenant`
 - `Querify.Models.User`
 - `Querify.Tools.*`
 
 ## Non-Negotiable Architecture Rules
+
+### Solution and namespace layout
+
+These naming rules cover every project in `Querify.sln`, including MCP, tools and tests.
+
+- Place each project under a solution folder. A folder can hold several projects or several subfolders. Only leaf folders can contain projects.
+- Start with `Querify`, append the solution folder names in order and use at most one additional segment for the project. Preserve case throughout. For example, `Planning/Common/Domain` holds `Querify.Planning.Common.Domain` and `Planning/Portal/Business` holds `Querify.Planning.Portal.Business.Calendar`.
+- Place integration test projects directly in the owning module or service’s `Test` folder. Every project in a `Test` folder must end in `.Test.IntegrationTests`.
+- Use the same name for the solution project, directory under `dotnet/`, project filename before `.csproj`, assembly and root namespace. An explicit package ID must match as well.
+- Declare one namespace per C# source file. Append its subdirectories to the root namespace in order. For example, `Querify.Mcp.Test.IntegrationTests/Security/McpOAuthTests.cs` declares `Querify.Mcp.Test.IntegrationTests.Security`.
 
 ### 1. CQRS write contract
 
@@ -78,7 +87,7 @@ Apply these rules to:
 
 ### 6. Querify module physical boundary
 
-- Tenant, QnA, Direct, Broadcast, and Trust are the current Querify modules. Every module must keep the established feature-scoped physical decomposition style used by the solution.
+- Tenant, QnA, Planning and Integrations are the current Querify modules. Every module must keep the established feature-scoped physical decomposition style used by the solution.
 - Each entity or surface concern gets its own business project inside the owning module, for example `Querify.QnA.Portal.Business.Question` or `Querify.QnA.Public.Business.Vote`.
 - Do not introduce monolithic aggregation projects such as `Querify.<Module>.Portal.Business` or `Querify.<Module>.Public.Business`.
 - Keep source files physically inside the owning module feature project directory.
@@ -92,11 +101,10 @@ Apply these rules to:
 - Do not add command-like methods, factory methods, behavior methods, or convenience projection properties to module persistence entities.
 - Keep state transitions, relation management, validation, and projection shaping inside commands, queries, and feature-local private methods.
 - Behavior must live in its owning feature and persistence projects.
-- `Querify.Direct.Common.Persistence.DirectDb` and `Querify.Broadcast.Common.Persistence.BroadcastDb` contain their current entity models; extend them only for concrete module behavior, not placeholder coverage.
 
 ### 7. Module model contract boundary
 
-- Module contract projects such as `Querify.Models.QnA`, `Querify.Models.Direct`, `Querify.Models.Broadcast`, and `Querify.Models.Tenant` must keep the same feature-folder DTO layout used across the solution.
+- Module contract projects such as `Querify.Models.QnA`, `Querify.Models.Planning`, `Querify.Models.Integrations`, and `Querify.Models.Tenant` must keep the same feature-folder DTO layout used across the solution.
 - Keep DTOs in real feature folders such as `Dtos/Question/QuestionDto.cs` or `Dtos/Answer/AnswerCreateRequestDto.cs`.
 - Do not keep aggregate files such as `Dtos/QuestionDtos.cs` or any other `*Dtos.cs` catch-all file in module contract projects.
 - Keep namespaces and file ownership coherent with the folder that owns the DTO.
@@ -107,6 +115,9 @@ Apply these rules to:
 
 ### 8. Module DbContext and tenant integrity defaults
 
+- Resolve the user and workspace once at the entry point. Use `ISessionService.GetTenantId()` inside a workspace scope. Select the product route through `AddWorkspaceDatabase<TContext>(module)`.
+- Keep the workspace ID consistent across QnA, Planning, Integrations and the control plane. Private records also require the user ID. Validate both owners on a credential copy.
+- Public QnA uses the tenant resolved from `X-Client-Key`. Keep tenant filtering active for public reads and signals.
 - Module `DbContext` classes live under `DbContext/<Module>DbContext.cs`.
 - Save-time persistence concerns live under focused `DbContext/<Concern>` folders.
 - `Extensions` folders are reserved for service collection registration and composition wiring.
@@ -160,20 +171,17 @@ Hard rule: do not place new behavior in folders that already exist for a differe
      `Controller -> Service -> Command/Query`,
      `Consumer -> ConsumerService -> Command/Query`,
      `HostedService -> ProcessorService -> Command/Query`,
-     `BackgroundService (Hangfire) -> Service -> Command/Query`,
      or `Event -> NotificationService -> Command/Query`.
    - Do not start feature telemetry spans first in controllers, consumers, hosted services,
-     Hangfire background job classes, command handlers, or query handlers unless the implementation prompt explicitly asks
+     command handlers, or query handlers unless the implementation prompt explicitly asks
      for that exception.
-   - Consumers, hosted services, Hangfire background job classes, and events are adapter-only
+   - Consumers, hosted services and events are adapter-only
      entrypoints. They call the named service layer and do not own command/query behavior.
    - Consumers resolve/call a `ConsumerService`.
    - Hosted services are schedulers only. They resolve/call a `ProcessorService`.
    - `ProcessorService` classes coordinate only: open telemetry, set tags, and dispatch one
      MediatR command/query. They do not query EF, publish to brokers, call storage, implement
      retry/finalization rules, or make domain decisions.
-   - Hangfire background job classes are schedulers/adapters only. They resolve/call a service
-     that owns telemetry and dispatches one MediatR command/query.
    - Commands/queries own worker workflow behavior after the processor service dispatches them.
    - Pure domain decisions belong under the owning common-domain `BusinessRules/<Feature>`
      folder, not in API or worker `Services`.
@@ -248,6 +256,7 @@ fallback.
 
 ## Required Review Checklist
 
+- project names, solution nesting and namespaces follow the solution layout rules
 - command return type is a simple value only, except documented source upload-intent credential creation
 - no read-after-write query in command paths
 - write endpoints and services do not return read DTOs

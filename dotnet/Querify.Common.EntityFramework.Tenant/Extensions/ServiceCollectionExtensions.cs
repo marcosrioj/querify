@@ -1,4 +1,3 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
 using Querify.Common.EntityFramework.Tenant.Abstractions;
 using Querify.Common.EntityFramework.Tenant.Providers;
 using Querify.Common.EntityFramework.Tenant.Services;
@@ -18,11 +17,8 @@ public static class ServiceCollectionExtensions
             options.UseNpgsql(connectionString,
                 b => b.EnableRetryOnFailure().MigrationsAssembly(migrationsAssembly)));
 
-        services.AddMemoryCache();
-
         services.AddScoped<ITenantConnectionStringProvider, TenantConnectionStringProvider>();
-        services.AddScoped<IUserIdProvider, UserIdProvider>();
-        services.AddScoped<IAllowedTenantProvider, AllowedTenantProvider>();
+        services.AddScoped<ITenantMembership, TenantMembership>();
         services.AddScoped<ITenantClientKeyResolver, TenantClientKeyResolver>();
         services.AddScoped<ITenantEntitlementSynchronizer, TenantEntitlementSynchronizer>();
 

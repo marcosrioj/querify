@@ -25,11 +25,12 @@ public sealed class ExpirePendingSourceUploadsCommandHandler(
                              source.CreatedDate != null &&
                              source.CreatedDate <= cutoffUtc)
             .OrderBy(source => source.CreatedDate)
+            .Take(250)
             .ToListAsync(cancellationToken);
 
         foreach (var source in sources)
         {
-            if (SourceStorageKey.IsStagingKey(source.StorageKey))
+            if (SourceStorageKey.IsStagingKey(source.StorageKey, source.TenantId, source.Id))
             {
                 await objectStorage.DeleteAsync(source.StorageKey!, cancellationToken);
             }

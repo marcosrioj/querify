@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document is the operational guide for running `apps/portal` locally and validating its runtime dependencies.
+Run `apps/portal` with Vite or as a local container. Use the same API origins and Auth0 client in either setup.
 
 ## Environment variables
 
@@ -11,10 +11,9 @@ Copy `apps/portal/.env.example` to `.env` and configure the Portal client values
 | Variable | Meaning |
 |---|---|
 | `VITE_PORTAL_TENANT_API_URL` | Tenant Portal API base URL |
-| `VITE_PORTAL_QNA_API_URL` | QnA Portal API base URL; also used for the Portal SignalR hub at `/api/qna/hubs/portal-notifications` |
-| `VITE_PORTAL_DIRECT_API_URL` | Direct Portal API base URL |
-| `VITE_PORTAL_BROADCAST_API_URL` | Broadcast Portal API base URL |
-| `VITE_PORTAL_SYSTEM_S3_URL` | optional browser-facing S3 proxy base URL; local subdomain Docker uses `//dev.portal.querify.net/s3` |
+| `VITE_PORTAL_QNA_API_URL` | QnA Portal API base URL. Also used for the Portal SignalR hub at `/api/qna/hubs/portal-notifications` |
+| `VITE_MCP_URL` | MCP URL shown in the client configuration. Defaults to `http://localhost:5060/api/mcp`. Use HTTPS outside local development. |
+| `VITE_PORTAL_SYSTEM_S3_URL` | Optional browser-facing S3 proxy base URL. For local subdomains use `https://dev.portal.querify.net/s3`. |
 | `VITE_AUTH0_DOMAIN` | Auth0 domain |
 | `VITE_AUTH0_AUDIENCE` | Auth0 API audience |
 | `VITE_AUTH0_CLIENT_ID` | Portal SPA client id |
@@ -27,7 +26,7 @@ Copy `apps/portal/.env.example` to `.env` and configure the Portal client values
 
 ```bash
 cd apps/portal
-npm install --legacy-peer-deps
+npm ci
 ```
 
 ### 2. Create the environment file
@@ -48,49 +47,23 @@ The Vite dev server runs on `http://localhost:5500`.
 
 ### 4. Polling fallback for Linux watcher limits
 
-If Linux returns `ENOSPC: System limit for number of file watchers reached`, use the polling fallback instead:
+Enable polling only when native file watching fails, for example on Linux with `ENOSPC`.
 
 ```bash
-npm run dev:polling
+CHOKIDAR_USEPOLLING=1 npm run dev
 ```
-
-The same fallback is also enabled when either `CHOKIDAR_USEPOLLING=1` or `VITE_USE_POLLING=1` is set in the environment.
-
-### 5. Build validation
-
-```bash
-npm run build
-```
-
-### 6. Linting
-
-```bash
-npm run lint
-```
-
-### 7. Locale catalog validation
-
-```bash
-npm run locales:check
-```
-
-This verifies that all 20 locale files contain the same keys, valid JSON values, and the same ICU-style placeholders as `en-US.json`.
 
 ## Backend services required for realistic local testing
 
-At minimum, run:
+Start `Querify.Tenant.Portal.Api` for user, tenant, Planning and Integrations. QnA needs `Querify.QnA.Portal.Api` and its upload workflow needs `Querify.QnA.Worker.Api`. Start `Querify.Tenant.Worker.Api` for billing webhook processing or Planning email reminders. See [local development](../../backend/tools/local-development.md) for bootstrap and profile selection.
 
-- `Querify.Tenant.Portal.Api`
-- `Querify.QnA.Portal.Api`
-- `Querify.Direct.Portal.Api` for Direct contacts, conversations, and messages
-- `Querify.Broadcast.Portal.Api` for Broadcast threads and captured items
+## Browser origins
 
-Depending on the flow, you may also need:
+In Development, both Portal APIs allow `http://localhost:5500`, `http://127.0.0.1:5500` and `https://dev.portal.querify.net`. To override these defaults, set `CORS__AllowedOrigins` on each Portal API to a semicolon-separated list of exact origins, without paths or trailing slashes. This setting is required outside Development. QnA uses the same list for SignalR WebSockets and credentialed negotiation requests. The public QnA API accepts noncredentialed browser requests from other origins and requires `X-Client-Key`.
 
-- `Querify.Tenant.BackOffice.Api` to manage tenant metadata in administrative scenarios
-- `Querify.Tenant.Worker.Api` when a flow depends on background processing side effects
+## Provider callbacks
 
-Use [`../../backend/tools/local-development.md`](../../backend/tools/local-development.md) for the supported backend bootstrap flow.
+Use the same origin in the browser and the server's `Integrations:PortalOrigin`. Register `{origin}/app/integrations/gmail` in the Google web client. The optional local ChatGPT flow returns through `http://127.0.0.1:1456/auth/callback` to `{origin}/app/integrations/openai`. Start and finish sign-in in the same tab and workspace. Authorization responses are stripped before router initialization. The authenticated server owns the code exchange. Keep API keys and provider client secrets out of Vite variables.
 
 ## Portal SignalR notifications
 
@@ -100,8 +73,7 @@ notifications.
 Runtime expectations:
 
 - The browser should create one SignalR connection for the authenticated Portal session.
-- The normal connection URL does not include `tenantId`; the hub subscribes the session to all QnA
-  workspaces allowed for the user.
+- The hub subscribes the session to all workspaces allowed for the user. The connection URL omits `tenantId`.
 - Switching workspace should not create repeated `/negotiate` requests and should not clear the
   notifications popup.
 - The notifications popup lists realtime events received by this browser across the user's
@@ -121,9 +93,9 @@ For `http://localhost:5500`, the Portal SPA client should allow:
 
 If you use the local subdomain helper, also allow:
 
-- callback URL: `http://dev.portal.querify.net/login`
-- logout URL: `http://dev.portal.querify.net/login`
-- web origin: `http://dev.portal.querify.net`
+- callback URL: `https://dev.portal.querify.net/login`
+- logout URL: `https://dev.portal.querify.net/login`
+- web origin: `https://dev.portal.querify.net`
 
 For refresh-token based SPA sessions, also configure:
 
@@ -132,7 +104,7 @@ For refresh-token based SPA sessions, also configure:
 
 ### Required Post Login Action
 
-Create a Post Login Action in Auth0 so the issued access token includes the user name and email claims needed by the Portal APIs.
+Create a Post Login Action in Auth0 so the issued access token includes the user name, email and verification status needed by the Portal APIs. A new user requires a verified address at first sign-in.
 
 1. Open the Auth0 Dashboard.
 2. Go to **Actions** > **Library**.
@@ -147,6 +119,7 @@ exports.onExecutePostLogin = async (event, api) => {
   }
   if (event.user.email) {
     api.accessToken.setCustomClaim(`${ns}email`, event.user.email);
+    api.accessToken.setCustomClaim(`${ns}email_verified`, event.user.email_verified === true);
   }
 };
 ```
@@ -155,11 +128,11 @@ exports.onExecutePostLogin = async (event, api) => {
 6. Go to **Actions** > **Flows** > **Login**.
 7. Drag the Action into the **Post Login** flow and apply the flow changes.
 
-Keep the custom-claim namespace aligned with the deployment. The backend accepts namespaced claims ending in `/name` and `/email`; the Portal frontend also reads `https://querify.net/name` and `https://querify.net/email` from access tokens.
+Keep the custom-claim namespace aligned with the deployment. The backend accepts namespaced claims ending in `/name`, `/email` and `/email_verified`. The Portal frontend also reads `https://querify.net/name` and `https://querify.net/email` from access tokens.
 
 Do not assume the Swagger UI client id used by backend APIs is also valid for the Portal app. The Portal needs its own SPA client configuration unless the same Auth0 application was explicitly set up for both use cases.
 
-The frontend logout handler redirects to `VITE_AUTH0_LOGOUT_URI` when set, otherwise it falls back to `{origin}{BASE_URL}login`. That final URL must be present in the Auth0 application's `Allowed Logout URLs`.
+The `/logout` route starts logout. Auth0 redirects to `VITE_AUTH0_LOGOUT_URI` when set, otherwise it falls back to `{origin}{BASE_URL}login`. That final URL must be present in the Auth0 application's `Allowed Logout URLs`.
 
 ## Localization and direction
 
@@ -180,37 +153,23 @@ User-facing language controls are available in:
 
 For the full localization model, use [`../architecture/portal-localization.md`](../architecture/portal-localization.md).
 
-## Local subdomain option
+## Containerized Portal
 
-If you want a host-based experience that resembles shared subdomains, use the helper documented in [`local-subdomains.md`](local-subdomains.md). When active, the same app is also reachable at `http://dev.portal.querify.net`.
+From the repository root, start only the Portal container with the SPA settings from the local environment file.
 
-## Containerized alternative
-
-If you want only the frontend in Docker:
-
-```bash
-./devops/local/docker/frontend.sh
+```sh
+docker compose -f devops/local/docker/compose.yml --env-file apps/portal/.env up -d --build querify.portal.app
 ```
 
-If you also want the backend APIs and worker in containers, start `./devops/local/docker/backend.sh` first or use `./devops/local/docker/docker.sh` for the full stack.
-
-PowerShell equivalents live beside these scripts under `devops/local/docker/*.ps1`.
-
-The Portal-only compose file is `devops/local/docker/docker-compose.frontend.yml`. The full-stack helper `./devops/local/docker/docker.sh` assumes base services are already running, then combines `devops/local/docker/docker-compose.backend.yml` and `devops/local/docker/docker-compose.frontend.yml` for the app containers. The Portal is exposed on `http://localhost:5500`, has a Compose healthcheck, and accepts environment overrides for every Portal API and Auth0 runtime value.
-
-When the local subdomain proxy is active, the frontend Docker compose file points all four Portal API base URLs at `//dev.portal.querify.net`. The proxy routes `/api/tenant/*` and `/api/user/*` to the Tenant Portal API, `/api/qna/*` to the QnA Portal API, `/api/direct/*` to the Direct Portal API, and `/api/broadcast/*` to the Broadcast Portal API. The QnA route includes `/api/qna/hubs/portal-notifications` for SignalR. This keeps browser requests same-origin and avoids local cross-origin TLS failures.
-
-## Current gaps
-
-- member adds require an already-existing Querify user email; invitation acceptance is not exposed yet
-- billing uses the Tenant Portal billing summary, subscription, invoice, and payment endpoints
+The browser accesses Vite on `http://localhost:5500` and the APIs on their published host ports. Rebuild the image after changing source files. For named HTTPS hosts and same-origin API requests follow the [local subdomain guide](local-subdomains.md). To run both frontend and backend in containers follow [local development](../../backend/tools/local-development.md).
 
 ## Useful validation commands
 
 ```bash
+npm test
 npm run build
 npm run lint
 npm run locales:check
 ```
 
-For the required manual regression pass before merge, use [`../testing/validation-guide.md`](../testing/validation-guide.md).
+The locale check validates keys and ICU placeholders against `en-US.json`. For the manual regression pass before merge, use [`../testing/validation-guide.md`](../testing/validation-guide.md).

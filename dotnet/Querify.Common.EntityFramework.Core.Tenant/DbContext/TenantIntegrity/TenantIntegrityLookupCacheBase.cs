@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Microsoft.EntityFrameworkCore;
 using System.Net;

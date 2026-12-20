@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Activities;
 using Querify.QnA.Common.Domain.BusinessRules.Answers;
@@ -20,7 +19,7 @@ public sealed class AnswersActivateAnswerCommandHandler(
 {
     public async Task<Guid> Handle(AnswersActivateAnswerCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var actor = ActivityActorResolver.ResolvePortalActor(
             sessionService,
             httpContextAccessor,

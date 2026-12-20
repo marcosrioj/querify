@@ -21,7 +21,7 @@ public class TenantUserController(ITenantUserService tenantUserService) : Contro
 
     [HttpPost("add-tenant-member")]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status200OK)]
-    public async Task<IActionResult> AddTenantMember([FromBody] TenantUserCreateRequestDto dto, CancellationToken token)
+    public async Task<IActionResult> AddTenantMember([FromBody] AddTenantMemberRequestDto dto, CancellationToken token)
     {
         var result = await tenantUserService.AddTenantMember(dto, token);
         return Ok(result);

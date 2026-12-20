@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Configuration;
-using Querify.Models.Common.Enums;
 
 namespace Querify.Common.Infrastructure.Signalr.Portal.Options;
 
@@ -11,12 +10,10 @@ public sealed class PortalSignalROptions
 
     public string NotificationsHubPath { get; set; } = DefaultNotificationsHubPath;
     public string NotificationClientMethod { get; set; } = DefaultNotificationClientMethod;
-    public ModuleEnum Module { get; set; } = ModuleEnum.QnA;
 
-    public static PortalSignalROptions FromConfiguration(IConfiguration configuration, ModuleEnum module)
+    public static PortalSignalROptions FromConfiguration(IConfiguration configuration)
     {
         var options = configuration.GetSection(SectionName).Get<PortalSignalROptions>() ?? new PortalSignalROptions();
-        options.Module = module;
         options.Normalize();
 
         return options;

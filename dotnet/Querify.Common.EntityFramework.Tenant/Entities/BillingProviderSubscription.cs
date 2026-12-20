@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Models.Tenant.Enums;
 
@@ -25,5 +25,4 @@ public class BillingProviderSubscription : BaseEntity, IMustHaveTenant
     public bool CancelAtPeriodEnd { get; set; }
     public DateTime? CancelledAtUtc { get; set; }
     public DateTime? LastEventCreatedAtUtc { get; set; }
-    public string? RawSnapshotJson { get; set; }
 }

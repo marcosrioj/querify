@@ -23,10 +23,10 @@ public class TenantConnectionsUpdateTenantConnectionCommandHandler(TenantDbConte
         }
 
         connection.Module = request.Module;
-        connection.ConnectionString = request.ConnectionString;
+        if (!string.IsNullOrWhiteSpace(request.ConnectionString))
+            connection.ConnectionString = request.ConnectionString;
         connection.IsCurrent = request.IsCurrent;
 
-        dbContext.TenantConnections.Update(connection);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.SaveTenantConnectionAsync(connection, cancellationToken);
     }
 }

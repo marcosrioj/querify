@@ -1,136 +1,63 @@
-# Local Subdomain Helper
+# Local subdomains
 
-## Purpose
+Use the optional Nginx proxy for HTTPS and same-origin Portal requests. It forwards to the same loopback ports used by native and containerized applications. Start the [backend](../../backend/tools/local-development.md) and [Portal](portal-runtime.md) separately.
 
-This guide documents the self-contained helper under `devops/local/simulatedev` that exposes local APIs and the Portal behind shared-looking subdomains.
+## Prerequisites
 
-Primary hostnames:
+- Docker Compose v2 and host networking enabled for Linux containers. Enable host networking in Docker Desktop when applicable.
+- Local ports 80 and 443 available on `127.0.0.1`.
+- Permission to update the system hosts file. The Bash helper uses `sudo` for that write when needed. On Windows run PowerShell as Administrator.
+- OpenSSL with `req -addext` support for certificate generation, or an existing local key and certificate for every name in `devops/local/simulatedev/hosts`.
 
-- `dev.portal.querify.net`
-- `dev.tenant.backoffice.querify.net`
-- `dev.tenant.public.querify.net`
-- `dev.tenant.portal.querify.net`
-- `dev.qna.public.querify.net`
-- `dev.qna.portal.querify.net`
-- `dev.test.querify.net`
+## Configuration
 
-The approach is intentionally decoupled from host-machine Nginx:
+Set the following browser settings before starting Vite.
 
-- Nginx runs in Docker with config generated inside `devops/local/simulatedev/runtime/`
-- Nginx publishes `80:80` and `443:443`
-- HTTP requests to `dev.portal.querify.net` redirect to HTTPS; other HTTP and HTTPS requests are proxied to the mapped local app and API ports
-- hosts-file entries are always updated by setup and removed by teardown using marker blocks
-- cleanup scripts stop the proxy container and remove managed hosts entries
+```dotenv
+VITE_PORTAL_TENANT_API_URL=https://dev.portal.querify.net
+VITE_PORTAL_QNA_API_URL=https://dev.portal.querify.net
+VITE_PORTAL_SYSTEM_S3_URL=https://dev.portal.querify.net/s3
+```
 
-## App and API mapping
+Set `Integrations__PortalOrigin=https://dev.portal.querify.net` on the server. Register the same origin and the `/login` callback and logout URLs in Auth0. Register the [Gmail callback](../../integrations/gmail-openai.md) separately when testing that integration. The proxy is accessible only on this computer.
 
-- `dev.portal.querify.net` -> `http://<upstream-host>:5500`
-- `dev.portal.querify.net/api/tenant` -> `http://<upstream-host>:5002`
-- `dev.portal.querify.net/api/user` -> `http://<upstream-host>:5002`
-- `dev.portal.querify.net/api/qna` -> `http://<upstream-host>:5010`
-- `dev.portal.querify.net/api/direct` -> `http://<upstream-host>:5040`
-- `dev.portal.querify.net/api/broadcast` -> `http://<upstream-host>:5050`
-- `dev.tenant.backoffice.querify.net` -> `http://<upstream-host>:5000`
-- `dev.tenant.public.querify.net` -> `http://<upstream-host>:5004`
-- `dev.tenant.portal.querify.net` -> `http://<upstream-host>:5002`
-- `dev.qna.portal.querify.net` -> `http://<upstream-host>:5010`
-- `dev.qna.public.querify.net` -> `http://<upstream-host>:5020`
-- `dev.test.querify.net` -> `http://<upstream-host>:5999`
+## Start and stop
 
-`<upstream-host>` defaults:
-
-- Linux: `host.docker.internal`
-- Windows: `host.docker.internal`
-
-These defaults match the ports in the current API `launchSettings.json`.
-
-## Files
-
-- `docker-compose.nginx-proxy.yml`: reverse proxy stack and Nginx configuration healthcheck for Linux and Windows
-- `certs/dev.querify.net.crt`: dev TLS certificate used for HTTPS listeners
-- `certs/dev.querify.net.key`: dev TLS private key used for HTTPS listeners
-- `setup-subdomains.sh`: Linux setup
-- `teardown-subdomains.sh`: Linux cleanup
-- `setup-subdomains.ps1`: Windows setup
-- `teardown-subdomains.ps1`: Windows cleanup
-
-## Linux usage
-
-From repo root:
+Run the appropriate helper at the repository root. Replace `up` with `down` when finished.
 
 ```bash
-chmod +x devops/local/simulatedev/setup-subdomains.sh devops/local/simulatedev/teardown-subdomains.sh
-./devops/local/simulatedev/setup-subdomains.sh
+./devops/local/simulatedev/subdomains.sh up
 ```
-
-Cleanup:
-
-```bash
-./devops/local/simulatedev/teardown-subdomains.sh
-```
-
-## Windows usage
-
-From repo root in PowerShell:
 
 ```powershell
-.\devops\local\simulatedev\setup-subdomains.ps1
+.\devops\local\simulatedev\subdomains.ps1 up
 ```
 
-Cleanup:
+The helper manages the marked Querify block in the hosts file and saves a copy before editing under `devops/local/simulatedev/runtime/hosts-backups`. It stops on malformed markers. It manages only the `querify-proxy` Compose project.
 
-```powershell
-.\devops\local\simulatedev\teardown-subdomains.ps1
-```
+The first run generates a one-year self-signed certificate and private key in `devops/local/simulatedev/runtime/certs/local.crt` and `local.key`. Trust the certificate locally after checking it, or supply a locally trusted pair at these paths. Keep the private key local. To renew, move both files out of that directory and run `up` again. The runtime directory is excluded from Git.
 
-## Optional overrides
+## Routing
 
-You can override defaults through environment variables on Linux or parameters on PowerShell:
+Open `https://dev.portal.querify.net`. HTTP requests to this name redirect to HTTPS.
 
-- core settings:
-  - `HOST_IP` or `-HostIp`, default `127.0.0.1`
-  - `UPSTREAM_HOST` or `-UpstreamHost`, default `host.docker.internal`
-- API and app ports:
-  - `PORTAL_APP_PORT` or `-PortalAppPort`
-  - `TENANT_BACKOFFICE_PORT` or `-TenantBackOfficePort`
-  - `TENANT_PUBLIC_PORT` or `-TenantPublicPort`
-  - `TENANT_PORTAL_PORT` or `-TenantPortalPort`
-  - `QNA_PORTAL_PORT` or `-QnaPortalPort`
-  - `QNA_PUBLIC_PORT` or `-QnaPublicPort`
-  - `TEST_PORT` or `-TestPort`
+| Portal path | Upstream | Port override |
+|---|---|---|
+| `/api/tenant/`, `/api/user/`, `/api/planning/`, `/api/integrations/` | Tenant Portal API on 5002 | `TENANT_PORTAL_PORT` |
+| `/api/qna/`, including the SignalR hub | QnA Portal API on 5010 | `QNA_PORTAL_PORT` |
+| `/s3/` | MinIO on 5900 | `MINIO_PORT` |
+| Other paths | Vite on 5500 | `PORTAL_APP_PORT` |
 
-Linux example:
+The S3 proxy strips the prefix and sends the signed host `localhost:5900`. Keep the port aligned with the public endpoint used for presigning.
 
-```bash
-PORTAL_APP_PORT=6500 TENANT_PORTAL_PORT=6002 ./devops/local/simulatedev/setup-subdomains.sh
-```
+The following names expose the API roots separately over HTTP and HTTPS.
 
-PowerShell example:
+| Name | Default port | Override |
+|---|---|---|
+| `dev.tenant.backoffice.querify.net` | 5000 | `TENANT_BACKOFFICE_PORT` |
+| `dev.tenant.portal.querify.net` | 5002 | `TENANT_PORTAL_PORT` |
+| `dev.tenant.public.querify.net` | 5004 | `TENANT_PUBLIC_PORT` |
+| `dev.qna.portal.querify.net` | 5010 | `QNA_PORTAL_PORT` |
+| `dev.qna.public.querify.net` | 5020 | `QNA_PUBLIC_PORT` |
 
-```powershell
-.\devops\local\simulatedev\setup-subdomains.ps1 -PortalAppPort 6500 -TenantPortalPort 6002
-```
-
-## Generated runtime files
-
-Generated artifacts are created under:
-
-- `devops/local/simulatedev/runtime/nginx/conf.d/querify-subdomains.conf`
-- `devops/local/simulatedev/runtime/hosts-backups/`
-
-This keeps all helper outputs inside `devops/local/` while preserving host-file backups.
-
-Use elevated permissions when running scripts because hosts-file updates are mandatory.
-HTTPS uses a dev self-signed certificate, so browsers may show a certificate warning.
-
-## Internet-facing machine checklist
-
-- point DNS `A` or `CNAME` records for all `dev.*.querify.net` subdomains to your public IP
-- router or NAT forwarding required: `TCP 80 -> <machine_lan_ip>:80` for the Nginx entrypoint
-- router or NAT forwarding required: `TCP 443 -> <machine_lan_ip>:443` for HTTPS
-- router or NAT forwarding required: `TCP 5000-5999 -> <machine_lan_ip>:5000-5999` for direct backend ports, only when needed for diagnostics
-- do not use `:5000`, `:5002`, `:5010`, `:5020`, or `:5999` in public URLs; those are backend API ports
-- use `https://...` in public URLs when testing TLS, or `http://...` if you want to avoid certificate warnings
-- ensure APIs are running on the mapped local ports
-- for the Portal Docker stack, prefer same-origin API URLs through `dev.portal.querify.net/api/*`; this avoids browser CORS/TLS failures from cross-origin local API subdomains
-- Docker Compose project used by scripts: `qf_baseservices`
+Override variables change the proxy destination. Match them to the ports on which the corresponding services listen and run `up` again.

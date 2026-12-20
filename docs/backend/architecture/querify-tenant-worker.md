@@ -1,283 +1,72 @@
-# Querify Tenant Worker
+# Querify workers
 
-## Purpose
+Querify runs two background hosts. Neither exposes an HTTP listener. Each hosted service or consumer calls a feature service that opens telemetry spans and dispatches MediatR commands. The handlers own state changes and retry decisions.
 
-`Querify.Tenant.Worker.Api` is the dedicated control-plane background-processing host for Querify.
+| Host | Trigger | Data boundary |
+|---|---|---|
+| `Querify.Tenant.Worker.Api` | Enabled Stripe and Planning email queues | `TenantDbContext` |
+| `Querify.QnA.Worker.Api` | RabbitMQ source upload completion and scheduled pending upload expiry | Tenant routes and a tenant-scoped `QnADbContext` |
 
-It runs against `TenantDbContext` only. It must not own module-data processing.
+## Tenant worker
 
-Current responsibilities:
+The host runs only enabled processors. Both switches default to false for native execution. With both disabled, the process exits before polling. The host has no request-bound tenant. It uses explicit owner IDs from the persisted business records.
 
-- billing webhook inbox polling and dispatch
-- email outbox polling and delivery
-- control-plane recurring jobs
+| Environment variable | Purpose |
+|---|---|
+| `TenantWorker__BillingWebhookInbox__Enabled` | Process Stripe billing events |
+| `TenantWorker__EmailOutbox__PlanningRemindersEnabled` | Deliver Planning event reminders |
+| `SystemEmail__FromAddress` and `SystemEmail__FromName` | Single sender identity for Querify system notifications |
+| `SystemEmail__Host` and `SystemEmail__Port` | System SMTP relay address |
+| `SystemEmail__Username` and `SystemEmail__Password` | Supply both through the worker's secret store when the relay requires authentication |
+| `SystemEmail__EnableSsl` | Use `true` for STARTTLS on remote or authenticated connections |
 
-## Project structure
+Each queue supports `BatchSize`, `PollingIntervalSeconds`, `LeaseDurationSeconds`, `FailureBackoffSeconds` and `MaxRetryCount`. Defaults are 25 items, 30 seconds between idle polls, a 120-second lease, a 60-second retry delay and a 10-attempt limit.
 
-The worker follows the same pattern as the rest of the solution: a thin host wires self-contained business modules.
+### Stripe
 
-```text
-Querify.Tenant.Worker.Api               host entry point only (Program.cs, session service, wiring)
-Querify.Tenant.Worker.Business.Billing  billing webhook processing (hosted service, processor, handler, options)
-Querify.Tenant.Worker.Business.Email    email outbox processing (hosted service, processor, handler, options)
-```
+The Tenant Public API validates the webhook signature using `TenantPublic__Billing__Stripe__WebhookSecret` and deduplicates the provider event ID before enqueueing. The worker checks the recorded verification result and matches the payload ID and type against the inbox row. It handles checkout completion, subscription creation, updates and deletion, paid invoices and failed invoice payments.
 
-### Worker.Api
+Existing Stripe customer, subscription, invoice and payment bindings must agree with each other and any tenant supplied in metadata. Conflicts fail before any billing mutation. After applying the event, the worker synchronizes that tenant's entitlements. The worker requires no Stripe API key or webhook secret.
 
-Contains only:
+### Planning reminders
 
-- `Program.cs`: generic host bootstrap, telemetry registration, `AddTenantWorkerFeatures(...)`
-- `Infrastructure/TenantWorkerSessionService.cs`: session stub with no request-bound tenant context
-- `Extensions/ServiceCollectionExtensions.cs`: calls `AddBillingBusiness(...)` and `AddEmailBusiness(...)`
+Only the Tenant worker reads `SystemEmail`. The relay and sender belong to the Querify installation. Workspace administrators, user settings, integration copies and MCP calls cannot override them. Sending personal messages, replying, forwarding and managing drafts require the user's own Gmail grant. A missing or expired Gmail grant never triggers an SMTP send.
 
-### Business.Billing
+Planning queues a Querify notification for each saved event occurrence with a custom email reminder. The queue entry references the owning tenant membership and has a delivery deadline. Changes to the schedule update or cancel pending reminders. Dispatch accepts only the row ID, membership ID and lease token. The worker checks the lease, expiry, active membership, linked account and current email address immediately before delivery. Pending invitations, removed memberships, inactive tenants, changed addresses and expired reminders prevent delivery.
 
-Fully self-contained billing processing module:
+With reminders enabled, the worker validates the system sender and relay at startup. In Development, the unauthenticated local test sink on port 1025 accepts connections through `127.0.0.1`, `::1`, `localhost` or the Compose service `smtp`. A billing-only worker requires no SMTP settings. Gmail classification uses the [Integrations push workflow](../../integrations/gmail-openai.md) independently of this queue.
 
-- `Abstractions/IBillingWebhookInboxProcessorService.cs`
-- `Abstractions/IBillingProvider.cs`, `IBillingProviderResolver.cs`, `IBillingWebhookDispatcher.cs`, `IBillingWebhookEventHandler.cs`
-- `Abstractions/WorkItemExecutionResult.cs`
-- `Commands/DispatchBillingWebhookInbox/`: MediatR command and handler
-- `Commands/ProcessBillingWebhookInboxBatch/`: MediatR command and handler for batch claim/finalize workflow
-- `EventHandlers/`: normalized billing event handlers for Stripe foundation events
-- `HostedServices/BillingWebhookInboxProcessorHostedService.cs`
-- `Infrastructure/BillingWorkerTelemetry.cs`: activity source `Querify.Tenant.Worker.Billing`
-- `Models/`: provider-agnostic normalized billing webhook event model
-- `Options/BillingProcessingOptions.cs`, `StripeBillingOptions.cs`
-- `Services/BillingWebhookInboxProcessorService.cs`, `BillingStateService.cs`, `BillingTenantResolver.cs`, `StripeBillingProvider.cs`, `StripeWebhookEventMapper.cs`
-- `Extensions/ServiceCollectionExtensions.cs`: `AddBillingBusiness(config)` registers everything
+The Planning and Tenant databases commit separately. A failure between commits can leave a reminder inconsistent with the event. SMTP delivery is at least once. A crash after the server accepts a message and before the worker records completion can cause a duplicate. Retries reuse the message ID.
 
-### Business.Email
+### Queue ownership and recovery
 
-Fully self-contained email processing module:
+The two tables share the same optimistic claim and finalization logic in `ControlPlaneQueue`. A worker claims each due message immediately before dispatch. Interrupted processing becomes eligible again when its lease expires. A unique processing token prevents an earlier attempt from overwriting a newer claim or cancellation. Successful dispatch marks the item completed. Temporary failures schedule a retry up to the attempt limit. Terminal failures clear the lease and remain available for inspection.
 
-- `Abstractions/IEmailOutboxProcessorService.cs`
-- `Abstractions/WorkItemExecutionResult.cs`
-- `Commands/SendEmailOutbox/`: MediatR command and handler
-- `Commands/ProcessEmailOutboxBatch/`: MediatR command and handler for batch claim/finalize workflow
-- `HostedServices/EmailOutboxProcessorHostedService.cs`
-- `Infrastructure/EmailWorkerTelemetry.cs`: activity source `Querify.Tenant.Worker.Email`
-- `Options/EmailProcessingOptions.cs`, `EmailDeliveryOptions.cs`
-- `Services/EmailOutboxProcessorService.cs`
-- `Extensions/ServiceCollectionExtensions.cs`: `AddEmailBusiness(config)` registers everything
+## QnA worker
 
-## Architectural boundaries
+The QnA Portal API publishes a completion event to RabbitMQ. The consumer scopes work to the event tenant. Verification checks the source ID, tenant-specific staging key, size and allowed content type. The worker calculates the digest and scans the same byte stream in a single object read. A matching ETag is required for the read and the subsequent copy. Unsafe files go to quarantine. Verified, failed and quarantined transitions publish a status change for the Portal.
 
-- `TenantDbContext` is the global control-plane database
-- billing, entitlements, platform email, webhook inboxes, and operational jobs belong to `TenantDbContext`
-- product module creation, workflow, public signals, and similar tenant product features stay outside the worker in their owning APIs plus feature modules
+In Development, `SourceUpload__ThreatScanningMode=Noop` skips malware detection. Outside Development, set `SourceUpload__ThreatScanningMode=ClamAV` and `SourceUpload__ClamAvSocketPath` to an absolute path to a reachable clamd Unix socket. Configure the daemon's stream size limit to accept the maximum upload size. A missing socket or invalid verdict fails the attempt and prevents promotion. The worker does not provision a scanner.
 
-The worker intentionally uses a non-request session implementation because these jobs are not triggered by HTTP request context.
+Pending upload expiry runs hourly by default. It processes active tenants with a QnA database route in separate service scopes. Use `QnAWorker__PendingSourceUploadExpiry__Enabled` and `QnAWorker__PendingSourceUploadExpiry__PollingIntervalSeconds` to control scheduling. Source-to-space generation runs synchronously in the QnA Portal business feature shared with MCP. It prepares drafts from metadata and locator context for human review.
 
-## Related QnA Worker Boundary
+## Local execution
 
-`Querify.QnA.Worker.Api` is the product-module worker for QnA source-upload verification. It is separate from `Querify.Tenant.Worker.Api` because uploaded-source verification mutates tenant-scoped QnA module data.
-
-Source-upload verification is RabbitMQ-driven: the Portal API publishes upload-completed events, the QnA worker consumes them, enters the event tenant context, and dispatches the verification command through a service. Hangfire remains configured in the QnA worker for unrelated operational jobs and possible future reconciliation, but it is not the primary source-upload verification trigger.
-
-The QnA worker uses three persistence boundaries:
-
-- `TenantDbContext` to resolve tenant connection metadata.
-- Tenant-scoped `QnADbContext` to read and update QnA `Source` workflow state.
-- `HangfireQnaDbContext` through `Querify.QnA.Common.Persistence.HangfireQnaDb` for durable Hangfire operational job state.
-
-The Hangfire storage schema is provider-owned by `Hangfire.PostgreSql`; the `HangfireQnaDb` project owns connection, design-time context, registration, and migrations boundary only.
-
-## Processing model
-
-Each processor follows the same optimistic-locking pattern:
-
-1. Query `Pending` records where `NextAttemptDateUtc` and `LockedUntilDateUtc` are elapsed.
-2. Claim items one-by-one with `ExecuteUpdateAsync` using a `ProcessingToken` `Guid` as an optimistic lock.
-3. Send a MediatR command for each claimed item.
-4. On success, mark `Completed`. On exception, schedule retry with backoff. On terminal failure, mark `Failed`.
-
-The hosted service polls in a loop: if items were processed it immediately loops again; if the batch was empty it waits for `PollingInterval`.
-
-## Telemetry model
-
-Worker API hosts register `Querify.Common.Infrastructure.Telemetry` with `AddTelemetry(...)`
-and pass every worker feature `ActivitySourceName` to that host registration.
-
-Feature telemetry spans belong in the service layer first. The default worker flows are:
-
-```text
-Controller -> Service -> Command/Query
-Consumer -> ConsumerService -> Command/Query
-HostedService -> ProcessorService -> Command/Query
-BackgroundService (Hangfire) -> Service -> Command/Query
-Event -> NotificationService -> Command/Query
-```
-
-Do not start feature telemetry spans directly in hosted services, consumers, command handlers,
-or query handlers unless a specific implementation prompt documents that exception.
-
-Consumers, hosted services, Hangfire background job classes, and events are adapter-only entrypoints.
-They call the named service layer, and command/query handlers own workflow behavior.
-
-Consumers resolve/call a `ConsumerService`.
-Hosted services are schedulers only. They resolve/call a `ProcessorService`.
-The processor service coordinates only: open telemetry, set tags, and dispatch one
-MediatR command/query. EF queries, broker publish/consume behavior, retry/finalization
-rules, storage operations, and domain workflow decisions belong in commands/queries.
-Pure domain rules belong in the owning common-domain `BusinessRules/<Feature>` folder,
-not in worker `Services`.
-
-## Runtime model
+Initialize the databases with [Seed](../tools/seed-tool.md) first. The Compose `backend` profile includes the QnA worker. The separate `tenant-worker` profile enables billing by default. Use `BILLING_WEBHOOK_INBOX_ENABLED=false` for reminders only.
 
 ```bash
-dotnet restore dotnet/Querify.Tenant.Worker.Api/Querify.Tenant.Worker.Api.csproj
-dotnet build dotnet/Querify.Tenant.Worker.Api/Querify.Tenant.Worker.Api.csproj --no-restore
-dotnet run --project dotnet/Querify.Tenant.Worker.Api
+PLANNING_EMAIL_REMINDERS_ENABLED=true docker compose -f devops/local/docker/compose.yml --profile tenant-worker --profile smtp up -d --build
 ```
 
-Run in Docker:
+Inspect local email at [localhost:4590](http://localhost:4590). For native execution set the desired queue switches in the environment and run `dotnet run --project dotnet/Querify.Tenant.Worker.Api`.
+
+Both workers register feature-specific activity sources. Configure `OpenTelemetry__Otlp__Endpoint` for native export or `OTEL_EXPORTER_OTLP_ENDPOINT` in Compose when a collector is available.
+
+## Tests
 
 ```bash
-docker compose -p qf_services -f devops/local/docker/docker-compose.backend.yml up -d --build querify.tenant.worker.api
+dotnet test dotnet/Querify.Tenant.Worker.Test.IntegrationTests
+dotnet test dotnet/Querify.QnA.Worker.Test.IntegrationTests
 ```
 
-## Feature: Billing webhook inbox processor
-
-Hosted service: `BillingWebhookInboxProcessorHostedService` in `Business.Billing`
-
-Processing flow:
-
-- polls `TenantDbContext.BillingWebhookInboxes`
-- checks that the table exists before polling, which is safe before migrations are applied
-- claims work in batches using status plus lease fields for multi-instance-safe processing
-- `BillingWebhookInboxProcessorService` opens telemetry and sends `ProcessBillingWebhookInboxBatchCommand`
-- the batch command claims work, sends `DispatchBillingWebhookInboxCommand` via MediatR, and finalizes retry state
-- resolves the billing provider and normalizes the persisted webhook payload into internal billing event kinds
-- dispatches to idempotent billing handlers that upsert control-plane billing state and reconcile tenant entitlements
-- records retry timing, attempt counts, and terminal failure state
-- remains disabled by default in `appsettings.json` until the persistence model exists and the environment is configured
-
-Current Stripe foundation events:
-
-- `checkout.session.completed`
-- `customer.subscription.created`
-- `customer.subscription.updated`
-- `customer.subscription.deleted`
-- `invoice.paid`
-- `invoice.payment_failed`
-
-Current normalized state written to `TenantDbContext`:
-
-- `BillingWebhookInboxes`
-- `BillingCustomers`
-- `TenantSubscriptions`
-- `BillingProviderSubscriptions`
-- `BillingInvoices`
-- `BillingPayments`
-- `TenantEntitlementSnapshots`
-
-Configuration:
-
-- `TenantWorker:BillingWebhookInbox:Enabled`
-- `TenantWorker:BillingWebhookInbox:PollingIntervalSeconds`
-- `TenantWorker:BillingWebhookInbox:BatchSize`
-- `TenantWorker:BillingWebhookInbox:LeaseDurationSeconds`
-- `TenantWorker:BillingWebhookInbox:FailureBackoffSeconds`
-- `TenantWorker:BillingWebhookInbox:MaxRetryCount`
-- `TenantWorker:Billing:Stripe:ApiKey`
-- `TenantWorker:Billing:Stripe:DefaultCurrency`
-- `TenantWorker:Billing:Stripe:CheckoutSuccessUrl`
-- `TenantWorker:Billing:Stripe:CheckoutCancelUrl`
-- `TenantWorker:Billing:Stripe:BillingPortalReturnUrl`
-
-## Feature: Email outbox processor
-
-Hosted service: `EmailOutboxProcessorHostedService` in `Business.Email`
-
-Processing flow:
-
-- polls `TenantDbContext.EmailOutboxes`
-- checks that the table exists before polling
-- claims work in batches with lease-based processing markers
-- `EmailOutboxProcessorService` opens telemetry and sends `ProcessEmailOutboxBatchCommand`
-- the batch command claims work, sends `SendEmailOutboxCommand` via MediatR, and finalizes retry state
-- records retries, failures, and completion timestamps
-- disabled by default in `appsettings.json` until the persistence model and real delivery handler are ready
-
-What is intentionally not implemented yet, because the handler is still a placeholder:
-
-- SMTP delivery implementation
-- provider failover
-- template rendering
-- dead-letter routing
-
-Configuration:
-
-- `TenantWorker:EmailOutbox:Enabled`
-- `TenantWorker:EmailOutbox:PollingIntervalSeconds`
-- `TenantWorker:EmailOutbox:BatchSize`
-- `TenantWorker:EmailOutbox:LeaseDurationSeconds`
-- `TenantWorker:EmailOutbox:FailureBackoffSeconds`
-- `TenantWorker:EmailOutbox:MaxRetryCount`
-
-## Email delivery configuration
-
-The worker is preconfigured for the repo's local `smtp4dev` container:
-
-- host: `host.docker.internal`
-- port: `1025`
-- SSL: `false`
-- username: empty
-- password: empty
-- UI: `http://localhost:4590`
-
-Relevant settings:
-
-- `TenantWorker:EmailDelivery:Provider`
-- `TenantWorker:EmailDelivery:DefaultFromAddress`
-- `TenantWorker:EmailDelivery:DefaultFromName`
-- `TenantWorker:EmailDelivery:Smtp:Host`
-- `TenantWorker:EmailDelivery:Smtp:Port`
-- `TenantWorker:EmailDelivery:Smtp:Username`
-- `TenantWorker:EmailDelivery:Smtp:Password`
-- `TenantWorker:EmailDelivery:Smtp:EnableSsl`
-
-## Sample data
-
-The seed tool, `Querify.Tools.Seed`, includes realistic billing sample data for local development, demos, QA, and integration tests.
-
-Running option `1` or `3` from the seed tool menu seeds five billing scenarios in `TenantDb`:
-
-- **NorthPeak Analytics**: Pro monthly, Active. Two paid invoices. Use to validate healthy subscription flows and BackOffice billing views.
-- **Pacific Trail Studio**: Starter monthly, Trialing. No payment yet, trial active. Use to validate trial entitlement logic.
-- **MapleForge Media**: Pro monthly, PastDue. Latest payment failed, in grace period. Use to validate past-due flows and failed payment screens.
-- **Aurora Clinic Systems**: Pro yearly, Canceled. Historical invoice and payment exist. Entitlement inactive. Use to validate cancellation flows.
-- **BlueHarbor Legal**: Business monthly, Active. Primary tenant for webhook and email outbox demo rows.
-
-Webhook inbox sample rows:
-
-- `checkout.session.completed`: Completed
-- `customer.subscription.updated`: Completed
-- `invoice.payment_failed`: Failed with error for BackOffice troubleshooting
-- `invoice.paid`: Pending for worker processing demos
-- `customer.subscription.deleted`: Completed
-
-Email outbox sample rows:
-
-- Invoice receipt for BlueHarbor: Pending
-- Payment failure notification for MapleForge: Completed
-- Trial payment method reminder for Pacific Trail: Failed and retryable
-
-All billing seed ids are deterministic fixed `Guid`s, making the data suitable for integration tests.
-
-## Manual migration requirements
-
-Database migrations were intentionally not created as part of this implementation. Manual `TenantDbContext` migration work is required before production use:
-
-- create or update `BillingWebhookInboxes`
-- create `BillingCustomers`
-- create `TenantSubscriptions`
-- create `BillingProviderSubscriptions`
-- create `BillingInvoices`
-- create `BillingPayments`
-- create `TenantEntitlementSnapshots`
-- create `EmailOutboxes`
-- create the configured billing and email indexes, including unique external-id indexes and the `(Provider, ExternalEventId)` uniqueness on `BillingWebhookInboxes`
-
-Until those tables exist, both processors log and safely skip work.
+These tests use temporary databases and controlled transports. The ClamAV protocol tests use a temporary Unix socket with simulated scanner replies.

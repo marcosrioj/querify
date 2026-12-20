@@ -8,16 +8,17 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Querify.Common.EntityFramework.Core\Querify.Common.EntityFramework.Core.csproj"/>
         <ProjectReference Include="..\Querify.Common.EntityFramework.Tenant\Querify.Common.EntityFramework.Tenant.csproj"/>
         <ProjectReference Include="..\Querify.Common.Infrastructure.Core\Querify.Common.Infrastructure.Core.csproj"/>
-        <ProjectReference Include="..\Querify.Broadcast.Common.Persistence.BroadcastDb\Querify.Broadcast.Common.Persistence.BroadcastDb.csproj"/>
-        <ProjectReference Include="..\Querify.Direct.Common.Persistence.DirectDb\Querify.Direct.Common.Persistence.DirectDb.csproj"/>
+        <ProjectReference Include="..\Querify.Integrations.Common.Persistence.IntegrationsDb\Querify.Integrations.Common.Persistence.IntegrationsDb.csproj"/>
+        <ProjectReference Include="..\Querify.Planning.Common.Persistence.PlanningDb\Querify.Planning.Common.Persistence.PlanningDb.csproj"/>
         <ProjectReference Include="..\Querify.QnA.Common.Persistence.QnADb\Querify.QnA.Common.Persistence.QnADb.csproj"/>
         <ProjectReference Include="..\Querify.Models.Common\Querify.Models.Common.csproj"/>
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.1">
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>

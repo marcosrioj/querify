@@ -5,13 +5,11 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TenantSettingsSkeleton } from "@/domains/tenants/tenant-settings-skeleton";
 import {
-  useCurrentWorkspace,
   useGenerateClientKey,
   useTenantWorkspace,
   useUpdateTenantWorkspace,
 } from "@/domains/tenants/hooks";
 import { settingsNavItems } from "@/domains/settings/settings-nav";
-import { usePermission } from "@/platform/permissions/use-permission";
 import { useTenant } from "@/platform/tenant/use-tenant";
 import {
   TenantEdition,
@@ -53,13 +51,15 @@ type WorkspaceFormValues = z.infer<typeof workspaceSchema>;
 const tenantEditionOptions = backendEnumSelectOptions(tenantEditionLabels);
 
 export function TenantSettingsPage() {
-  const { isLoading: isTenantLoading } = useTenant();
-  const currentWorkspace = useCurrentWorkspace();
+  const {
+    currentTenant: currentWorkspace,
+    isLoading: isTenantLoading,
+    isOwner,
+  } = useTenant();
   const { clientKeyQuery } = useTenantWorkspace();
   const updateWorkspace = useUpdateTenantWorkspace();
   const regenerateClientKey = useGenerateClientKey();
-  const canManageTenant = usePermission("tenant.manage");
-  const canManageWorkspaceProfile = !currentWorkspace || canManageTenant;
+  const canManageWorkspaceProfile = !currentWorkspace || isOwner;
 
   const workspaceForm = useForm<WorkspaceFormValues>({
     resolver: zodResolver(workspaceSchema),
@@ -109,14 +109,6 @@ export function TenantSettingsPage() {
             icon: Building2,
           },
           {
-            title: "Public key",
-            value: clientKeyQuery.data ? "Live" : "Missing",
-            description: clientKeyQuery.data
-              ? "Ready for previews and embeds"
-              : "Generate one to expose public experiences",
-            icon: KeyRound,
-          },
-          {
             title: "Workspace role",
             value: currentWorkspace
               ? tenantUserRoleTypeLabels[currentWorkspace.currentUserRole]
@@ -157,11 +149,6 @@ export function TenantSettingsPage() {
             <KeyValueList
               items={[
                 { label: "Tenant ID", value: currentWorkspace.id },
-                { label: "Module scope", value: "QnA Portal" },
-                {
-                  label: "Public client key",
-                  value: clientKeyQuery.data || "No client key generated yet",
-                },
                 {
                   label: "Your workspace role",
                   value:
@@ -185,10 +172,10 @@ export function TenantSettingsPage() {
               </CardDescription>
             </CardHeading>
             <CardToolbar>
-              <Badge variant={canManageTenant ? "success" : "outline"}>
+              <Badge variant={isOwner ? "success" : "outline"}>
                 {!currentWorkspace
                   ? translateText("Workspace creation")
-                  : canManageTenant
+                  : isOwner
                     ? translateText("Owner access")
                     : translateText("Member access")}
               </Badge>
@@ -231,47 +218,49 @@ export function TenantSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardHeading>
-              <CardTitle>{translateText("Public preview key")}</CardTitle>
-              <CardDescription>
-                {translateText(
-                  "Use this key for public previews and embedded experiences.",
-                )}
-              </CardDescription>
-            </CardHeading>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="rounded-2xl border border-border bg-muted/30 p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-mono">
-                <KeyRound className="size-4" />
-                {translateText("Current client key")}
+        {isOwner && (
+          <Card>
+            <CardHeader>
+              <CardHeading>
+                <CardTitle>{translateText("Public preview key")}</CardTitle>
+                <CardDescription>
+                  {translateText(
+                    "Use this key for public previews and embedded experiences.",
+                  )}
+                </CardDescription>
+              </CardHeading>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-2xl border border-border bg-muted/30 p-4">
+                <div className="flex items-center gap-2 text-sm font-medium text-mono">
+                  <KeyRound className="size-4" />
+                  {translateText("Current client key")}
+                </div>
+                <p className="mt-3 break-all text-sm text-muted-foreground">
+                  {clientKeyQuery.data ||
+                    translateText("No client key has been generated yet.")}
+                </p>
               </div>
-              <p className="mt-3 break-all text-sm text-muted-foreground">
-                {clientKeyQuery.data ||
-                  translateText("No client key has been generated yet.")}
-              </p>
-            </div>
-            <ConfirmAction
-              title={translateText("Generate a new public client key?")}
-              description={translateText(
-                "Existing embeds, previews, or public integrations using the current key may need to be updated after this change.",
-              )}
-              confirmLabel={translateText("Generate key")}
-              isPending={regenerateClientKey.isPending}
-              onConfirm={() => regenerateClientKey.mutateAsync()}
-              trigger={
-                <Button
-                  variant="outline"
-                  disabled={!canManageTenant || regenerateClientKey.isPending}
-                >
-                  {translateText("Generate new client key")}
-                </Button>
-              }
-            />
-          </CardContent>
-        </Card>
+              <ConfirmAction
+                title={translateText("Generate a new public client key?")}
+                description={translateText(
+                  "Existing embeds, previews, or public integrations using the current key may need to be updated after this change.",
+                )}
+                confirmLabel={translateText("Generate key")}
+                isPending={regenerateClientKey.isPending}
+                onConfirm={() => regenerateClientKey.mutateAsync()}
+                trigger={
+                  <Button
+                    variant="outline"
+                    disabled={regenerateClientKey.isPending}
+                  >
+                    {translateText("Generate new client key")}
+                  </Button>
+                }
+              />
+            </CardContent>
+          </Card>
+        )}
       </div>
     </SettingsLayout>
   );

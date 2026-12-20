@@ -1,4 +1,4 @@
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.EntityFramework.Tenant.Entities;
 using Querify.Common.EntityFramework.Tenant.Helpers;

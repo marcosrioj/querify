@@ -14,7 +14,7 @@ public class TenantUserService(IMediator mediator) : ITenantUserService
         return mediator.Send(new TenantUsersGetTenantUserListQuery { TenantId = tenantId }, token);
     }
 
-    public Task<Guid> AddTenantMember(TenantUserCreateRequestDto requestDto, CancellationToken token)
+    public Task<Guid> AddTenantMember(AddTenantMemberRequestDto requestDto, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(requestDto);
 
@@ -22,8 +22,7 @@ public class TenantUserService(IMediator mediator) : ITenantUserService
         {
             TenantId = requestDto.TenantId,
             Name = requestDto.Name,
-            Email = requestDto.Email,
-            Role = requestDto.Role
+            Email = requestDto.Email
         }, token);
     }
 

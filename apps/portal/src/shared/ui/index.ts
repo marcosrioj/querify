@@ -1,9 +1,4 @@
-export {
-  Alert,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
-} from "@/components/ui/alert";
+export { Alert, AlertDescription } from "@/components/ui/alert";
 export { Avatar, AvatarFallback } from "@/components/ui/avatar";
 export { Badge } from "@/components/ui/badge";
 export {
@@ -11,7 +6,6 @@ export {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 export { Button } from "@/components/ui/button";
@@ -25,7 +19,6 @@ export {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardHeading,
   CardTitle,
@@ -77,11 +70,7 @@ export {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-export {
-  Progress,
-  ProgressCircle,
-  ProgressRadial,
-} from "@/components/ui/progress";
+export { Progress } from "@/components/ui/progress";
 export {
   Select,
   SelectContent,
@@ -89,7 +78,6 @@ export {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-export { Separator } from "@/components/ui/separator";
 export {
   Sheet,
   SheetBody,
@@ -108,7 +96,6 @@ export {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-export { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export { Textarea } from "@/components/ui/textarea";
 export {
   Tooltip,
@@ -137,7 +124,6 @@ export {
   SectionGridSkeleton,
   SidebarSummarySkeleton,
   TableCardSkeleton,
-  TileGridSkeleton,
 } from "@/shared/ui/loading-states";
 export { FormSetupProgressCard } from "@/shared/ui/form-setup-progress";
 export {

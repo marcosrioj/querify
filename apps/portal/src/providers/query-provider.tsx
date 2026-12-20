@@ -1,14 +1,14 @@
 import { PropsWithChildren, useState } from 'react';
-import {
-  MutationCache,
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { isAbortError, toErrorMessage } from '@/platform/api/api-error';
-import { logger } from '@/platform/telemetry/logger';
+import { ApiError, isAbortError, toErrorMessage } from '@/platform/api/api-error';
 import { translateText } from '@/shared/lib/i18n-core';
+
+function handleRequestError(error: Error) {
+  if (!isAbortError(error)) {
+    toast.error(toErrorMessage(error, translateText('Request failed.')));
+  }
+}
 
 export function QueryProvider({ children }: PropsWithChildren) {
   const [queryClient] = useState(
@@ -16,7 +16,9 @@ export function QueryProvider({ children }: PropsWithChildren) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            retry: 1,
+            retry: (count, error) =>
+              count < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
+            retryOnMount: false,
             refetchOnWindowFocus: false,
             staleTime: 30_000,
           },
@@ -25,35 +27,13 @@ export function QueryProvider({ children }: PropsWithChildren) {
           },
         },
         queryCache: new QueryCache({
-          onError: (error, query) => {
-            if (isAbortError(error)) {
-              return;
-            }
-
-            logger.error('Query failed', {
-              queryKey: query.queryKey,
-              error,
-            });
-            toast.error(toErrorMessage(error, translateText('Request failed.')));
-          },
+          onError: handleRequestError,
         }),
         mutationCache: new MutationCache({
-          onError: (error, _variables, _context, mutation) => {
-            if (isAbortError(error)) {
-              return;
-            }
-
-            logger.error('Mutation failed', {
-              mutationKey: mutation.options.mutationKey,
-              error,
-            });
-            toast.error(toErrorMessage(error, translateText('Request failed.')));
-          },
+          onError: handleRequestError,
         }),
       }),
   );
 
-  return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

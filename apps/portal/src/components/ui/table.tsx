@@ -1,5 +1,3 @@
-'use client';
-
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { translateRenderableNode } from '@/shared/lib/translate-renderable-node';
@@ -7,7 +5,11 @@ import { translateRenderableNode } from '@/shared/lib/translate-renderable-node'
 function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
   return (
     <div data-slot="table-wrapper" className="relative w-full overflow-auto">
-      <table data-slot="table" className={cn('w-full caption-bottom text-foreground text-sm', className)} {...props} />
+      <table
+        data-slot="table"
+        className={cn('w-full caption-bottom text-foreground text-sm', className)}
+        {...props}
+      />
     </div>
   );
 }
@@ -17,14 +19,10 @@ function TableHeader({ className, ...props }: React.HTMLAttributes<HTMLTableSect
 }
 
 function TableBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody data-slot="table-body" className={cn('[&_tr:last-child]:border-0', className)} {...props} />;
-}
-
-function TableFooter({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn('border-t bg-muted/50 font-medium last:[&>tr]:border-b-0', className)}
+    <tbody
+      data-slot="table-body"
+      className={cn('[&_tr:last-child]:border-0', className)}
       {...props}
     />
   );
@@ -43,7 +41,11 @@ function TableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElem
   );
 }
 
-function TableHead({ className, children, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
+function TableHead({
+  className,
+  children,
+  ...props
+}: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
       data-slot="table-head"
@@ -58,20 +60,20 @@ function TableHead({ className, children, ...props }: React.ThHTMLAttributes<HTM
   );
 }
 
-function TableCell({ className, children, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
+function TableCell({
+  className,
+  children,
+  ...props
+}: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td data-slot="table-cell" className={cn('p-4 align-middle [&:has([role=checkbox])]:pe-0', className)} {...props}>
+    <td
+      data-slot="table-cell"
+      className={cn('p-4 align-middle [&:has([role=checkbox])]:pe-0', className)}
+      {...props}
+    >
       {translateRenderableNode(children)}
     </td>
   );
 }
 
-function TableCaption({ className, children, ...props }: React.HTMLAttributes<HTMLTableCaptionElement>) {
-  return (
-    <caption data-slot="table-caption" className={cn('mt-4 text-sm text-muted-foreground', className)} {...props}>
-      {translateRenderableNode(children)}
-    </caption>
-  );
-}
-
-export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow };
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow };

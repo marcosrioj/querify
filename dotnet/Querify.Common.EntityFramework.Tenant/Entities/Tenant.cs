@@ -54,6 +54,9 @@ public class Tenant : BaseEntity
     /// </summary>
     public string? ClientKey { get; set; }
 
+    public string RotateClientKey() =>
+        ClientKey = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
     /// <summary>
     /// Indicates whether the tenant can be selected and used by workspace members.
     /// </summary>

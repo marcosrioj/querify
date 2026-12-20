@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Spaces;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -16,7 +15,7 @@ public sealed class SpacesAddCuratedSourceCommandHandler(
 {
     public async Task<Guid> Handle(SpacesAddCuratedSourceCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId().ToString();
         var space = await dbContext.Spaces
             .Include(entity => entity.Sources)

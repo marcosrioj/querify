@@ -1,115 +1,50 @@
-# Seed Tool
+# Seed tool
 
-## Purpose
+`Querify.Tools.Seed` initializes disposable development and test databases. It can also replace or delete data. Check the displayed hosts and database names before selecting an action.
 
-`Querify.Tools.Seed` prepares the local or target databases with either essential platform data or realistic sample module data.
+## First run
 
-It is designed to work across both the tenant database and module databases, which is why it is the standard entrypoint instead of ad hoc SQL or hand-written scripts.
+Follow [local development](local-development.md) to start PostgreSQL and choose the native or containerized runtime. For a native installation, run the following command from the repository root.
 
-## What it seeds
-
-### Essential data
-
-Essential seed creates or ensures:
-
-- the seed tenant users in `TenantDb`
-- the default QnA seed tenant metadata in `TenantDb`
-- tenant-user membership
-- current module tenant connections for `QnA`, `Direct`, and `Broadcast`
-
-This is the minimum required tenant-side data for tenant configuration and module database routing to work correctly. The seed tenant remains a QnA workspace; Direct and Broadcast route through `TenantConnections`.
-
-### Sample data
-
-Sample seed creates realistic QnA data in the QnA database for the essential seed tenant. Current sample data target: `QnA`.
-
-Direct and Broadcast are included for schema readiness and tenant routing, but the seed tool does not create Direct/Broadcast sample conversations, contacts, threads, or items yet.
-
-It also seeds billing sample scenarios in `TenantDb` covering five tenants with varied states:
-
-| Tenant | Plan | Status |
-|---|---|---|
-| NorthPeak Analytics | `pro-monthly` | Active and healthy, two paid invoices |
-| Pacific Trail Studio | `starter-monthly` | Trialing, no payment yet, trial active |
-| MapleForge Media | `pro-monthly` | PastDue, latest payment failed, in grace period |
-| Aurora Clinic Systems | `pro-yearly` | Canceled, historical invoices, entitlement inactive |
-| BlueHarbor Legal | `business-monthly` | Active, webhook and email outbox troubleshooting demo |
-
-Billing seed also includes five `BillingWebhookInbox` rows, covering completed, failed, and pending cases, and three `EmailOutbox` rows, covering pending, completed, and failed-retryable scenarios.
-
-## Configuration source
-
-The tool reads:
-
-- `ConnectionStrings:TenantDb`
-- `ConnectionStrings:QnADb`
-- `ConnectionStrings:DirectDb`
-- `ConnectionStrings:BroadcastDb`
-
-from `dotnet/Querify.Tools.Seed/appsettings.json`.
-
-## Run the tool
-
-```bash
+```sh
 dotnet run --project dotnet/Querify.Tools.Seed
 ```
 
-## Menu options
+Choose **2**. The tool provisions databases, applies EF migrations and ensures a seed workspace, test users, memberships and one current route each for QnA and Planning. The seed workspace's primary route is QnA. The tool commits the routes after all four database contexts migrate successfully. Repeating the essential seed updates the current routes to match configuration and keeps existing Planning records and integrations. An initial essential seed leaves both modules empty. No action grants Gmail or OpenAI access.
 
-At startup the tool offers these actions:
+Choose **1** for sample content. In an empty Planning account, the seed owner (`seed-user-001`) receives a list, inbox task, parent task, completed subtask and a timed event. The same application services as the Portal create records, revisions and activity in the owner's time zone. There are no sample email reminders. Another run preserves existing lists and records, including deletions. The QnA append and billing prompts are independent.
 
-1. seed realistic sample QnA data
-2. seed essential data and ensure QnA/Direct/Broadcast schemas
-3. seed Big Data performance rows in QnA
-4. clean databases and seed essential plus realistic QnA data
-5. clean Seed Big Data rows only
-6. clean `TenantDb` only
-7. clean `QnADb` only
-8. clean `TenantDb`, `QnADb`, `DirectDb`, and `BroadcastDb`
-9. clean `DirectDb` only
-10. clean `BroadcastDb` only
-0. exit
+The owner can also access the five billing demo workspaces. A workspace with existing members keeps its membership. This makes it possible to verify that private Planning data and integration settings stay in their original workspace when switching. Seed identities are synthetic. Real provider sign-in and credential copying require a signed-in account with active memberships. Follow the [integration guide](../../integrations/gmail-openai.md).
 
-## Recommended choices
+## Configuration
 
-### First-time setup
+Environment variables override `dotnet/Querify.Tools.Seed/appsettings.json`.
 
-Choose `4` if you want a clean environment with sample content.
+| Setting | Use |
+|---|---|
+| `ConnectionStrings__TenantDb` | Required control-plane connection. Integrations also uses this database. |
+| `ConnectionStrings__QnADb` | Required QnA route. |
+| `ConnectionStrings__PlanningDb` | Optional Planning route. Defaults to QnADb with the `planning` schema when absent or blank. |
+| `DataProtection__KeyRingPath` | Persistent key directory shared with the hosts and [migration tool](migration-tool.md). Defaults to the current user's key ring. |
 
-### Essential-only setup
+Native and containerized defaults use different database addresses and key directories. Keep the same runtime for seeding and serving the dataset.
 
-Choose `2` if you want all required `TenantDb` seed data and module schemas without the QnA sample content.
+## Menu
 
-### Sample-only setup
+| Choice | Operation |
+|---|---|
+| 0 | Exit |
+| 1 | Initialize essential data, add Planning and QnA samples and seed billing scenarios |
+| 2 | Initialize essential data and migrate all four contexts |
+| 3 | Initialize essential data and generate a large QnA performance dataset |
+| 4 | Clear all four contexts, then run the Planning, QnA and billing sample seed |
+| 5 | Remove the performance dataset |
+| 6 | Clear Tenant data, including users, memberships, billing and routes |
+| 7 | Clear QnA data |
+| 8 | Clear Tenant, QnA, Planning and Integrations data |
+| 9 | Clear Planning data |
+| 10 | Clear Integrations data |
 
-Choose `1` for realistic QnA data. It also ensures the essential tenant metadata and Direct/Broadcast routing.
+Invalid selections exit without running a seed. Options 4 through 10 delete data. Each reset targets only its own tables. An external foreign key can prevent a reset. Cleaning one context can leave records in the other schemas without their owner or route. Use only disposable datasets.
 
-### Resetting local state
-
-Choose `6` when you want to clear only `TenantDb`.
-
-Choose `7` when you want to clear only `QnADb`.
-
-Choose `8` when you want to clear tenant metadata and all current local module databases.
-
-## Safety behavior
-
-- the tool logs the tenant and module connection info it is using
-- it applies EF Core migrations before seeding
-- essential seed keeps QnA, Direct, and Broadcast tenant routing in sync with appsettings
-- it asks for confirmation before appending data into non-empty databases
-- seeded module rows must satisfy the same `DbContext/TenantIntegrity` rules as runtime writes
-- sample data that creates tenant-owned relationships must use referenced records from the same tenant
-
-## Recommended order of operations
-
-1. start infrastructure
-2. on a clean environment, run the seed tool or manually migrate `TenantDbContext`
-3. use the migration tool later when you need to apply supported module schema updates across tenant module databases
-4. run the APIs and frontend
-
-## Related documents
-
-- [`migration-tool.md`](migration-tool.md)
-- [`local-development.md`](local-development.md)
-- [`../architecture/querify-tenant-worker.md`](../architecture/querify-tenant-worker.md)
+The sample seed covers an active subscription, a trial, failed payment, cancellation, and webhook troubleshooting. Inspect background processing with the [worker guide](../architecture/querify-tenant-worker.md). For performance tests, configure row counts and command timeout through `Seed__BigData__*` before selecting option 3.

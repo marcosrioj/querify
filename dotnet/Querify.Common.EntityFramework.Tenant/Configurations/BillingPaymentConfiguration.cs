@@ -38,9 +38,6 @@ public sealed class BillingPaymentConfiguration : BaseConfiguration<BillingPayme
         builder.Property(entry => entry.FailureMessage)
             .HasMaxLength(BillingPayment.MaxFailureMessageLength);
 
-        builder.Property(entry => entry.RawSnapshotJson)
-            .HasColumnType("text");
-
         builder.HasOne(entry => entry.BillingInvoice)
             .WithMany(entry => entry.Payments)
             .HasForeignKey(entry => entry.BillingInvoiceId)

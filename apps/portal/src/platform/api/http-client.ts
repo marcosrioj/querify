@@ -1,14 +1,15 @@
+import type { GetAccessToken } from "@/platform/auth/types";
 import { ApiError, isAbortError, toApiError } from "@/platform/api/api-error";
 import { RuntimeEnv } from "@/platform/runtime/env";
 import { translateText } from "@/shared/lib/i18n-core";
 
-export type PortalService = "tenant" | "qna" | "direct" | "broadcast";
+export type PortalService = "tenant" | "qna";
 
 export type RequestOptions = {
   service: PortalService;
   path: string;
-  method?: "GET" | "POST" | "PUT" | "DELETE";
-  accessToken?: string;
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  getAccessToken: GetAccessToken;
   tenantId?: string;
   query?: Record<string, unknown>;
   body?: unknown;
@@ -18,8 +19,6 @@ export type RequestOptions = {
 const serviceBaseUrl: Record<PortalService, string> = {
   tenant: RuntimeEnv.tenantPortalApiUrl,
   qna: RuntimeEnv.qnaPortalApiUrl,
-  direct: RuntimeEnv.directPortalApiUrl,
-  broadcast: RuntimeEnv.broadcastPortalApiUrl,
 };
 
 function getServiceLabel(service: PortalService) {
@@ -27,13 +26,7 @@ function getServiceLabel(service: PortalService) {
     return translateText("Tenant API");
   }
 
-  if (service === "qna") {
-    return translateText("Base API");
-  }
-
-  return service === "direct"
-    ? translateText("Direct API")
-    : translateText("Broadcast API");
+  return translateText("Base API");
 }
 
 function buildHttpErrorFallback(service: PortalService, status: number) {
@@ -108,7 +101,7 @@ export async function portalRequest<T>({
   service,
   path,
   method = "GET",
-  accessToken,
+  getAccessToken,
   tenantId,
   query,
   body,
@@ -119,9 +112,7 @@ export async function portalRequest<T>({
     Accept: "application/json",
   });
 
-  if (accessToken) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
-  }
+  headers.set("Authorization", `Bearer ${await getAccessToken()}`);
 
   if (tenantId) {
     headers.set("X-Tenant-Id", tenantId);
@@ -145,20 +136,13 @@ export async function portalRequest<T>({
       throw error;
     }
 
-    throw new ApiError(
-      buildNetworkErrorMessage(service),
-      0,
-      undefined,
-      undefined,
-      { service, path, method, url },
-    );
+    throw new ApiError(buildNetworkErrorMessage(service), 0);
   }
 
   if (!response.ok) {
     throw await toApiError(
       response,
       buildHttpErrorFallback(service, response.status),
-      { service, path, method, url },
     );
   }
 
@@ -177,14 +161,6 @@ export async function portalRequest<T>({
 
   const text = await response.text();
   return text as T;
-}
-
-export function requireAccessToken(token?: string) {
-  if (!token) {
-    throw new ApiError(translateText("Sign in again to continue."), 401);
-  }
-
-  return token;
 }
 
 export function requireTenantId(tenantId?: string) {

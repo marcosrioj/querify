@@ -1,0 +1,280 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
+using Microsoft.AspNetCore.WebUtilities;
+
+namespace Querify.Integrations.Portal.Business.Mail.Google;
+
+// Gmail REST for the connected owner only. Message content stays out of diagnostics.
+// Reading and organizing the mailbox live in GoogleMail.Mailbox.cs.
+internal sealed partial class GoogleMail(HttpClient client)
+{
+    private const string Root = "https://gmail.googleapis.com/gmail/v1/users/me";
+    private const string Upload = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
+    private const int MaxHistoryPages = 5;
+
+    // Reads stay short. Sending may upload attachments, so it has longer within the client's limit.
+    internal static readonly TimeSpan CallLimit = TimeSpan.FromSeconds(20);
+    internal static readonly TimeSpan SendLimit = TimeSpan.FromSeconds(110);
+
+    internal sealed record Sent(string Id, string ThreadId);
+
+    internal sealed record Watch(string HistoryId, string Expiration);
+
+    internal sealed record Profile(string EmailAddress, string HistoryId);
+
+    internal sealed record HistoryPage(HistoryRecord[]? History, string? NextPageToken, string? HistoryId);
+
+    internal sealed record HistoryRecord(string? Id, Added[]? MessagesAdded);
+
+    internal sealed record Added(MessageRef? Message);
+
+    internal sealed record MessageRef(string? Id, string[]? LabelIds);
+
+    internal sealed record Message(
+        string Id,
+        string ThreadId,
+        string[]? LabelIds,
+        string? Snippet,
+        string? InternalDate,
+        Part? Payload
+    );
+
+    internal sealed record Part(
+        string? MimeType,
+        string? Filename,
+        Header[]? Headers,
+        Body? Body,
+        Part[]? Parts,
+        string? PartId = null
+    );
+
+    internal sealed record Header(string Name, string Value);
+
+    // Large parts carry an AttachmentId instead of inline Data.
+    internal sealed record Body(string? Data, string? AttachmentId = null, long Size = 0);
+
+    internal sealed record Changes(string[] Messages, ulong Latest, bool Complete);
+
+    // The media upload accepts the RFC 822 bytes directly, without a base64url copy in JSON.
+    // A reply names its conversation in a JSON part of a multipart upload.
+    public async Task<Sent> Send(string token, byte[] message, CancellationToken ct, string? threadId = null)
+    {
+        using var content = Media(message, threadId == null ? null : new { threadId });
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            Upload + $"/messages/send?uploadType={UploadType(content)}&fields=id,threadId"
+        )
+        {
+            Content = content,
+        };
+        HttpResponseMessage response;
+        try
+        {
+            response = await Call(request, token, ct, SendLimit);
+        }
+        catch (ApiErrorException error) when (error.Message == "gmail_unavailable")
+        {
+            // Gmail may have sent the message even though the response was lost. Never resend it.
+            throw new ApiErrorException("gmail_send_unconfirmed", 502);
+        }
+        using (response)
+        {
+            var sent = await Read<Sent>(response, ct);
+            return ValidId(sent.Id) && ValidId(sent.ThreadId)
+                ? sent
+                : throw new ApiErrorException("gmail_send_unconfirmed", 502);
+        }
+    }
+
+    public async Task<(ulong HistoryId, DateTimeOffset ExpiresUtc)> StartWatch(
+        string token,
+        string topic,
+        CancellationToken ct
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Root + "/watch")
+        {
+            Content = JsonContent.Create(
+                new
+                {
+                    topicName = topic,
+                    labelIds = new[] { "INBOX" },
+                    labelFilterBehavior = "INCLUDE",
+                }
+            ),
+        };
+        using var response = await Call(request, token, ct);
+        var watch = await Read<Watch>(response, ct);
+        if (
+            !ulong.TryParse(watch.HistoryId, out var history)
+            || !long.TryParse(watch.Expiration, out var expiration)
+            || expiration <= 0
+        )
+        {
+            throw Unavailable();
+        }
+        return (history, DateTimeOffset.FromUnixTimeMilliseconds(expiration));
+    }
+
+    public async Task StopWatch(string token, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Root + "/stop");
+        using var response = await Call(request, token, ct);
+    }
+
+    public async Task<string> Account(string token, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, Root + "/profile?fields=emailAddress,historyId");
+        using var response = await Call(request, token, ct);
+        return (await Read<Profile>(response, ct)).EmailAddress ?? throw Unavailable();
+    }
+
+    public async Task<ulong> Latest(string token, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            Root + "/profile?fields=emailAddress,historyId"
+        );
+        using var response = await Call(request, token, ct);
+        var profile = await Read<Profile>(response, ct);
+        return ulong.TryParse(profile.HistoryId, out var history) ? history : throw Unavailable();
+    }
+
+    // List new inbox messages since the cursor. Null means the cursor is too old to resume.
+    public async Task<Changes?> History(string token, ulong start, int limit, string[] handled, CancellationToken ct)
+    {
+        var messages = new List<string>();
+        // Replays of a partial history record should spend their budget on unprocessed messages.
+        var seen = new HashSet<string>(handled, StringComparer.Ordinal);
+        string? page = null;
+        ulong latest = start, checkpoint = start;
+        for (var i = 0; i < MaxHistoryPages; i++)
+        {
+            var url = QueryHelpers.AddQueryString(
+                Root + "/history",
+                new Dictionary<string, string?>
+                {
+                    ["startHistoryId"] = start.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["historyTypes"] = "messageAdded",
+                    ["labelId"] = "INBOX",
+                    ["maxResults"] = "100",
+                    ["fields"] = "history(id,messagesAdded(message(id,labelIds))),nextPageToken,historyId",
+                }
+            );
+            if (page != null)
+            {
+                url = QueryHelpers.AddQueryString(url, "pageToken", page);
+            }
+            HistoryPage result;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                using var response = await Call(request, token, ct);
+                result = await Read<HistoryPage>(response, ct);
+            }
+            catch (ApiErrorException error) when (error.ErrorCode == 404)
+            {
+                return null;
+            }
+            if (ulong.TryParse(result.HistoryId, out var current) && current > latest)
+            {
+                latest = current;
+            }
+            foreach (var record in result.History ?? [])
+            {
+                foreach (var added in record.MessagesAdded ?? [])
+                {
+                    if (added.Message?.Id is not { } id || !ValidId(id) || !seen.Add(id)) continue;
+                    if (messages.Count == limit)
+                        return new Changes(messages.ToArray(), checkpoint, false);
+                    messages.Add(id);
+                }
+                // A partial page must advance only through complete history records. Otherwise
+                // replaying a large inbox can continually read the same 200 messages.
+                if (ulong.TryParse(record.Id, out var currentRecord) && currentRecord > checkpoint)
+                    checkpoint = currentRecord;
+            }
+            if (string.IsNullOrEmpty(result.NextPageToken))
+            {
+                return new Changes(messages.ToArray(), latest, true);
+            }
+            page = result.NextPageToken;
+        }
+        return new Changes(messages.ToArray(), checkpoint, false);
+    }
+
+    public async Task<Message> Get(string token, string id, CancellationToken ct)
+    {
+        if (!ValidId(id))
+        {
+            throw new ApiErrorException("invalid_mail", 422);
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Root}/messages/{id}?format=full");
+        using var response = await Call(request, token, ct);
+        var message = await Read<Message>(response, ct);
+        return message.Id == id && ValidId(message.ThreadId) ? message : throw Unavailable();
+    }
+
+    internal static bool ValidId(string? id) =>
+        id is { Length: > 0 and <= 128 } && id.All(char.IsAsciiLetterOrDigit);
+
+    private async Task<HttpResponseMessage> Call(
+        HttpRequestMessage request,
+        string token,
+        CancellationToken ct,
+        TimeSpan? limit = null,
+        string? conflict = null
+    )
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(limit ?? CallLimit);
+        try
+        {
+            var response = await client.SendAsync(request, deadline.Token);
+            if (response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+            response.Dispose();
+            throw response.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => new ApiErrorException("google_reconnect", 503),
+                HttpStatusCode.Forbidden => new ApiErrorException("gmail_denied", 422),
+                HttpStatusCode.TooManyRequests => new ApiErrorException("gmail_busy", 503),
+                HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => new ApiErrorException(
+                    "invalid_mail", 422
+                ),
+                HttpStatusCode.NotFound or HttpStatusCode.Gone => new ApiErrorException("gmail_missing", 404),
+                HttpStatusCode.Conflict when conflict != null => new ApiErrorException(conflict, 409),
+                _ => Unavailable(),
+            };
+        }
+        catch (HttpRequestException)
+        {
+            throw Unavailable();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw Unavailable();
+        }
+    }
+
+    private static async Task<T> Read<T>(HttpResponseMessage response, CancellationToken ct)
+        where T : class
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw Unavailable();
+        }
+        catch (Exception error) when (error is JsonException or HttpRequestException)
+        {
+            throw Unavailable();
+        }
+    }
+
+    private static ApiErrorException Unavailable() => new("gmail_unavailable", 502);
+}

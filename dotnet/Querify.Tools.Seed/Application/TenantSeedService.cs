@@ -14,14 +14,6 @@ public sealed class TenantSeedService : ITenantSeedService
 {
     private const string SeedTenantSlug = "tenant-001";
     private const string SeedTenantName = "Querify Seed Workspace";
-    private const string SeedTenantClientKey = "seed-qna-public";
-
-    private static readonly ModuleEnum[] SeedModuleConnections =
-    [
-        ModuleEnum.QnA,
-        ModuleEnum.Direct,
-        ModuleEnum.Broadcast
-    ];
 
     private static readonly SeedUserProfile[] SeedUserProfiles =
     [
@@ -33,68 +25,16 @@ public sealed class TenantSeedService : ITenantSeedService
         new("Lena", "Park", "lena.park@seed.querify.local", "+1-555-010-0106", "en-US", "America/Vancouver", UserRoleType.Member)
     ];
 
-    public bool HasEssentialData(TenantDbContext dbContext, TenantSeedRequest request, SeedCounts counts)
-    {
-        var normalizedUserCount = NormalizeSeedUserCount(counts.UserCount);
-        var expectedSeedUserExternalIds = Enumerable
-            .Range(1, normalizedUserCount)
-            .Select(BuildSeedUserExternalId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var seedUsers = dbContext.Users
-            .AsNoTracking()
-            .Where(user => expectedSeedUserExternalIds.Contains(user.ExternalId))
-            .ToDictionary(user => user.ExternalId, StringComparer.OrdinalIgnoreCase);
-
-        if (seedUsers.Count != expectedSeedUserExternalIds.Count)
-        {
-            return false;
-        }
-
-        var seedTenant = dbContext.Tenants
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Include(tenant => tenant.TenantUsers)
-            .FirstOrDefault(tenant => tenant.Slug == SeedTenantSlug);
-
-        if (seedTenant is null ||
-            seedTenant.IsDeleted ||
-            !seedTenant.IsActive ||
-            seedTenant.Name != SeedTenantName ||
-            seedTenant.ClientKey != SeedTenantClientKey ||
-            seedTenant.Module != ModuleEnum.QnA ||
-            !string.Equals(seedTenant.ConnectionString, request.QnAConnectionString, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        for (var index = 1; index <= normalizedUserCount; index++)
-        {
-            var seedUser = seedUsers[BuildSeedUserExternalId(index)];
-            var expectedRole = index == 1 ? TenantUserRoleType.Owner : TenantUserRoleType.Member;
-            var hasMembership = seedTenant.TenantUsers.Any(tenantUser =>
-                !tenantUser.IsDeleted &&
-                tenantUser.UserId == seedUser.Id &&
-                tenantUser.Role == expectedRole);
-
-            if (!hasMembership)
-            {
-                return false;
-            }
-        }
-
-        return SeedModuleConnections.All(module => HasCurrentModuleConnection(dbContext, request, module));
-    }
-
-    public EssentialSeedResult EnsureEssentialData(TenantDbContext dbContext, TenantSeedRequest request, SeedCounts counts)
+    public EssentialSeedResult EnsureEssentialData(TenantDbContext dbContext, SeedSettings request, SeedCounts counts)
     {
         var seedUsers = EnsureSeedUsers(dbContext, counts.UserCount);
         var seedTenant = EnsureSeedTenant(dbContext, request, seedUsers);
-        EnsureCurrentModuleConnections(dbContext, request);
+        EnsureCurrentModuleConnection(dbContext, ModuleEnum.QnA, request.QnAConnectionString);
+        EnsureCurrentModuleConnection(dbContext, ModuleEnum.Planning, request.PlanningConnectionString);
 
         dbContext.SaveChanges();
 
-        return new EssentialSeedResult(seedTenant.Id);
+        return new EssentialSeedResult(seedTenant.Id, seedUsers[0].Id, seedUsers[0].TimeZone ?? "UTC");
     }
 
     private static List<User> EnsureSeedUsers(TenantDbContext dbContext, int count)
@@ -107,8 +47,8 @@ public sealed class TenantSeedService : ITenantSeedService
 
         var existingUsers = dbContext.Users
             .IgnoreQueryFilters()
-            .Where(user => expectedExternalIds.Contains(user.ExternalId))
-            .ToDictionary(user => user.ExternalId, StringComparer.OrdinalIgnoreCase);
+            .Where(user => user.ExternalId != null && expectedExternalIds.Contains(user.ExternalId))
+            .ToDictionary(user => user.ExternalId!, StringComparer.OrdinalIgnoreCase);
 
         var users = new List<User>();
 
@@ -139,7 +79,7 @@ public sealed class TenantSeedService : ITenantSeedService
 
     private static Tenant EnsureSeedTenant(
         TenantDbContext dbContext,
-        TenantSeedRequest request,
+        SeedSettings request,
         IReadOnlyList<User> users)
     {
         var tenant = dbContext.Tenants
@@ -157,20 +97,18 @@ public sealed class TenantSeedService : ITenantSeedService
                 Name = SeedTenantName,
                 Edition = TenantEdition.Free,
                 Module = ModuleEnum.QnA,
-                ConnectionString = request.QnAConnectionString,
-                ClientKey = SeedTenantClientKey
+                ConnectionString = request.QnAConnectionString
             };
 
+            tenant.RotateClientKey();
             dbContext.Tenants.Add(tenant);
         }
 
         RestoreEntity(tenant);
         tenant.Slug = SeedTenantSlug;
         tenant.Name = SeedTenantName;
-        tenant.Edition = TenantEdition.Free;
         tenant.Module = ModuleEnum.QnA;
         tenant.ConnectionString = request.QnAConnectionString;
-        tenant.ClientKey = SeedTenantClientKey;
         tenant.IsActive = true;
 
         for (var index = 0; index < users.Count; index++)
@@ -182,72 +120,27 @@ public sealed class TenantSeedService : ITenantSeedService
         return tenant;
     }
 
-    private static bool HasCurrentModuleConnection(
-        TenantDbContext dbContext,
-        TenantSeedRequest request,
-        ModuleEnum module)
-    {
-        var connectionString = ResolveModuleConnectionString(request, module);
-        return dbContext.TenantConnections
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Any(connection =>
-                !connection.IsDeleted &&
-                connection.Module == module &&
-                connection.IsCurrent &&
-                connection.ConnectionString == connectionString);
-    }
-
-    private static void EnsureCurrentModuleConnections(TenantDbContext dbContext, TenantSeedRequest request)
-    {
-        foreach (var module in SeedModuleConnections)
-        {
-            EnsureCurrentModuleConnection(dbContext, request, module);
-        }
-    }
-
     private static void EnsureCurrentModuleConnection(
         TenantDbContext dbContext,
-        TenantSeedRequest request,
-        ModuleEnum module)
+        ModuleEnum module,
+        string connectionString)
     {
-        var connectionString = ResolveModuleConnectionString(request, module);
-        var connection = dbContext.TenantConnections
-            .IgnoreQueryFilters()
-            .ToList()
-            .FirstOrDefault(item =>
-                item.Module == module &&
-                (item.IsCurrent || item.ConnectionString == connectionString));
+        var current = dbContext.TenantConnections
+            .SingleOrDefault(item => item.Module == module && item.IsCurrent);
 
-        if (connection is null)
+        if (current is null)
         {
-            connection = new TenantConnection
+            dbContext.TenantConnections.Add(new TenantConnection
             {
                 Id = Guid.NewGuid(),
                 Module = module,
                 ConnectionString = connectionString,
                 IsCurrent = true
-            };
-
-            dbContext.TenantConnections.Add(connection);
+            });
             return;
         }
 
-        RestoreEntity(connection);
-        connection.ConnectionString = connectionString;
-        connection.Module = module;
-        connection.IsCurrent = true;
-    }
-
-    private static string ResolveModuleConnectionString(TenantSeedRequest request, ModuleEnum module)
-    {
-        return module switch
-        {
-            ModuleEnum.QnA => request.QnAConnectionString,
-            ModuleEnum.Direct => request.DirectConnectionString,
-            ModuleEnum.Broadcast => request.BroadcastConnectionString,
-            _ => throw new InvalidOperationException($"Seed connection is not supported for {module}.")
-        };
+        current.ConnectionString = connectionString;
     }
 
     private static string BuildSeedUserExternalId(int index)

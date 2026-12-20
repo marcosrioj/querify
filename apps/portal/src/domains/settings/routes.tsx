@@ -3,7 +3,6 @@ import { GeneralSettingsPage } from "@/domains/settings/general-settings-page";
 import { ProfileSettingsPage } from "@/domains/settings/profile-settings-page";
 import { SecuritySettingsPage } from "@/domains/settings/security-settings-page";
 import { TenantSettingsPage } from "@/domains/tenants/tenant-settings-page";
-import { ChannelConnectionRoutes } from "@/domains/channel-connections/routes";
 
 export const SettingsRoutes: RouteObject[] = [
   {
@@ -49,7 +48,6 @@ export const SettingsRoutes: RouteObject[] = [
           navKey: "settings",
         },
       },
-      ...ChannelConnectionRoutes,
     ],
   },
 ];

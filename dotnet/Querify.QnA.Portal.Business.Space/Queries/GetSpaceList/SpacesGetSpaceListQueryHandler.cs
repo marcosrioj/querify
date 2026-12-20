@@ -1,6 +1,5 @@
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.Common.Dtos;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Space;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -16,7 +15,7 @@ public sealed class SpacesGetSpaceListQueryHandler(
     public async Task<PagedResultDto<SpaceDto>> Handle(SpacesGetSpaceListQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var query = dbContext.Spaces
             .AsNoTracking()
             .Where(space => space.TenantId == tenantId);

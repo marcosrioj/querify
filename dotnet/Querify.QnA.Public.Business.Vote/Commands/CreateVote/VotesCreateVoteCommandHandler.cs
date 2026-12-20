@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Constants;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Activities;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
@@ -13,8 +12,6 @@ namespace Querify.QnA.Public.Business.Vote.Commands.CreateVote;
 
 public sealed class VotesCreateVoteCommandHandler(
     QnADbContext dbContext,
-    IClientKeyContextService clientKeyContextService,
-    ITenantClientKeyResolver tenantClientKeyResolver,
     ISessionService sessionService,
     IClaimService claimService,
     IHttpContextAccessor httpContextAccessor)
@@ -27,7 +24,7 @@ public sealed class VotesCreateVoteCommandHandler(
             claimService,
             httpContextAccessor,
             ActorKind.Customer);
-        var tenantId = await ResolveTenantIdAndSetContextAsync(cancellationToken);
+        var tenantId = sessionService.GetTenantId();
         var answer = await dbContext.Answers
             .Include(entity => entity.Question)
             .ThenInclude(question => question.Activities)
@@ -77,13 +74,5 @@ public sealed class VotesCreateVoteCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return storedValue == 0 ? Guid.Empty : activity.Id;
-    }
-
-    private async Task<Guid> ResolveTenantIdAndSetContextAsync(CancellationToken cancellationToken)
-    {
-        var clientKey = clientKeyContextService.GetRequiredClientKey();
-        var tenantId = await tenantClientKeyResolver.ResolveTenantId(clientKey, cancellationToken);
-        httpContextAccessor.HttpContext?.Items[TenantContextKeys.TenantIdItemKey] = tenantId;
-        return tenantId;
     }
 }

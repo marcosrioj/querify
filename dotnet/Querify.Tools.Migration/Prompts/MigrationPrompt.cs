@@ -1,80 +1,34 @@
-using Querify.Models.Common.Enums;
+using Querify.Tools.Migration.Configuration;
 
 namespace Querify.Tools.Migration.Prompts;
 
 internal static class MigrationPrompt
 {
-    public static ModuleEnum SelectModule()
+    public static MigrationCliArguments Read()
     {
-        Console.WriteLine("Which module?");
-        Console.WriteLine("1) QnA");
-        Console.WriteLine("2) Direct");
-        Console.WriteLine("3) Broadcast");
-
-        while (true)
+        Console.Write("Module (1 QnA, 2 Planning, 3 Integrations, 4 Tenant): ");
+        var module = ReadValue() switch
         {
-            Console.Write("Select (1, 2, or 3): ");
-            var input = Console.ReadLine();
-            if (string.Equals(input, "1", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(input, ModuleEnum.QnA.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                return ModuleEnum.QnA;
-            }
+            "1" => "QnA",
+            "2" => "Planning",
+            "3" => "Integrations",
+            "4" => "Tenant",
+            var value => value
+        };
+        Console.Write("Command (1 migrations-add, 2 database-update): ");
+        var command = ReadValue() switch
+        {
+            "1" => "migrations-add",
+            "2" => "database-update",
+            var value => value
+        };
+        if (command != "migrations-add")
+            return MigrationCliArguments.FromValues(module, command, null);
 
-            if (string.Equals(input, "2", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(input, ModuleEnum.Direct.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                return ModuleEnum.Direct;
-            }
-
-            if (string.Equals(input, "3", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(input, ModuleEnum.Broadcast.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                return ModuleEnum.Broadcast;
-            }
-
-            Console.WriteLine("Invalid module.");
-        }
+        Console.Write("Migration name: ");
+        return MigrationCliArguments.FromValues(module, command, ReadValue());
     }
 
-    public static MigrationCommand SelectCommand()
-    {
-        Console.WriteLine("Which command?");
-        Console.WriteLine("1) Migrations add");
-        Console.WriteLine("2) Database update");
-
-        while (true)
-        {
-            Console.Write("Select (1 or 2): ");
-            var input = Console.ReadLine();
-            if (string.Equals(input, "1", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(input, "migrations add", StringComparison.OrdinalIgnoreCase))
-            {
-                return MigrationCommand.MigrationsAdd;
-            }
-
-            if (string.Equals(input, "2", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(input, "database update", StringComparison.OrdinalIgnoreCase))
-            {
-                return MigrationCommand.DatabaseUpdate;
-            }
-
-            Console.WriteLine("Invalid command.");
-        }
-    }
-
-    public static string ReadMigrationName()
-    {
-        while (true)
-        {
-            Console.Write("Migration name: ");
-            var input = Console.ReadLine();
-            if (!string.IsNullOrWhiteSpace(input))
-            {
-                return input.Trim();
-            }
-
-            Console.WriteLine("Migration name is required.");
-        }
-    }
+    private static string ReadValue() =>
+        Console.ReadLine()?.Trim() ?? throw new ArgumentException("Migration input ended.");
 }

@@ -8,23 +8,33 @@ using System.Net;
 
 namespace Querify.Tenant.Worker.Business.Billing.Services;
 
-public sealed class BillingStateService(
-    TenantDbContext dbContext,
-    BillingTenantResolver billingTenantResolver)
+public sealed class BillingStateService(TenantDbContext dbContext)
 {
-    public async Task<Guid> ResolveRequiredTenantIdAsync(
-        BillingWebhookEvent billingEvent,
-        CancellationToken cancellationToken = default)
+    public async Task<Guid> ResolveRequiredTenantIdAsync(BillingWebhookEvent billingEvent, CancellationToken token)
     {
-        var tenantId = await billingTenantResolver.ResolveTenantIdAsync(billingEvent, cancellationToken);
-        if (tenantId.HasValue)
-        {
-            return tenantId.Value;
-        }
+        // Stripe metadata can omit the tenant. Every existing provider binding must agree on its owner.
+        var owners = await dbContext.BillingCustomers
+            .Where(c => c.Provider == billingEvent.Provider && c.ExternalCustomerId == billingEvent.ExternalCustomerId)
+            .Select(c => c.TenantId)
+            .Union(dbContext.BillingProviderSubscriptions
+                .Where(s => s.Provider == billingEvent.Provider &&
+                            s.ExternalSubscriptionId == billingEvent.ExternalSubscriptionId)
+                .Select(s => s.TenantId))
+            .Union(dbContext.BillingInvoices
+                .Where(i => i.Provider == billingEvent.Provider && i.ExternalInvoiceId == billingEvent.ExternalInvoiceId)
+                .Select(i => i.TenantId))
+            .Union(dbContext.BillingPayments
+                .Where(p => p.Provider == billingEvent.Provider && p.ExternalPaymentId == billingEvent.ExternalPaymentId)
+                .Select(p => p.TenantId))
+            .ToListAsync(token);
 
-        throw new ApiErrorException(
-            $"Tenant could not be resolved for billing event '{billingEvent.ExternalEventId}' ({billingEvent.EventType}).",
-            (int)HttpStatusCode.NotFound);
+        if (billingEvent.TenantId is { } tenantId && !owners.Contains(tenantId)) owners.Add(tenantId);
+        if (owners.Count > 1)
+            throw new ApiErrorException("Conflicting tenant assignments on billing event.", (int)HttpStatusCode.Conflict);
+        if (owners.Count == 0 || !await dbContext.Tenants.AnyAsync(t => t.Id == owners[0] && !t.IsDeleted, token))
+            throw new ApiErrorException("No billing tenant found.", (int)HttpStatusCode.NotFound);
+
+        return owners[0];
     }
 
     public async Task<BillingCustomer?> UpsertCustomerAsync(
@@ -40,7 +50,7 @@ public sealed class BillingStateService(
         var customer = await dbContext.BillingCustomers
             .FirstOrDefaultAsync(
                 entry =>
-                    entry.Provider == billingEvent.Provider &&
+                    entry.TenantId == tenantId && entry.Provider == billingEvent.Provider &&
                     entry.ExternalCustomerId == billingEvent.ExternalCustomerId,
                 cancellationToken);
 
@@ -55,8 +65,6 @@ public sealed class BillingStateService(
 
             await dbContext.BillingCustomers.AddAsync(customer, cancellationToken);
         }
-
-        customer.TenantId = tenantId;
 
         if (ShouldApplyEvent(customer.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc))
         {
@@ -91,7 +99,6 @@ public sealed class BillingStateService(
             await dbContext.TenantSubscriptions.AddAsync(subscription, cancellationToken);
         }
 
-        subscription.TenantId = tenantId;
         subscription.DefaultProvider = billingEvent.Provider;
 
         if (ShouldApplyEvent(subscription.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc))
@@ -143,7 +150,7 @@ public sealed class BillingStateService(
         var providerSubscription = await dbContext.BillingProviderSubscriptions
             .FirstOrDefaultAsync(
                 entry =>
-                    entry.Provider == billingEvent.Provider &&
+                    entry.TenantId == tenantId && entry.Provider == billingEvent.Provider &&
                     entry.ExternalSubscriptionId == billingEvent.ExternalSubscriptionId,
                 cancellationToken);
 
@@ -160,7 +167,6 @@ public sealed class BillingStateService(
             await dbContext.BillingProviderSubscriptions.AddAsync(providerSubscription, cancellationToken);
         }
 
-        providerSubscription.TenantId = tenantId;
         providerSubscription.TenantSubscriptionId = tenantSubscriptionId;
 
         if (ShouldApplyEvent(providerSubscription.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc))
@@ -187,7 +193,6 @@ public sealed class BillingStateService(
             providerSubscription.CancelledAtUtc = CoalesceDate(
                 billingEvent.CancelledAtUtc,
                 providerSubscription.CancelledAtUtc);
-            providerSubscription.RawSnapshotJson = billingEvent.RawObjectJson;
             providerSubscription.LastEventCreatedAtUtc = MaxDate(
                 providerSubscription.LastEventCreatedAtUtc,
                 billingEvent.EventCreatedAtUtc);
@@ -215,7 +220,7 @@ public sealed class BillingStateService(
         var invoice = await dbContext.BillingInvoices
             .FirstOrDefaultAsync(
                 entry =>
-                    entry.Provider == billingEvent.Provider &&
+                    entry.TenantId == tenantId && entry.Provider == billingEvent.Provider &&
                     entry.ExternalInvoiceId == billingEvent.ExternalInvoiceId,
                 cancellationToken);
 
@@ -231,7 +236,6 @@ public sealed class BillingStateService(
             await dbContext.BillingInvoices.AddAsync(invoice, cancellationToken);
         }
 
-        invoice.TenantId = tenantId;
         invoice.TenantSubscriptionId = tenantSubscriptionId ?? invoice.TenantSubscriptionId;
 
         if (ShouldApplyEvent(invoice.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc))
@@ -245,7 +249,6 @@ public sealed class BillingStateService(
                 : invoice.Status;
             invoice.HostedUrl = FirstNonEmpty(billingEvent.HostedInvoiceUrl, invoice.HostedUrl);
             invoice.PdfUrl = FirstNonEmpty(billingEvent.PdfUrl, invoice.PdfUrl);
-            invoice.RawSnapshotJson = billingEvent.RawObjectJson;
             invoice.LastEventCreatedAtUtc = MaxDate(invoice.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc);
         }
         else if (string.IsNullOrWhiteSpace(invoice.Currency))
@@ -270,7 +273,7 @@ public sealed class BillingStateService(
         var payment = await dbContext.BillingPayments
             .FirstOrDefaultAsync(
                 entry =>
-                    entry.Provider == billingEvent.Provider &&
+                    entry.TenantId == tenantId && entry.Provider == billingEvent.Provider &&
                     entry.ExternalPaymentId == billingEvent.ExternalPaymentId,
                 cancellationToken);
 
@@ -287,7 +290,6 @@ public sealed class BillingStateService(
             await dbContext.BillingPayments.AddAsync(payment, cancellationToken);
         }
 
-        payment.TenantId = tenantId;
         payment.BillingInvoiceId = billingInvoiceId ?? payment.BillingInvoiceId;
 
         if (ShouldApplyEvent(payment.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc))
@@ -301,7 +303,6 @@ public sealed class BillingStateService(
             payment.FailureCode = FirstNonEmpty(billingEvent.FailureCode, payment.FailureCode);
             payment.FailureMessage = FirstNonEmpty(billingEvent.FailureMessage, payment.FailureMessage);
             payment.PaidAtUtc = CoalesceDate(billingEvent.PaidAtUtc, payment.PaidAtUtc);
-            payment.RawSnapshotJson = billingEvent.RawObjectJson;
             payment.LastEventCreatedAtUtc = MaxDate(payment.LastEventCreatedAtUtc, billingEvent.EventCreatedAtUtc);
         }
         else if (string.IsNullOrWhiteSpace(payment.Currency))

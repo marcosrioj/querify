@@ -17,8 +17,7 @@ namespace Querify.QnA.Common.Persistence.QnADb.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .UseCollation("Latin1_General_100_CI_AS_SC_UTF8")
-                .HasAnnotation("ProductVersion", "10.0.7")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -657,10 +656,6 @@ namespace Querify.QnA.Common.Persistence.QnADb.Migrations
 
                     b.Property<int>("MaxTopLevelQuestions")
                         .HasColumnType("integer");
-
-                    b.Property<string>("RawOutputJson")
-                        .HasMaxLength(12000)
-                        .HasColumnType("character varying(12000)");
 
                     b.Property<bool>("RequireEveryAnswerToCiteSource")
                         .HasColumnType("boolean");

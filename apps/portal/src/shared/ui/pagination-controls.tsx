@@ -7,14 +7,14 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
-  Button,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/shared/ui";
+} from "@/components/ui/select";
 import {
   clampPage,
   getVisiblePaginationPages,

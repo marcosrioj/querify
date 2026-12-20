@@ -13,6 +13,13 @@ public sealed class EmailOutboxConfiguration : BaseConfiguration<EmailOutbox>
 
         builder.ToTable("EmailOutboxes");
 
+        builder.HasOne<TenantUser>()
+            .WithMany()
+            .HasForeignKey(entry => entry.TenantUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Property(entry => entry.ProcessingToken).IsConcurrencyToken();
+
         builder.Property(entry => entry.RecipientEmail)
             .IsRequired()
             .HasMaxLength(EmailOutbox.MaxRecipientEmailLength);
@@ -27,12 +34,6 @@ public sealed class EmailOutboxConfiguration : BaseConfiguration<EmailOutbox>
 
         builder.Property(entry => entry.TextBody)
             .HasColumnType("text");
-
-        builder.Property(entry => entry.FromEmail)
-            .HasMaxLength(EmailOutbox.MaxFromEmailLength);
-
-        builder.Property(entry => entry.FromName)
-            .HasMaxLength(EmailOutbox.MaxFromNameLength);
 
         builder.Property(entry => entry.Status)
             .IsRequired();

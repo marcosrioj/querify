@@ -27,6 +27,7 @@ import {
 import { useAnswerList } from "@/domains/answers/hooks";
 import type { AnswerDto } from "@/domains/answers/types";
 import { useBillingSummary } from "@/domains/billing/hooks";
+import { useTenant } from "@/platform/tenant/use-tenant";
 import { useTenantMembers } from "@/domains/members/hooks";
 import { useQuestionList } from "@/domains/questions/hooks";
 import type { QuestionDto } from "@/domains/questions/types";
@@ -35,6 +36,7 @@ import { useSourceList } from "@/domains/sources/hooks";
 import { useSpaceList } from "@/domains/spaces/hooks";
 import {
   AnswerStatus,
+  type BillingInvoiceStatus,
   QuestionStatus,
   SpaceStatus,
   TenantSubscriptionStatus,
@@ -795,7 +797,7 @@ function BillingNotice({
   invoiceStatus,
 }: {
   status?: TenantSubscriptionStatus;
-  invoiceStatus?: number;
+  invoiceStatus?: BillingInvoiceStatus;
 }) {
   if (!status) {
     return null;
@@ -845,6 +847,7 @@ export function DashboardPage() {
     gcTime: DASHBOARD_QUERY_GC_TIME,
     staleTime: DASHBOARD_QUERY_STALE_TIME,
   });
+  const { isOwner } = useTenant();
   const billingSummaryQuery = useBillingSummary({
     gcTime: DASHBOARD_QUERY_GC_TIME,
     staleTime: DASHBOARD_QUERY_STALE_TIME,
@@ -1007,7 +1010,7 @@ export function DashboardPage() {
     })),
   ];
   const spacesWithQuestionsValue = `${spacesWithQuestionsCount}`;
-  const billingSummary = billingSummaryQuery.data;
+  const billingSummary = isOwner ? billingSummaryQuery.data : undefined;
   const hasCompleteProfile = Boolean(
     profileQuery.data?.givenName?.trim() &&
     profileQuery.data.phoneNumber?.trim() &&

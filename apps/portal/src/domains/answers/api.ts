@@ -1,4 +1,5 @@
-import { portalRequest, requireAccessToken, requireTenantId } from '@/platform/api/http-client';
+import type { GetAccessToken } from '@/platform/auth/types';
+import { portalRequest, requireTenantId } from '@/platform/api/http-client';
 import { toPagedQuery } from '@/shared/lib/pagination';
 import type { PagedResultDto } from '@/shared/types/api';
 import type {
@@ -9,7 +10,7 @@ import type {
 } from '@/domains/answers/types';
 
 export function listAnswers(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   {
     page,
@@ -39,7 +40,7 @@ export function listAnswers(
   return portalRequest<PagedResultDto<AnswerDto>>({
     service: 'qna',
     path: '/api/qna/answer',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize, sorting, {
       SearchText: searchText,
@@ -55,7 +56,7 @@ export function listAnswers(
 }
 
 export function getAnswer(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -63,14 +64,14 @@ export function getAnswer(
   return portalRequest<AnswerDto>({
     service: 'qna',
     path: `/api/qna/answer/${id}`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   });
 }
 
 export function createAnswer(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: AnswerCreateRequestDto,
 ) {
@@ -78,14 +79,14 @@ export function createAnswer(
     service: 'qna',
     path: '/api/qna/answer',
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function updateAnswer(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: AnswerUpdateRequestDto,
@@ -94,28 +95,14 @@ export function updateAnswer(
     service: 'qna',
     path: `/api/qna/answer/${id}`,
     method: 'PUT',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
-export function activateAnswer(
-  accessToken: string | undefined,
-  tenantId: string | undefined,
-  id: string,
-) {
-  return portalRequest<string>({
-    service: 'qna',
-    path: `/api/qna/answer/${id}/activate`,
-    method: 'POST',
-    accessToken: requireAccessToken(accessToken),
-    tenantId: requireTenantId(tenantId),
-  });
-}
-
 export function archiveAnswer(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
@@ -123,13 +110,13 @@ export function archiveAnswer(
     service: 'qna',
     path: `/api/qna/answer/${id}/archive`,
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function deleteAnswer(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
@@ -137,13 +124,13 @@ export function deleteAnswer(
     service: 'qna',
     path: `/api/qna/answer/${id}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function addAnswerSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: AnswerSourceLinkCreateRequestDto,
@@ -152,14 +139,14 @@ export function addAnswerSource(
     service: 'qna',
     path: `/api/qna/answer/${id}/source`,
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function removeAnswerSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   sourceLinkId: string,
@@ -168,7 +155,7 @@ export function removeAnswerSource(
     service: 'qna',
     path: `/api/qna/answer/${id}/source/${sourceLinkId}`,
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }

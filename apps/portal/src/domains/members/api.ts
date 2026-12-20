@@ -1,23 +1,18 @@
-import {
-  portalRequest,
-  requireAccessToken,
-  requireTenantId,
-} from '@/platform/api/http-client';
-import type {
-  AddTenantMemberRequestDto,
-  TenantUserDto,
-} from '@/domains/members/types';
+import type { GetAccessToken } from '@/platform/auth/types';
+import { portalRequest, requireTenantId } from '@/platform/api/http-client';
+import type { AddTenantMemberRequestDto, TenantUserDto } from '@/domains/members/types';
 
-export function getTenantUsers(accessToken?: string, tenantId?: string) {
+export function getTenantUsers(getAccessToken: GetAccessToken, tenantId?: string) {
   return portalRequest<TenantUserDto[]>({
     service: 'tenant',
-    path: `/api/tenant/tenant-users/get-all?tenantId=${requireTenantId(tenantId)}`,
-    accessToken: requireAccessToken(accessToken),
+    path: `/api/tenant/tenant-users/get-all`,
+    query: { tenantId: requireTenantId(tenantId) },
+    getAccessToken,
   });
 }
 
 export function addTenantMember(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: AddTenantMemberRequestDto,
 ) {
@@ -25,7 +20,7 @@ export function addTenantMember(
     service: 'tenant',
     path: '/api/tenant/tenant-users/add-tenant-member',
     method: 'POST',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     body: {
       ...body,
       tenantId: requireTenantId(tenantId),
@@ -34,14 +29,15 @@ export function addTenantMember(
 }
 
 export function deleteTenantUser(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
   return portalRequest<void>({
     service: 'tenant',
-    path: `/api/tenant/tenant-users/${id}?tenantId=${requireTenantId(tenantId)}`,
+    path: `/api/tenant/tenant-users/${id}`,
+    query: { tenantId: requireTenantId(tenantId) },
     method: 'DELETE',
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
   });
 }

@@ -1,4 +1,13 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useTenant } from "@/platform/tenant/use-tenant";
+import { RuntimeEnv } from "@/platform/runtime/env";
+import {
+  lazy,
+  Suspense,
+  type CSSProperties,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useIsFetching } from "@tanstack/react-query";
 import {
   Outlet,
@@ -6,7 +15,6 @@ import {
   useMatches,
   useNavigation,
 } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
 import { AppRouteHandle } from "@/app/router/route-types";
 import { MobileHeader } from "@/domains/shell/mobile-header";
 import { PortalFooter } from "@/domains/shell/portal-footer";
@@ -21,6 +29,8 @@ import {
   usePageChrome,
 } from "@/shared/layout/page-chrome-context";
 import { usePortalI18n } from "@/shared/lib/use-portal-i18n";
+
+const PlanningReminders = lazy(() => import("@/domains/planning/reminders"));
 
 const SIDEBAR_COMPACT_STORAGE_KEY = "querify-portal-sidebar-compact";
 
@@ -41,14 +51,18 @@ function useRouteTitle() {
     useMatches()
       .map((match) => match.handle as AppRouteHandle | undefined)
       .filter((handle): handle is AppRouteHandle => Boolean(handle?.title))
-      .at(-1)?.title ?? "Querify QnA Portal"
+      .at(-1)?.title ?? RuntimeEnv.appName
   );
 }
 
 export function PortalLayout() {
+  const { currentTenantId, isOwner } = useTenant();
   return (
-    <PageChromeProvider>
+    <PageChromeProvider key={`${currentTenantId}:${isOwner}`}>
       <PortalLayoutShell />
+      <Suspense fallback={null}>
+        <PlanningReminders />
+      </Suspense>
     </PageChromeProvider>
   );
 }
@@ -99,11 +113,7 @@ function PortalLayoutShell() {
 
   return (
     <>
-      <Helmet>
-        <title>
-          {title} | {t("Querify QnA Portal")}
-        </title>
-      </Helmet>
+      <title>{`${title} | ${RuntimeEnv.appName}`}</title>
 
       <div className="flex min-h-screen min-w-0 grow" style={layoutStyle}>
         {!isMobile && (

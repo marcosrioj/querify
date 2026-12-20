@@ -12,7 +12,6 @@ import {
 import {
   ActionButton,
   ActionPanel,
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -231,17 +230,7 @@ export function ActivityDetailPage() {
         <DetailPageSkeleton cards={3} metrics={0} />
       ) : activityQuery.data ? (
         <>
-          <RecommendedNextActionCard
-            label={activityNextAction.label}
-            text={activityNextAction.text}
-            action={
-              <Button asChild>
-                <Link to={activityNextAction.to}>
-                  {translateText(activityNextAction.label)}
-                </Link>
-              </Button>
-            }
-          />
+          <RecommendedNextActionCard {...activityNextAction} />
 
           <Card>
             <CardHeader>

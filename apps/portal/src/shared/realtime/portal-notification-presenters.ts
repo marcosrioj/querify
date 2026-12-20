@@ -1,15 +1,11 @@
 import {
-  SourceUploadStatus,
-  sourceUploadStatusLabels,
-} from "@/shared/constants/backend-enums";
-import {
   sourceUploadStatusPresentation,
   type BadgeVariant,
 } from "@/shared/constants/enum-ui";
 import {
   PORTAL_NOTIFICATION_TYPES,
   type PortalNotificationEnvelope,
-  type SourceUploadStatusChangedNotificationPayload,
+  isSourceUploadStatusPayload,
 } from "@/shared/realtime/portal-notification-types";
 import { translateText } from "@/shared/lib/i18n-core";
 
@@ -23,7 +19,7 @@ export type PortalNotificationPresentation = {
 
 type PortalNotificationPresenter = (
   notification: PortalNotificationEnvelope,
-) => PortalNotificationPresentation;
+) => PortalNotificationPresentation | undefined;
 
 function toTitleCase(value: string) {
   return value
@@ -57,37 +53,19 @@ function getKnownResourceHref(resourceKind: string, resourceId: string) {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object";
-}
-
-function isSourceUploadStatusPayload(
-  value: unknown,
-): value is SourceUploadStatusChangedNotificationPayload {
-  return (
-    isRecord(value) &&
-    typeof value.uploadStatus === "number" &&
-    value.uploadStatus in sourceUploadStatusLabels
-  );
-}
-
 function presentSourceUploadStatusChanged(
   notification: PortalNotificationEnvelope,
 ) {
-  const payload = isSourceUploadStatusPayload(notification.payload)
-    ? notification.payload
-    : undefined;
-  const status = payload?.uploadStatus ?? SourceUploadStatus.Pending;
-  const statusPresentation = sourceUploadStatusPresentation[status];
-  const statusLabel =
-    statusPresentation?.label ?? sourceUploadStatusLabels[status] ?? "Updated";
+  if (!isSourceUploadStatusPayload(notification.payload)) return;
+  const { label: statusLabel, badgeVariant } =
+    sourceUploadStatusPresentation[notification.payload.uploadStatus];
 
   return {
     title: translateText("Source upload {status}", {
       status: translateText(statusLabel).toLowerCase(),
     }),
-    badgeLabel: statusLabel,
-    badgeVariant: statusPresentation?.badgeVariant ?? "info",
+    badgeLabel: translateText(statusLabel),
+    badgeVariant,
     resourceLabel: translateText("Source"),
     href: getKnownResourceHref(
       notification.resourceKind,
@@ -107,10 +85,9 @@ const portalNotificationPresenters: Record<
 export function presentPortalNotification(
   notification: PortalNotificationEnvelope,
 ): PortalNotificationPresentation {
-  const presenter = portalNotificationPresenters[notification.type];
-  if (presenter) {
-    return presenter(notification);
-  }
+  const presentation =
+    portalNotificationPresenters[notification.type]?.(notification);
+  if (presentation) return presentation;
 
   const resourceLabel = toTitleCase(notification.resourceKind || "resource");
   const moduleLabel = toTitleCase(notification.module || "portal");

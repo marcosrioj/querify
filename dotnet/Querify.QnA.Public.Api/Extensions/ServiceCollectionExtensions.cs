@@ -8,13 +8,12 @@ namespace Querify.QnA.Public.Api.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    public static void AddFeatures(this IServiceCollection services, IConfiguration configuration)
+    public static void AddFeatures(this IServiceCollection services)
     {
         services.AddQnADb();
         services.AddFeedbackBusiness();
         services.AddQuestionBusiness();
         services.AddSpaceBusiness();
         services.AddVoteBusiness();
-        services.AddEventsFeature(configuration);
     }
 }

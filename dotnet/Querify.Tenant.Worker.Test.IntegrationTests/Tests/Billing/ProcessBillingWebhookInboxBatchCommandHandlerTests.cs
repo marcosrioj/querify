@@ -1,5 +1,6 @@
 using Querify.Common.EntityFramework.Tenant.Entities;
 using Querify.Common.EntityFramework.Tenant.Enums;
+using Querify.Common.EntityFramework.Tenant.Extensions;
 using Querify.Models.Tenant.Enums;
 using Querify.Tenant.Worker.Business.Billing.Commands.ProcessBillingWebhookInboxBatch;
 using Querify.Tenant.Worker.Business.Billing.Options;
@@ -14,6 +15,7 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
 {
     private static BillingProcessingOptions DefaultOptions => new()
     {
+        Enabled = true,
         BatchSize = 10,
         LeaseDurationSeconds = 120,
         FailureBackoffSeconds = 60,
@@ -39,6 +41,7 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
         var item = new BillingWebhookInbox
         {
             Provider = BillingProviderType.Stripe,
+            SignatureValid = true,
             ExternalEventId = $"evt_test_{Guid.NewGuid():N}",
             EventType = "invoice.paid",
             PayloadJson = """{"id":"evt_1","type":"invoice.paid"}""",
@@ -95,7 +98,7 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
             .SingleAsync(e => e.Id == seeded.Id);
         Assert.Equal(ControlPlaneMessageStatus.Pending, item.Status);
         Assert.NotNull(item.NextAttemptDateUtc);
-        Assert.Equal("transient error", item.LastError);
+        Assert.Equal("Billing event processing failed.", item.LastError);
         Assert.Null(item.ProcessedDateUtc);
         Assert.Equal(1, item.AttemptCount);
     }
@@ -106,12 +109,12 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
         using var context = TestContext.Create();
         var options = new BillingProcessingOptions
         {
+            Enabled = true,
             BatchSize = DefaultOptions.BatchSize,
             LeaseDurationSeconds = DefaultOptions.LeaseDurationSeconds,
             FailureBackoffSeconds = DefaultOptions.FailureBackoffSeconds,
             MaxRetryCount = 3
         };
-        // AttemptCount=2 means after claiming (→3) it equals MaxRetryCount → terminal failure
         var seeded = await SeedPendingItemAsync(context.DbContext, attemptCount: 2);
 
         var mediator = new FakeMediator();
@@ -124,7 +127,7 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
             .AsNoTracking()
             .SingleAsync(e => e.Id == seeded.Id);
         Assert.Equal(ControlPlaneMessageStatus.Failed, item.Status);
-        Assert.Equal("permanent error", item.LastError);
+        Assert.Equal("Billing event processing failed.", item.LastError);
         Assert.Null(item.ProcessedDateUtc);
         Assert.Equal(3, item.AttemptCount);
     }
@@ -144,6 +147,28 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
 
         Assert.False(processedAny);
         Assert.Equal(0, mediator.SendCallCount);
+    }
+
+    [Fact]
+    public async Task StaleWorkerCannotCompleteAnItemAfterAnotherClaim()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var oldClaim = await SeedPendingItemAsync(db, attemptCount: 1, lockedUntilDateUtc: DateTime.UtcNow.AddMinutes(-1));
+        oldClaim.Status = ControlPlaneMessageStatus.Processing;
+        oldClaim.ProcessingToken = Guid.NewGuid();
+        await db.SaveChangesAsync();
+
+        var queue = db.BillingWebhookInboxes;
+        await using var claims = queue.ClaimBatchAsync(x => x.ReceivedDateUtc, 1, TimeSpan.FromMinutes(1), default)
+            .GetAsyncEnumerator();
+        Assert.True(await claims.MoveNextAsync());
+        var newClaim = claims.Current;
+        Assert.NotEqual(oldClaim.ProcessingToken, newClaim.ProcessingToken);
+        Assert.Equal(2, newClaim.AttemptCount);
+        Assert.Equal(0, await queue.FinishAttemptAsync(oldClaim, null, null, default));
+        Assert.Equal(1, await queue.FinishAttemptAsync(newClaim, null, null, default));
+        Assert.Equal(ControlPlaneMessageStatus.Completed, (await queue.AsNoTracking().SingleAsync()).Status);
     }
 
     [Fact]
@@ -187,6 +212,7 @@ public class ProcessBillingWebhookInboxBatchCommandHandlerTests
 
         var options = new BillingProcessingOptions
         {
+            Enabled = true,
             BatchSize = 2,
             LeaseDurationSeconds = DefaultOptions.LeaseDurationSeconds,
             FailureBackoffSeconds = DefaultOptions.FailureBackoffSeconds,

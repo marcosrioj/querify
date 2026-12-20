@@ -6,5 +6,5 @@ namespace Querify.QnA.Public.Business.Search.Queries.Search;
 
 public sealed class QnASearchQuery : IRequest<PagedResultDto<QnASearchResultDto>>
 {
-    public required QnASearchRequestDto Request { get; set; }
+    public required QnASearchGetAllRequestDto Request { get; set; }
 }

@@ -1,8 +1,6 @@
-using System.Net;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Configuration;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Database;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Session;
-using Querify.Common.Architecture.Test.IntegrationTest.Shared.Tenancy;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Database;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Session;
+using Querify.Common.Architecture.Test.IntegrationTests.Shared.Tenancy;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using Microsoft.AspNetCore.Http;
 
@@ -43,18 +41,12 @@ public sealed class TestContext : IDisposable
         var resolvedHttpContext = httpContext ?? IntegrationTestHttpContextFactory.Create("QnAPortalTest/1.0");
         IntegrationTestHttpContextFactory.ApplyDefaults(resolvedHttpContext, "QnAPortalTest/1.0");
         var httpContextAccessor = new HttpContextAccessor { HttpContext = resolvedHttpContext };
-        var configuration = IntegrationTestConfigurationFactory.Create();
-        var tenantConnectionStringProvider =
-            new StaticTenantConnectionStringProvider(database.ConnectionString);
 
         var dbContext = SqliteInMemoryDbContextFactory.Create<QnADbContext>(
             database,
             options => new QnADbContext(
                 options,
-                sessionService,
-                configuration,
-                tenantConnectionStringProvider,
-                httpContextAccessor));
+                sessionService));
 
         return new TestContext(
             dbContext,

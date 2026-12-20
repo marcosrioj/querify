@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Dtos.Tag;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
@@ -14,7 +13,7 @@ public sealed class TagsGetTagQueryHandler(QnADbContext dbContext, ISessionServi
 {
     public async Task<TagDto> Handle(TagsGetTagQuery request, CancellationToken cancellationToken)
     {
-        var tenantId = sessionService.GetTenantId(ModuleEnum.QnA);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Tags.AsNoTracking()
             .Where(tag => tag.TenantId == tenantId && tag.Id == request.Id)
             .Select(tag => new TagDto

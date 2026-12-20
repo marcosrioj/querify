@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using MediatR;
@@ -11,6 +12,7 @@ using Querify.QnA.Common.Domain.BusinessRules.Sources;
 using Querify.QnA.Common.Domain.Options;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using Querify.QnA.Worker.Business.Source.Abstractions;
+using Querify.QnA.Worker.Business.Source.Models;
 
 namespace Querify.QnA.Worker.Business.Source.Commands.VerifyUploadedSource;
 
@@ -58,7 +60,8 @@ public sealed class VerifyUploadedSourceCommandHandler(
             return entity.Id;
         }
 
-        if (entity.StorageKey != request.StorageKey || !SourceStorageKey.IsStagingKey(request.StorageKey))
+        if (entity.StorageKey != request.StorageKey ||
+            !SourceStorageKey.IsStagingKey(request.StorageKey, entity.TenantId, entity.Id))
         {
             await FailSourceAsync(
                 entity,
@@ -107,17 +110,13 @@ public sealed class VerifyUploadedSourceCommandHandler(
             return entity.Id;
         }
 
-        await using (var scanStream = await objectStorage.OpenReadAsync(request.StorageKey, cancellationToken))
+        var evidence = await InspectAsync(request.StorageKey, head.ETag, cancellationToken);
+        if (!evidence.Scan.IsSafe)
         {
-            var scanResult = await threatScanner.ScanAsync(scanStream, cancellationToken);
-            if (!scanResult.IsSafe)
-            {
-                await QuarantineSourceAsync(entity, request.StorageKey, scanResult.Reason, cancellationToken);
-                return entity.Id;
-            }
+            await QuarantineSourceAsync(entity, request.StorageKey, head.ETag, evidence.Scan.Reason, cancellationToken);
+            return entity.Id;
         }
 
-        var evidence = await ReadObjectEvidenceAsync(request.StorageKey, cancellationToken);
         if (evidence.SizeBytes != head.SizeBytes)
         {
             await FailSourceAsync(
@@ -162,7 +161,7 @@ public sealed class VerifyUploadedSourceCommandHandler(
 
         var verifiedKey = SourceStorageKey.ToVerifiedKey(request.StorageKey);
         var verifiedLocator = SourceStorageKey.ToLocator(verifiedKey);
-        await objectStorage.CopyAsync(request.StorageKey, verifiedKey, cancellationToken);
+        await objectStorage.CopyAsync(request.StorageKey, verifiedKey, head.ETag, cancellationToken);
 
         var transitioned = await TryMarkVerifiedAsync(
             entity,
@@ -182,36 +181,33 @@ public sealed class VerifyUploadedSourceCommandHandler(
         return entity.Id;
     }
 
-    private async Task<ObjectEvidence> ReadObjectEvidenceAsync(string storageKey, CancellationToken cancellationToken)
+    private async Task<ObjectEvidence> InspectAsync(string storageKey, string etag, CancellationToken cancellationToken)
     {
-        await using var stream = await objectStorage.OpenReadAsync(storageKey, cancellationToken);
+        await using var stream = await objectStorage.OpenReadAsync(storageKey, etag, cancellationToken);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[81920];
         var prefix = new byte[PrefixByteLimit];
         var prefixLength = 0;
         long totalBytes = 0;
 
-        while (true)
+        // The digest, content inspection and scanner all see the same bytes from one storage read.
+        async IAsyncEnumerable<ReadOnlyMemory<byte>> ReadChunks([EnumeratorCancellation] CancellationToken token = default)
         {
-            var read = await stream.ReadAsync(buffer, cancellationToken);
-            if (read == 0)
+            int read;
+            while ((read = await stream.ReadAsync(buffer, token)) != 0)
             {
-                break;
-            }
-
-            hash.AppendData(buffer.AsSpan(0, read));
-            totalBytes += read;
-
-            if (prefixLength < prefix.Length)
-            {
-                var bytesToCopy = Math.Min(read, prefix.Length - prefixLength);
-                buffer.AsSpan(0, bytesToCopy).CopyTo(prefix.AsSpan(prefixLength));
-                prefixLength += bytesToCopy;
+                hash.AppendData(buffer.AsSpan(0, read));
+                totalBytes += read;
+                var count = Math.Min(read, prefix.Length - prefixLength);
+                buffer.AsSpan(0, count).CopyTo(prefix.AsSpan(prefixLength));
+                prefixLength += count;
+                yield return buffer.AsMemory(0, read);
             }
         }
 
-        var sha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-        return new ObjectEvidence(totalBytes, sha256, prefix.AsSpan(0, prefixLength).ToArray());
+        var scan = await threatScanner.ScanAsync(ReadChunks(), cancellationToken);
+        var sha256 = Convert.ToHexStringLower(hash.GetHashAndReset());
+        return new ObjectEvidence(totalBytes, sha256, prefix[..prefixLength], scan);
     }
 
     private async Task FailSourceAsync(
@@ -238,12 +234,13 @@ public sealed class VerifyUploadedSourceCommandHandler(
     private async Task QuarantineSourceAsync(
         Common.Domain.Entities.Source entity,
         string stagingKey,
+        string etag,
         string? reason,
         CancellationToken cancellationToken)
     {
         var quarantineKey = SourceStorageKey.ToQuarantineKey(stagingKey);
         var quarantineLocator = SourceStorageKey.ToLocator(quarantineKey);
-        await objectStorage.CopyAsync(stagingKey, quarantineKey, cancellationToken);
+        await objectStorage.CopyAsync(stagingKey, quarantineKey, etag, cancellationToken);
 
         var transitioned = await TryMarkQuarantinedAsync(entity, quarantineKey, quarantineLocator, cancellationToken);
         if (!transitioned)
@@ -449,5 +446,5 @@ public sealed class VerifyUploadedSourceCommandHandler(
         }
     }
 
-    private sealed record ObjectEvidence(long SizeBytes, string Sha256Hex, byte[] Prefix);
+    private sealed record ObjectEvidence(long SizeBytes, string Sha256Hex, byte[] Prefix, UploadThreatScanResult Scan);
 }

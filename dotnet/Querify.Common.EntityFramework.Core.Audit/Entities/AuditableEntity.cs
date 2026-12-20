@@ -1,6 +1,6 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.SoftDelete.Abstractions;
 
-namespace Querify.Common.EntityFramework.Core.Entities;
+namespace Querify.Common.EntityFramework.Core.Audit.Entities;
 
 public class AuditableEntity : ISoftDelete
 {

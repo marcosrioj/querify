@@ -1,146 +1,78 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PropsWithChildren } from "react";
+import { useState, type PropsWithChildren } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useUserProfile } from "@/domains/settings/settings-hooks";
 import type { TenantSummaryDto } from "@/domains/tenants/types";
-import { portalRequest, requireAccessToken } from "@/platform/api/http-client";
+import { portalRequest } from "@/platform/api/http-client";
 import { useAuth } from "@/platform/auth/use-auth";
-import {
-  TenantContext,
-  type TenantContextValue,
-} from "@/platform/tenant/tenant-context";
-import { ModuleEnum } from "@/shared/constants/backend-enums";
+import { activeWorkspaces, selectedWorkspace } from "./workspaces";
+import { TenantContext } from "@/platform/tenant/tenant-context";
+import { TenantUserRoleType } from "@/shared/constants/backend-enums";
 
-const STORAGE_KEY = "querify.portal.currentTenantId";
+const noMemberships: TenantSummaryDto[] = [];
 
-function getStoredTenantId() {
-  if (typeof window === "undefined") {
-    return undefined;
-  }
-
+function storedTenant(key: string) {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) ?? undefined;
+    return window.localStorage.getItem(key);
   } catch {
-    return undefined;
+    return null;
   }
-}
-
-function setStoredTenantId(tenantId: string) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.setItem(STORAGE_KEY, tenantId);
-  } catch {
-    // Ignore storage failures and keep the in-memory tenant selection.
-  }
-}
-
-function removeStoredTenantId() {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore storage failures and keep the in-memory tenant selection.
-  }
-}
-
-async function fetchTenants(accessToken?: string) {
-  return portalRequest<TenantSummaryDto[]>({
-    service: "tenant",
-    path: "/api/tenant/tenants/get-all",
-    accessToken: requireAccessToken(accessToken),
-  });
 }
 
 export function PortalTenantProvider({ children }: PropsWithChildren) {
-  const { session, status, user } = useAuth();
-  const [selectedTenantId, setSelectedTenantId] = useState<string | undefined>(
-    getStoredTenantId,
+  const { getAccessToken, status, user } = useAuth();
+  const profile = useUserProfile();
+  const storageKey = `querify.portal.currentTenantId:${user?.id}`;
+  const [selection, setSelection] = useState(() =>
+    user ? storedTenant(storageKey) : null,
   );
-  const canUseTenants =
-    status === "ready" && Boolean(session?.accessToken) && Boolean(user?.id);
-
-  const tenantsQuery = useQuery({
-    queryKey: ["portal", "tenant-context", "tenants", user?.id ?? "anonymous"],
-    queryFn: () => fetchTenants(session?.accessToken),
-    enabled: canUseTenants,
+  const memberships = useQuery({
+    queryKey: ["portal", "tenant-context", "tenants", user?.id],
+    queryFn: ({ signal }) =>
+      portalRequest<TenantSummaryDto[]>({
+        service: "tenant",
+        path: "/api/tenant/tenants/get-all",
+        getAccessToken,
+        signal,
+      }),
+    enabled: status === "ready" && profile.isSuccess,
+    select: activeWorkspaces,
+    refetchOnWindowFocus: true,
   });
+  const tenants = memberships.isSuccess ? memberships.data : noMemberships;
+  const currentTenant = selectedWorkspace(tenants, selection);
 
-  const tenantOptions = useMemo(
-    () =>
-      (tenantsQuery.data ?? []).filter(
-        (tenant) => tenant.module === ModuleEnum.QnA,
-      ),
-    [tenantsQuery.data],
-  );
-
-  useEffect(() => {
+  async function selectTenant(tenantId: string) {
+    const result = await memberships.refetch({ cancelRefetch: false });
     if (
-      !canUseTenants ||
-      tenantsQuery.isLoading ||
-      tenantsQuery.data === undefined
+      !result.isSuccess ||
+      !result.data.some((tenant) => tenant.id === tenantId)
     ) {
-      return;
+      return false;
     }
 
-    if (!tenantOptions.length) {
-      setSelectedTenantId(undefined);
-      removeStoredTenantId();
-      return;
+    setSelection(tenantId);
+    try {
+      window.localStorage.setItem(storageKey, tenantId);
+    } catch {
+      // Selection remains available in memory when browser storage is blocked.
     }
-
-    const matchedTenant = tenantOptions.find(
-      (tenant) => tenant.id === selectedTenantId,
-    );
-    if (matchedTenant) {
-      return;
-    }
-
-    const nextTenant = tenantOptions[0];
-    setSelectedTenantId(nextTenant.id);
-    setStoredTenantId(nextTenant.id);
-  }, [
-    canUseTenants,
-    selectedTenantId,
-    tenantOptions,
-    tenantsQuery.isLoading,
-    tenantsQuery.data,
-  ]);
-
-  const currentTenant =
-    canUseTenants && tenantsQuery.data !== undefined
-      ? tenantOptions.find((tenant) => tenant.id === selectedTenantId)
-      : undefined;
-  const currentTenantId = currentTenant?.id;
-  const isLoading =
-    canUseTenants &&
-    (tenantsQuery.isLoading ||
-      (tenantsQuery.data !== undefined &&
-        tenantOptions.length > 0 &&
-        currentTenant === undefined));
-
-  const value = useMemo<TenantContextValue>(
-    () => ({
-      tenants: tenantOptions,
-      currentTenantId,
-      currentTenant,
-      isLoading,
-      setCurrentTenantId(tenantId) {
-        setSelectedTenantId(tenantId);
-        setStoredTenantId(tenantId);
-      },
-      async refreshTenants() {
-        await tenantsQuery.refetch();
-      },
-    }),
-    [currentTenant, currentTenantId, isLoading, tenantOptions, tenantsQuery],
-  );
+    return true;
+  }
 
   return (
-    <TenantContext.Provider value={value}>{children}</TenantContext.Provider>
+    <TenantContext.Provider
+      value={{
+        tenants,
+        currentTenant,
+        currentTenantId: currentTenant?.id,
+        isOwner: currentTenant?.currentUserRole === TenantUserRoleType.Owner,
+        isLoading: profile.isLoading || memberships.isLoading,
+        accessError: profile.error ?? memberships.error,
+        isSwitchingTenant: memberships.isFetching,
+        selectTenant,
+      }}
+    >
+      {children}
+    </TenantContext.Provider>
   );
 }

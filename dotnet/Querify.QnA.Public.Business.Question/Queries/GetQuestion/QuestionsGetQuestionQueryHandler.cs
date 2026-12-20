@@ -1,7 +1,6 @@
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Constants;
 using Querify.Models.QnA.Dtos.Activity;
 using Querify.Models.QnA.Dtos.Answer;
 using Querify.Models.QnA.Dtos.Question;
@@ -11,16 +10,13 @@ using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.BusinessRules.Activities;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace Querify.QnA.Public.Business.Question.Queries.GetQuestion;
 
 public sealed class QuestionsGetQuestionQueryHandler(
     QnADbContext dbContext,
-    IClientKeyContextService clientKeyContextService,
-    ITenantClientKeyResolver tenantClientKeyResolver,
-    IHttpContextAccessor httpContextAccessor)
+    ISessionService sessionService)
     : IRequestHandler<QuestionsGetQuestionQuery, QuestionDetailDto>
 {
     public async Task<QuestionDetailDto> Handle(QuestionsGetQuestionQuery request, CancellationToken cancellationToken)
@@ -28,7 +24,7 @@ public sealed class QuestionsGetQuestionQueryHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Request);
 
-        var tenantId = await ResolveTenantIdAndSetContextAsync(cancellationToken);
+        var tenantId = sessionService.GetTenantId();
         var entity = await dbContext.Questions
             .AsNoTracking()
             .Where(question =>
@@ -82,14 +78,6 @@ public sealed class QuestionsGetQuestionQueryHandler(
             entity.Activity = await GetActivityAsync(tenantId, request.Id, cancellationToken);
 
         return entity;
-    }
-
-    private async Task<Guid> ResolveTenantIdAndSetContextAsync(CancellationToken cancellationToken)
-    {
-        var clientKey = clientKeyContextService.GetRequiredClientKey();
-        var tenantId = await tenantClientKeyResolver.ResolveTenantId(clientKey, cancellationToken);
-        httpContextAccessor.HttpContext?.Items[TenantContextKeys.TenantIdItemKey] = tenantId;
-        return tenantId;
     }
 
     private async Task PopulateAnswersAsync(

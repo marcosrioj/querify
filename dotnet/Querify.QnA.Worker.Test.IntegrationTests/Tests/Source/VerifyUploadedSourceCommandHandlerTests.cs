@@ -35,13 +35,36 @@ public class VerifyUploadedSourceCommandHandlerTests
 
         Assert.Equal(SourceUploadStatus.Verified, source.UploadStatus);
         Assert.True(SourceStorageKey.IsVerifiedKey(source.StorageKey));
+        Assert.Equal(1, storage.ReadCount);
         Assert.Equal(SourceStorageKey.ToLocator(source.StorageKey!), source.Locator);
         Assert.Contains(storage.CopiedKeys, item => item.DestinationKey == source.StorageKey);
-        Assert.Contains(storage.DeletedKeys, key => SourceStorageKey.IsStagingKey(key));
+        Assert.Contains(storage.DeletedKeys, key => SourceStorageKey.IsStagingKey(key, source.TenantId, source.Id));
         var statusEvent = Assert.Single(statusEvents.PublishedEvents);
         Assert.Equal(SourceUploadStatus.Verified, statusEvent.UploadStatus);
         Assert.Equal(source.Id, statusEvent.SourceId);
         Assert.Equal(context.SessionService.TenantId, statusEvent.TenantId);
+    }
+
+    [Fact]
+    public async Task StorageKeyFromAnotherTenant_IsNeverOpenedOrDeleted()
+    {
+        using var context = TestContext.Create();
+        var storage = new FakeObjectStorage();
+        var content = "%PDF-1.7 test"u8.ToArray();
+        var source = await SeedUploadedSourceAsync(context, storage, content);
+        source.StorageKey = SourceStorageKey.BuildStagingKey(Guid.NewGuid(), source.Id, "manual.pdf");
+        storage.Put(source.StorageKey, content, "application/pdf");
+        await context.DbContext.SaveChangesAsync();
+
+        await CreateHandler(context, storage).Handle(new VerifyUploadedSourceCommand
+        {
+            TenantId = source.TenantId, SourceId = source.Id, StorageKey = source.StorageKey
+        }, default);
+
+        Assert.Equal(SourceUploadStatus.Failed, source.UploadStatus);
+        Assert.Equal(0, storage.ReadCount);
+        Assert.Empty(storage.DeletedKeys);
+        Assert.Empty(storage.CopiedKeys);
     }
 
     [Fact]

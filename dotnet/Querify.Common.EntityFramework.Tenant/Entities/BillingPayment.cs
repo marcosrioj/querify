@@ -1,4 +1,4 @@
-using Querify.Common.EntityFramework.Core.Abstractions;
+using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
 using Querify.Common.EntityFramework.Core.Entities;
 using Querify.Models.Tenant.Enums;
 
@@ -26,5 +26,4 @@ public class BillingPayment : BaseEntity, IMustHaveTenant
     public string? FailureMessage { get; set; }
     public DateTime? PaidAtUtc { get; set; }
     public DateTime? LastEventCreatedAtUtc { get; set; }
-    public string? RawSnapshotJson { get; set; }
 }

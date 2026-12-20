@@ -1,59 +1,58 @@
-using System.Text.Json;
-using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
+using Sentry;
+using Sentry.Extensibility;
+using Sentry.Protocol;
 
 namespace Querify.Common.Infrastructure.Sentry.Extensions;
 
 public static class SentryServiceCollectionExtension
 {
-    public static void AddConfiguredSentry(this IWebHostBuilder webBuilder, IWebHostEnvironment environment)
+    public static void AddConfiguredSentry(this WebApplicationBuilder builder)
     {
-        if (!environment.IsProduction())
+        var dsn = builder.Configuration["Sentry:Dsn"];
+        if (!builder.Environment.IsProduction() || string.IsNullOrWhiteSpace(dsn)) return;
+
+        builder.WebHost.UseSentry((_, options) =>
         {
-            return;
-        }
-
-        string release;
-
-        try
-        {
-            var json = File.ReadAllText("build_info.json");
-
-            var jsonObject = JsonDocument.Parse(json).RootElement;
-
-            release = jsonObject.GetProperty("build_version").GetString() ?? "unknown";
-        }
-        catch (Exception)
-        {
-            release = "unknown";
-        }
-
-        webBuilder.UseSentry((_, options) =>
-        {
-            options.Release = release;
+            options.Dsn = dsn;
+            options.SendDefaultPii = false;
+            options.MaxRequestBodySize = RequestSize.None;
+            options.MaxBreadcrumbs = 0;
             options.AutoRegisterTracing = false;
-            options.TracesSampleRate ??= 1.0;
-            options.ProfilesSampleRate ??= 1.0;
-
-            options.AddIntegration(new ProfilingIntegration(
-                TimeSpan.FromMilliseconds(500)
-            ));
-
+            options.TracesSampleRate = null;
+            options.ProfilesSampleRate = null;
             options.AddExceptionFilterForType<ApiErrorException>();
-            options.AddExceptionFilterForType<ApiErrorConfirmationException>();
+            options.SetBeforeSend(SanitizeException);
         });
     }
 
-    public static void UseConfiguredSentry(this IApplicationBuilder app)
+    // Keep type and code location only. Requests, user context and arbitrary exception text may contain secrets.
+    private static SentryEvent? SanitizeException(SentryEvent original)
     {
-        var env = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
+        if (original.SentryExceptions == null) return null;
 
-        if (env.IsProduction())
+        return new SentryEvent
         {
-            app.UseSentryTracing();
-        }
+            Level = original.Level,
+            Release = original.Release,
+            Environment = original.Environment,
+            SentryExceptions = original.SentryExceptions.Select(exception => new SentryException
+            {
+                Type = exception.Type,
+                Module = exception.Module,
+                Stacktrace = exception.Stacktrace == null ? null : new SentryStackTrace
+                {
+                    Frames = exception.Stacktrace.Frames.Select(frame => new SentryStackFrame
+                    {
+                        Module = frame.Module,
+                        Function = frame.Function,
+                        LineNumber = frame.LineNumber
+                    }).ToList()
+                }
+            }).ToArray()
+        };
     }
 }

@@ -1,7 +1,6 @@
 using Querify.Common.EntityFramework.Tenant.Extensions;
 using Querify.Common.Infrastructure.ApiErrorHandling.Extensions;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Extensions;
 using Querify.Common.Infrastructure.MediatR.Extensions;
 using Querify.Common.Infrastructure.Mvc.Filters;
 using Querify.Common.Infrastructure.Sentry.Extensions;
@@ -24,7 +23,6 @@ public class Program
         });
 
         builder.Services.AddOpenApi();
-        builder.Services.AddCustomCors(builder.Configuration);
         builder.Services.AddSwagger(builder.Configuration);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ISessionService, TenantPublicSessionService>();
@@ -39,10 +37,9 @@ public class Program
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddFeatures(builder.Configuration);
         builder.Services.AddMediatRLogging();
-        builder.WebHost.AddConfiguredSentry(builder.Environment);
+        builder.AddConfiguredSentry();
 
-        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); })
-            .AddJsonOptions(options => { });
+        builder.Services.AddControllers(options => { options.Filters.Add(new StringTrimmingActionFilter()); });
 
         var app = builder.Build();
 
@@ -56,8 +53,6 @@ public class Program
             app.MapOpenApi();
         }
 
-        app.UseCustomCors(builder.Configuration);
-        app.UseConfiguredSentry();
         app.MapControllers();
 
         app.Run();

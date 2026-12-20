@@ -5,7 +5,7 @@ using Querify.QnA.Portal.Business.SourceGeneration.Commands.CreateSpaceGeneratio
 using Querify.QnA.Portal.Business.SourceGeneration.Queries.GetSpaceGenerationRun;
 using Querify.QnA.Portal.Business.SourceGeneration.Queries.GetSpaceGenerationRunList;
 using Querify.QnA.Portal.Test.IntegrationTests.Helpers;
-using Querify.QnA.Worker.Business.SourceGeneration.Commands.ExecuteSpaceGenerationRun;
+using Querify.QnA.Portal.Business.SourceGeneration.Commands.ExecuteSpaceGenerationRun;
 using Xunit;
 
 namespace Querify.QnA.Portal.Test.IntegrationTests.Tests.SourceGeneration;

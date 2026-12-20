@@ -1,3 +1,4 @@
+using Querify.Common.Infrastructure.Core.Abstractions;
 using System.Net;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Constants;
@@ -9,25 +10,18 @@ public sealed class ClientKeyResolutionMiddleware(RequestDelegate next)
 {
     public const string ClientKeyHeaderName = "X-Client-Key";
 
-    public async Task Invoke(HttpContext context)
+    public async Task Invoke(HttpContext context, ITenantClientKeyResolver resolver)
     {
-        if (!context.Request.Headers.TryGetValue(ClientKeyHeaderName, out var headerValues))
+        var keys = context.Request.Headers[ClientKeyHeaderName];
+        if (keys.Count != 1 || string.IsNullOrWhiteSpace(keys[0]))
         {
             throw new ApiErrorException(
-                $"Missing required header '{ClientKeyHeaderName}'.",
+                $"A single '{ClientKeyHeaderName}' header is required.",
                 errorCode: (int)HttpStatusCode.BadRequest);
         }
 
-        var rawClientKey = headerValues.FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(rawClientKey))
-        {
-            throw new ApiErrorException(
-                $"Header '{ClientKeyHeaderName}' is required.",
-                errorCode: (int)HttpStatusCode.BadRequest);
-        }
-
-        context.Items[ClientKeyContextKeys.ClientKeyItemKey] = rawClientKey.Trim();
-
+        context.Items[TenantContextKeys.TenantIdItemKey] =
+            await resolver.ResolveTenantId(keys[0]!.Trim(), context.RequestAborted);
         await next(context);
     }
 }

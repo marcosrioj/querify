@@ -1,8 +1,5 @@
-import {
-  portalRequest,
-  requireAccessToken,
-  requireTenantId,
-} from "@/platform/api/http-client";
+import type { GetAccessToken } from "@/platform/auth/types";
+import { portalRequest, requireTenantId } from "@/platform/api/http-client";
 import { resolveObjectStorageUrl } from "@/platform/runtime/system-urls";
 import { toPagedQuery } from "@/shared/lib/pagination";
 import type { PagedResultDto } from "@/shared/types/api";
@@ -10,7 +7,6 @@ import type {
   SourceCreateRequestDto,
   SourceDownloadUrlDto,
   SourceGenerateSpaceRequestDto,
-  SourceGenerationRunDto,
   SourceGenerationRunSummaryDto,
   SourceDetailDto,
   SourceDto,
@@ -23,7 +19,7 @@ import type {
 } from "@/domains/sources/types";
 
 export function listSources(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   {
     page,
@@ -41,7 +37,7 @@ export function listSources(
   return portalRequest<PagedResultDto<SourceDto>>({
     service: "qna",
     path: "/api/qna/source",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize, sorting, {
       SearchText: searchText,
@@ -51,7 +47,7 @@ export function listSources(
 }
 
 export function getSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -59,14 +55,14 @@ export function getSource(
   return portalRequest<SourceDetailDto>({
     service: "qna",
     path: `/api/qna/source/${id}`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   });
 }
 
 export function createSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: SourceCreateRequestDto,
 ) {
@@ -74,14 +70,14 @@ export function createSource(
     service: "qna",
     path: "/api/qna/source",
     method: "POST",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function updateSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: SourceUpdateRequestDto,
@@ -90,14 +86,14 @@ export function updateSource(
     service: "qna",
     path: `/api/qna/source/${id}`,
     method: "PUT",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function deleteSource(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
 ) {
@@ -105,13 +101,13 @@ export function deleteSource(
     service: "qna",
     path: `/api/qna/source/${id}`,
     method: "DELETE",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
   });
 }
 
 export function createSourceUploadIntent(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: SourceUploadIntentRequestDto,
 ) {
@@ -119,7 +115,7 @@ export function createSourceUploadIntent(
     service: "qna",
     path: "/api/qna/source/upload-intent",
     method: "POST",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   }).then((response) => ({
@@ -129,7 +125,7 @@ export function createSourceUploadIntent(
 }
 
 export function inspectSourceExternalUrl(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   body: SourceExternalUrlInspectionRequestDto,
   signal?: AbortSignal,
@@ -137,16 +133,15 @@ export function inspectSourceExternalUrl(
   return portalRequest<SourceExternalUrlInspectionDto>({
     service: "qna",
     path: "/api/qna/source/external-url-inspection",
-    method: "POST",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
-    body,
+    query: { locator: body.locator },
     signal,
   });
 }
 
 export function completeSourceUpload(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: SourceUploadCompleteRequestDto,
@@ -155,14 +150,14 @@ export function completeSourceUpload(
     service: "qna",
     path: `/api/qna/source/${id}/upload-complete`,
     method: "POST",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
 export function getSourceDownloadUrl(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   signal?: AbortSignal,
@@ -170,7 +165,7 @@ export function getSourceDownloadUrl(
   return portalRequest<SourceDownloadUrlDto>({
     service: "qna",
     path: `/api/qna/source/${id}/download-url`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     signal,
   }).then((response) => ({
@@ -180,7 +175,7 @@ export function getSourceDownloadUrl(
 }
 
 export function generateSourceSpace(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   body: SourceGenerateSpaceRequestDto,
@@ -189,29 +184,14 @@ export function generateSourceSpace(
     service: "qna",
     path: `/api/qna/source/${id}/generate-space`,
     method: "POST",
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     body,
   });
 }
 
-export function getSourceGenerationRun(
-  accessToken: string | undefined,
-  tenantId: string | undefined,
-  runId: string,
-  signal?: AbortSignal,
-) {
-  return portalRequest<SourceGenerationRunDto>({
-    service: "qna",
-    path: `/api/qna/source-generation/${runId}`,
-    accessToken: requireAccessToken(accessToken),
-    tenantId: requireTenantId(tenantId),
-    signal,
-  });
-}
-
 export function listSourceGenerationRuns(
-  accessToken: string | undefined,
+  getAccessToken: GetAccessToken,
   tenantId: string | undefined,
   id: string,
   {
@@ -226,7 +206,7 @@ export function listSourceGenerationRuns(
   return portalRequest<PagedResultDto<SourceGenerationRunSummaryDto>>({
     service: "qna",
     path: `/api/qna/source/${id}/generation-runs`,
-    accessToken: requireAccessToken(accessToken),
+    getAccessToken,
     tenantId: requireTenantId(tenantId),
     query: toPagedQuery(page, pageSize),
     signal,

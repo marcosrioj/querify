@@ -68,9 +68,6 @@ public class SourceGenerationRunConfiguration : BaseConfiguration<SourceGenerati
         builder.Property(run => run.Warning)
             .HasMaxLength(SourceGenerationRun.MaxWarningLength);
 
-        builder.Property(run => run.RawOutputJson)
-            .HasMaxLength(SourceGenerationRun.MaxRawOutputJsonLength);
-
         builder.HasOne(run => run.Source)
             .WithMany()
             .HasForeignKey(run => run.SourceId)

@@ -42,7 +42,7 @@ export function useSpaceList(params: {
   gcTime?: number;
   refetchOnMount?: boolean | "always";
 }) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
   const {
     enabled = true,
@@ -55,7 +55,7 @@ export function useSpaceList(params: {
   return useQuery({
     queryKey: spaceKeys.list(currentTenantId, requestParams),
     queryFn: ({ signal }) =>
-      listSpaces(session?.accessToken, currentTenantId, requestParams, signal),
+      listSpaces(getAccessToken, currentTenantId, requestParams, signal),
     enabled: enabled && status === "ready" && Boolean(currentTenantId),
     placeholderData: keepPreviousQnaTenantData(currentTenantId),
     gcTime,
@@ -65,13 +65,13 @@ export function useSpaceList(params: {
 }
 
 export function useSpace(id: string | undefined) {
-  const { session, status } = useAuth();
+  const { getAccessToken, status } = useAuth();
   const { currentTenantId } = useTenant();
 
   return useQuery({
     queryKey: spaceKeys.detail(currentTenantId, id ?? "unknown"),
     queryFn: ({ signal }) =>
-      getSpace(session?.accessToken, currentTenantId, id ?? "", signal),
+      getSpace(getAccessToken, currentTenantId, id ?? "", signal),
     enabled: status === "ready" && Boolean(currentTenantId) && Boolean(id),
   });
 }
@@ -88,14 +88,14 @@ function useInvalidateQna() {
 }
 
 export function useCreateSpace() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "create"],
     mutationFn: (body: SpaceCreateRequestDto) =>
-      createSpace(session?.accessToken, currentTenantId, body),
+      createSpace(getAccessToken, currentTenantId, body),
     onSuccess: async () => {
       toast.success(translateText("Space created."));
       await invalidateQna();
@@ -104,14 +104,14 @@ export function useCreateSpace() {
 }
 
 export function useUpdateSpace(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "update", id],
     mutationFn: (body: SpaceUpdateRequestDto) =>
-      updateSpace(session?.accessToken, currentTenantId, id, body),
+      updateSpace(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Space updated."));
       await invalidateQna();
@@ -120,14 +120,14 @@ export function useUpdateSpace(id: string) {
 }
 
 export function useDeleteSpace() {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "delete"],
     mutationFn: (id: string) =>
-      deleteSpace(session?.accessToken, currentTenantId, id),
+      deleteSpace(getAccessToken, currentTenantId, id),
     onSuccess: async () => {
       toast.success(translateText("Space deleted."));
       await invalidateQna();
@@ -136,14 +136,14 @@ export function useDeleteSpace() {
 }
 
 export function useAddSpaceTag(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "tag", id, "add"],
     mutationFn: (body: SpaceTagCreateRequestDto) =>
-      addSpaceTag(session?.accessToken, currentTenantId, id, body),
+      addSpaceTag(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Space tag added."));
       await invalidateQna();
@@ -152,14 +152,14 @@ export function useAddSpaceTag(id: string) {
 }
 
 export function useRemoveSpaceTag(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "tag", id, "remove"],
     mutationFn: (tagId: string) =>
-      removeSpaceTag(session?.accessToken, currentTenantId, id, tagId),
+      removeSpaceTag(getAccessToken, currentTenantId, id, tagId),
     onSuccess: async () => {
       toast.success(translateText("Space tag removed."));
       await invalidateQna();
@@ -168,14 +168,14 @@ export function useRemoveSpaceTag(id: string) {
 }
 
 export function useAddSpaceSource(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "source", id, "add"],
     mutationFn: (body: SpaceSourceCreateRequestDto) =>
-      addSpaceSource(session?.accessToken, currentTenantId, id, body),
+      addSpaceSource(getAccessToken, currentTenantId, id, body),
     onSuccess: async () => {
       toast.success(translateText("Curated source added."));
       await invalidateQna();
@@ -184,14 +184,14 @@ export function useAddSpaceSource(id: string) {
 }
 
 export function useRemoveSpaceSource(id: string) {
-  const { session } = useAuth();
+  const { getAccessToken } = useAuth();
   const { currentTenantId } = useTenant();
   const invalidateQna = useInvalidateQna();
 
   return useMutation({
     mutationKey: [...spaceKeys.all(currentTenantId), "source", id, "remove"],
     mutationFn: (sourceId: string) =>
-      removeSpaceSource(session?.accessToken, currentTenantId, id, sourceId),
+      removeSpaceSource(getAccessToken, currentTenantId, id, sourceId),
     onSuccess: async () => {
       toast.success(translateText("Curated source removed."));
       await invalidateQna();

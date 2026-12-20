@@ -25,7 +25,7 @@ public class UserConfiguration : BaseConfiguration<User>
             .HasMaxLength(User.MaxEmailLength);
 
         builder.Property(p => p.ExternalId)
-            .IsRequired()
+            .IsConcurrencyToken()
             .HasMaxLength(User.MaxExternalIdLength);
 
         builder.Property(p => p.PhoneNumber)
@@ -41,6 +41,8 @@ public class UserConfiguration : BaseConfiguration<User>
             .IsRequired();
 
         builder.HasIndex(p => p.Email)
+            .IsUnique()
+            .HasFilter("\"IsDeleted\" = false")
             .HasDatabaseName("IX_User_Email");
 
         builder.HasIndex(p => new { p.ExternalId })

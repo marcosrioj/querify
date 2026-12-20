@@ -6,9 +6,9 @@ Use this playbook when a change adds, updates, deletes, or consolidates Querify 
 
 This is the workflow for changes that start in a module model and affect persistence, contracts, commands, queries, services, APIs, seed data, tests, Portal screens, and translations.
 
-The goal is not to add layers. The goal is to keep the model simple, preserve supported behavior, and remove duplicated concepts before they spread through the rest of the system.
+Keep the model simple, preserve supported behavior and remove duplicate concepts across the system.
 
-The current Querify module split is documented in [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md). The current modules are Tenant, QnA, Direct, Broadcast, and Trust. Tenant owns the control plane. QnA, Direct, Broadcast, and Trust own product behavior. Treat each module persistence boundary as the owner of its own behavior; do not park behavior in QnA because the QnA model already has a channel, source, or activity enum value that sounds close.
+The current Querify module split is documented in [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md). The current modules are Tenant, QnA, Planning and Integrations. Tenant owns the control plane. QnA, Planning and Integrations each own their domain behavior and persistence.
 
 ## Before Starting
 
@@ -24,12 +24,9 @@ If those documents do not describe the behavior you are changing, inspect the cl
 - Do not keep deprecated behavior alive by retaining duplicate fields. Preserve behavior by mapping it to the canonical concept.
 - Product persistence entities stay anemic. They contain state only, not behavior methods, factory methods, transition methods, or computed projection helpers.
 - Tenant and module `DbContext` implementations are separate ownership boundaries.
-- Do not add Direct conversation, handoff, ticket-resolution, or agent-assist workflow state to QnA entities.
-- Do not add Broadcast social, public-comment, mention, community-thread, or campaign interaction workflow state to QnA entities.
-- Do not add Trust validation, governance, decision-history, or auditability state to QnA, Direct, Broadcast, or Tenant entities.
-- `Querify.Direct.Common.Domain` and `Querify.Broadcast.Common.Domain` own their module entities and reusable entity rules; their matching persistence projects own EF configurations and `DbContext` behavior. Add only concrete module behavior, not placeholder entities or empty folders.
-- Tenant owns tenant-scoped channel connection metadata and encrypted provider configuration. Direct and Broadcast store only the `ChannelConnectionId` they use; do not add cross-database EF navigations or duplicate provider secrets in product databases.
-- `Tenant.Id` is the canonical tenant/workspace boundary across Base, Direct, Broadcast, and shared control-plane behavior. Pass the selected tenant ID unchanged to module persistence and Channel Connection behavior; do not introduce a second grouping identifier or resolve sibling tenant rows. The module selects the physical database through its current `TenantConnection`, not through a different tenant ID.
+- Planning owns personal tasks, events and history. Keep credentials and provider notifications in Integrations.
+- Tenant owns users, memberships and database routes. Keep the selected `Tenant.Id` across modules. Verify active membership before resolving user-scoped records in Planning or Integrations.
+- [MCP tools](integrations/mcp-server.md) reuse the application's module services and enforce the caller's OAuth permissions. [Provider connections](integrations/gmail-openai.md) belong to one user and workspace.
 - Repository artifacts must be written in English even when the prompt, chat, or review request is in another language. This includes code identifiers, comments, tests, seed data labels, documentation, Markdown, `en-US` UI copy keys, and handoff notes. The only expected exceptions are non-`en-US` locale values and external quoted/source material that must stay in its original language.
 - Command handlers return simple values only. Complex DTOs belong to queries.
 - Portal UI copy is frontend-owned. Backend DTOs should not return translated labels.
@@ -61,13 +58,13 @@ Before adding anything, search for the current behavior and adjacent concepts:
 
 ```bash
 rg -n "ConceptName|RelatedEnum|RelatedProperty" dotnet apps docs
-rg --files dotnet/Querify.Models.Tenant dotnet/Querify.Models.QnA dotnet/Querify.Models.Direct dotnet/Querify.Models.Broadcast dotnet/Querify.Common.EntityFramework.Tenant dotnet/Querify.QnA.Common.Domain dotnet/Querify.QnA.Common.Persistence.QnADb dotnet/Querify.Direct.Common.Persistence.DirectDb dotnet/Querify.Broadcast.Common.Persistence.BroadcastDb apps/portal/src/domains
+rg --files dotnet/Querify.Models.Tenant dotnet/Querify.Models.QnA dotnet/Querify.Models.Planning dotnet/Querify.Models.Integrations dotnet/Querify.Common.EntityFramework.Tenant dotnet/Querify.QnA.Common.Domain dotnet/Querify.QnA.Common.Persistence.QnADb dotnet/Querify.Planning.Common.Persistence.PlanningDb dotnet/Querify.Integrations.Common.Persistence.IntegrationsDb apps/portal/src/domains
 ```
 
 Capture these facts before editing:
 
 - which entity owns the persisted state
-- which Querify module owns the behavior: Tenant, QnA, Direct, Broadcast, or Trust
+- which Querify module owns the behavior: Tenant, QnA, Planning or Integrations
 - which enum expresses lifecycle, channel, audience, mode, role, actor, or event history
 - which DTOs expose the state
 - which handlers mutate or query it
@@ -90,7 +87,7 @@ Use these dimensions for module behavior:
 
 | Dimension | Canonical location | Meaning |
 |---|---|---|
-| Module boundary | owning persistence project | Which Querify module owns the behavior: Tenant, QnA, Direct, Broadcast, or Trust. |
+| Module boundary | owning persistence project | Which Querify module owns the behavior: Tenant, QnA, Planning or Integrations. |
 | Space lifecycle state | `SpaceStatus` | Whether a QnA space is draft, active, or archived. Public spaces must be active. |
 | Lifecycle state | `QuestionStatus`, `AnswerStatus` | Where a question or answer is in workflow. Active means available for use/reuse, not unresolved demand. |
 | Recursive QnA path | `Question.ParentAnswerId` and `Answer.FollowUpQuestions` | Optional answer-to-question continuation links. These make QnA navigable as Question -> Answer -> Question without creating another workflow state. |
@@ -107,9 +104,9 @@ Common consolidation rules:
 
 - A space status enum should not be duplicated by kind/mode enums plus publication timestamps.
 - A question type enum should not duplicate origin channel, lifecycle status, or the parent space mode.
-- Duplicate question detection is not persisted as QnA question state. Intake processes such as Direct, Broadcast, imports, or QnA-owned creation flows may use vector search to resolve an existing question before creating a new canonical question.
+- Duplicate question detection is not persisted as QnA question state. Intake processes such as imports or QnA-owned creation flows may use vector search to resolve an existing question before creating a new canonical question.
 - Source locator and media fields should describe the artifact. A source role should describe why it is linked. Visibility should describe whether the source is internal-only, authenticated external, or public.
-- Source trust or validation behavior belongs to relationship context or Trust-owned validation, not a source-wide shortcut in QnA.
+- For QnA uploads, restrict storage access to the owning tenant and source. The worker verifies file contents before promotion.
 - An activity kind should describe a supported status event or public signal, not a field that can be edited directly.
 - Generic edits, accepted-answer selection, reports, and creation shortcuts should rely on entity state, relationship state, or audit fields instead of broad activity values.
 - Recursive QnA navigation belongs to the canonical answer-to-question relationship. Use `Question.ParentAnswerId` and `Answer.FollowUpQuestions`; do not model follow-up prompts as activity state, channel workflow, or duplicated answer metadata. Prevent recursive loops when assigning a parent answer.
@@ -127,11 +124,10 @@ Relevant locations:
 - QnA contracts: `dotnet/Querify.Models.QnA/Enums`
 - QnA domain entities and entity-related business rules: `dotnet/Querify.QnA.Common.Domain/Entities` and `dotnet/Querify.QnA.Common.Domain/BusinessRules`
 - QnA persistence infrastructure: `dotnet/Querify.QnA.Common.Persistence.QnADb`
-- Direct contracts and domain entities: `dotnet/Querify.Models.Direct`, `dotnet/Querify.Direct.Common.Domain/Entities`
-- Direct persistence infrastructure: `dotnet/Querify.Direct.Common.Persistence.DirectDb`
-- Broadcast contracts and domain entities: `dotnet/Querify.Models.Broadcast`, `dotnet/Querify.Broadcast.Common.Domain/Entities`
-- Broadcast persistence infrastructure: `dotnet/Querify.Broadcast.Common.Persistence.BroadcastDb`
-- Trust contracts and persistence entities use `Querify.Models.Trust` and a Trust persistence boundary when those projects are in scope for the change
+- Planning contracts and domain entities: `dotnet/Querify.Models.Planning`, `dotnet/Querify.Planning.Common.Domain/Entities`
+- Planning persistence infrastructure: `dotnet/Querify.Planning.Common.Persistence.PlanningDb`
+- Integrations contracts and domain entities: `dotnet/Querify.Models.Integrations`, `dotnet/Querify.Integrations.Common.Domain/Entities`
+- Integrations persistence infrastructure: `dotnet/Querify.Integrations.Common.Persistence.IntegrationsDb`
 
 Process:
 
@@ -172,8 +168,8 @@ Relevant locations:
 - Module DbContext folder: `dotnet/Querify.<Module>.Common.Persistence.<Module>Db/DbContext`
 - Module tenant-integrity rules: `dotnet/Querify.<Module>.Common.Persistence.<Module>Db/DbContext/TenantIntegrity`
 - Query handlers under the owning feature project: `dotnet/Querify.<Module>.<Surface>.Business.<Feature>/Queries`
-- Direct configurations and DbContext under `dotnet/Querify.Direct.Common.Persistence.DirectDb`
-- Broadcast configurations and DbContext under `dotnet/Querify.Broadcast.Common.Persistence.BroadcastDb`
+- Planning configurations and DbContext under `dotnet/Querify.Planning.Common.Persistence.PlanningDb`
+- Integrations configurations and DbContext under `dotnet/Querify.Integrations.Common.Persistence.IntegrationsDb`
 - Tenant persistence equivalents when the behavior is control-plane-owned.
 
 Process:
@@ -210,9 +206,8 @@ Relevant locations:
 
 - Tenant DTOs: `dotnet/Querify.Models.Tenant`
 - QnA DTOs: `dotnet/Querify.Models.QnA/Dtos/<Feature>`
-- Direct DTOs: `dotnet/Querify.Models.Direct`
-- Broadcast DTOs: `dotnet/Querify.Models.Broadcast`
-- Trust DTOs: `dotnet/Querify.Models.Trust` when Trust contracts are in scope
+- Planning DTOs: `dotnet/Querify.Models.Planning`
+- Integrations DTOs: `dotnet/Querify.Models.Integrations`
 - User DTOs: `dotnet/Querify.Models.User`
 
 Use the DTO structure rules in [`backend/architecture/repository-rules.md`](backend/architecture/repository-rules.md).
@@ -246,10 +241,8 @@ Relevant module locations:
 - QnA API hosts: `dotnet/Querify.QnA.Portal.Api`, `dotnet/Querify.QnA.Public.Api`
 - QnA worker host: `dotnet/Querify.QnA.Worker.Api`
 - QnA business modules: `dotnet/Querify.QnA.<Surface>.Business.<Feature>`
-- Direct Portal host and business modules: `dotnet/Querify.Direct.Portal.Api`, `dotnet/Querify.Direct.Portal.Business.<Feature>`
-- Direct domain and persistence modules: `dotnet/Querify.Direct.Common.Domain`, `dotnet/Querify.Direct.Common.Persistence.DirectDb`
-- Broadcast Portal host and business modules: `dotnet/Querify.Broadcast.Portal.Api`, `dotnet/Querify.Broadcast.Portal.Business.<Feature>`
-- Broadcast domain and persistence modules: `dotnet/Querify.Broadcast.Common.Domain`, `dotnet/Querify.Broadcast.Common.Persistence.BroadcastDb`
+- Planning domain and persistence modules: `dotnet/Querify.Planning.Common.Domain`, `dotnet/Querify.Planning.Common.Persistence.PlanningDb`
+- Integrations domain and persistence modules: `dotnet/Querify.Integrations.Common.Domain`, `dotnet/Querify.Integrations.Common.Persistence.IntegrationsDb`
 
 Every module uses the same feature-scoped module pattern. Keep behavior out of another module's handlers unless the use case is explicitly reading or writing an asset owned by that other module.
 
@@ -273,21 +266,17 @@ Rules:
   `Controller -> Service -> Command/Query`,
   `Consumer -> ConsumerService -> Command/Query`,
   `HostedService -> ProcessorService -> Command/Query`,
-  `BackgroundService (Hangfire) -> Service -> Command/Query`,
   and `Event -> NotificationService -> Command/Query`. Do not put feature
-  telemetry first in controllers, consumers, hosted services, Hangfire background job classes,
+  telemetry first in controllers, consumers, hosted services,
   command handlers, or query handlers unless the implementation prompt explicitly asks for that
   exception.
-- Consumers, hosted services, Hangfire background job classes, and events are adapters only. They call
+- Consumers, hosted services, and events are adapters only. They call
   the named service layer and do not own command/query behavior.
 - Consumer services use the `ConsumerService` suffix and dispatch command/query behavior.
 - Hosted-service services use the `ProcessorService` suffix. A `ProcessorService`
-  coordinates only: open telemetry, set tags, and call one MediatR command or query.
+  opens telemetry, sets tags and calls one MediatR command or query.
   It must not own EF queries, broker publish/consume behavior, storage operations,
   retry/finalization rules, or domain decisions.
-- Hangfire background job classes are schedulers/adapters only. They call a service that owns
-  telemetry and dispatches commands/queries. Use persisted Hangfire storage for production jobs
-  whose loss would leave user-visible state stuck or unsafe.
 - Command handlers orchestrate validation, loading, state mutation, persistence, and side effects.
 - Query handlers load and shape read DTOs.
 - Domain decisions and pure business rules live under the owning common domain
@@ -336,9 +325,9 @@ For the QnA operating model, seed examples demonstrate:
 
 The seed tool may apply EF migrations when it is executed, as described in [`backend/tools/seed-tool.md`](backend/tools/seed-tool.md). Do not use that runtime behavior as a substitute for the manual migration step during model work.
 
-Direct and Broadcast seed data belongs in their own seed services and persistence contexts. Do not seed their behavior through QnA sample data.
+Planning and Integrations seed data belongs in their own seed services and persistence contexts. Do not seed their behavior through QnA sample data.
 
-Worker API hosts must register `Querify.Common.Infrastructure.Telemetry` with `AddTelemetry(...)`. Each worker business feature should expose a feature-specific `ActivitySourceName`, pass it to the host registration, and start feature spans inside `ConsumerService`, `ProcessorService`, `NotificationService`, or Hangfire-called services rather than directly inside hosted services, Hangfire background job classes, consumers, commands, or queries. Hosted services and Hangfire background job classes must be schedulers only: they resolve/call the service layer; that service owns telemetry and MediatR dispatch; the command/query owns workflow behavior.
+Worker hosts register `Querify.Common.Infrastructure.Telemetry` with `AddTelemetry(...)`. Pass each feature's `ActivitySourceName` to the host registration. Start spans inside the relevant consumer, processor or notification service. See [worker boundaries and configuration](backend/architecture/querify-tenant-worker.md).
 
 ## Step 8: Update Tests
 
@@ -354,7 +343,11 @@ Relevant locations:
 - `dotnet/Querify.Tenant.Portal.Test.IntegrationTests`
 - `dotnet/Querify.Tenant.Public.Test.IntegrationTests`
 - `dotnet/Querify.Tenant.Worker.Test.IntegrationTests`
-- `dotnet/Querify.Common.Architecture.Test.IntegrationTest`
+- `dotnet/Querify.QnA.Worker.Test.IntegrationTests`
+- `dotnet/Querify.Planning.Portal.Test.IntegrationTests`
+- `dotnet/Querify.Integrations.Portal.Test.IntegrationTests`
+- `dotnet/Querify.Mcp.Test.IntegrationTests`
+- `dotnet/Querify.Common.Architecture.Test.IntegrationTests`
 
 Process:
 
@@ -429,29 +422,6 @@ Locale catalogs live in:
 
 `en-US` is the source of truth. All user-facing frontend text must have an `en-US` key first, and every other locale must carry the same key set.
 
-Current Portal locale files include:
-
-- `en-US`
-- `ar-SA`
-- `bn-BD`
-- `de-DE`
-- `es-ES`
-- `fr-FR`
-- `he-IL`
-- `hi-IN`
-- `id-ID`
-- `it-IT`
-- `ja-JP`
-- `ko-KR`
-- `pl-PL`
-- `pt-BR`
-- `ru-RU`
-- `th-TH`
-- `tr-TR`
-- `ur-PK`
-- `vi-VN`
-- `zh-CN`
-
 Process:
 
 1. Add or update `en-US.json` first.
@@ -495,8 +465,8 @@ dotnet build dotnet/Querify.Models.QnA/Querify.Models.QnA.csproj -v minimal --no
 When the stage touches module-specific persistence projects:
 
 ```bash
-dotnet build dotnet/Querify.Direct.Common.Persistence.DirectDb/Querify.Direct.Common.Persistence.DirectDb.csproj -v minimal --no-restore
-dotnet build dotnet/Querify.Broadcast.Common.Persistence.BroadcastDb/Querify.Broadcast.Common.Persistence.BroadcastDb.csproj -v minimal --no-restore
+dotnet build dotnet/Querify.Planning.Common.Persistence.PlanningDb/Querify.Planning.Common.Persistence.PlanningDb.csproj -v minimal --no-restore
+dotnet build dotnet/Querify.Integrations.Common.Persistence.IntegrationsDb/Querify.Integrations.Common.Persistence.IntegrationsDb.csproj -v minimal --no-restore
 ```
 
 Backend feature stage:
@@ -511,16 +481,21 @@ Backend test stage:
 ```bash
 dotnet test dotnet/Querify.QnA.Portal.Test.IntegrationTests/Querify.QnA.Portal.Test.IntegrationTests.csproj
 dotnet test dotnet/Querify.QnA.Public.Test.IntegrationTests/Querify.QnA.Public.Test.IntegrationTests.csproj
-dotnet test dotnet/Querify.Direct.Portal.Business.Test.IntegrationTests/Querify.Direct.Portal.Business.Test.IntegrationTests.csproj
-dotnet test dotnet/Querify.Broadcast.Portal.Business.Test.IntegrationTests/Querify.Broadcast.Portal.Business.Test.IntegrationTests.csproj
-dotnet test dotnet/Querify.Common.Architecture.Test.IntegrationTest/Querify.Common.Architecture.Test.IntegrationTest.csproj
+dotnet test dotnet/Querify.Planning.Portal.Test.IntegrationTests/Querify.Planning.Portal.Test.IntegrationTests.csproj
+dotnet test dotnet/Querify.Integrations.Portal.Test.IntegrationTests/Querify.Integrations.Portal.Test.IntegrationTests.csproj
+dotnet test dotnet/Querify.Tenant.Worker.Test.IntegrationTests
+dotnet test dotnet/Querify.QnA.Worker.Test.IntegrationTests
+dotnet test dotnet/Querify.Mcp.Test.IntegrationTests
+dotnet test dotnet/Querify.Common.Architecture.Test.IntegrationTests
 ```
 
 Frontend stage:
 
 ```bash
 cd apps/portal
+npm ci
 npm run lint
+npm test
 npm run build
 npm run locales:check
 ```
@@ -528,9 +503,8 @@ npm run locales:check
 Frontend manual validation should also confirm:
 
 - the workspace switcher remains in the sidebar header
-- Base, Direct, and Broadcast remain grouped under Modules, while workspace controls remain under Administration
+- QnA, Planning and Integrations remain grouped under Modules, while workspace controls remain under Administration
 - Base is visually identified as the primary knowledge module and module child routes preserve their parent context
-- Channel Connections remains under Settings because it is shared workspace infrastructure rather than a Direct- or Broadcast-owned record
 - the fixed sidebar appears only at desktop widths and the mobile/tablet header plus drawer remains active below `xl`
 - relationship sections behave as local tabs, not anchors or redirects to global list pages
 - child lists with more than five items expose 5, 10, and 20 item pagination
@@ -572,6 +546,5 @@ End each staged behavior change with a short handoff:
 - manual migration operations required
 - frontend/i18n work remaining
 - documentation cleanup performed
-- missing Direct or Broadcast entity models that intentionally remain a follow-up
 
 This makes staged work safe even when the full solution is expected to fail between stages.

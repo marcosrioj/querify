@@ -1,6 +1,5 @@
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Common.Infrastructure.Core.Helpers;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -9,17 +8,11 @@ using System.Net;
 namespace Querify.Tenant.BackOffice.Business.Tenant.Commands.DeleteTenant;
 
 public class TenantsDeleteTenantCommandHandler(
-    TenantDbContext dbContext,
-    IAllowedTenantStore allowedTenantStore)
+    TenantDbContext dbContext)
     : IRequestHandler<TenantsDeleteTenantCommand>
 {
     public async Task Handle(TenantsDeleteTenantCommand request, CancellationToken cancellationToken)
     {
-        var tenantUserIds = await dbContext.TenantUsers
-            .Where(entity => entity.TenantId == request.Id)
-            .Select(entity => entity.UserId)
-            .ToListAsync(cancellationToken);
-
         var tenantUsers = await dbContext.TenantUsers
             .Where(entity => entity.TenantId == request.Id)
             .ToListAsync(cancellationToken);
@@ -47,9 +40,5 @@ public class TenantsDeleteTenantCommandHandler(
 
         dbContext.Tenants.Remove(tenant);
         await dbContext.SaveChangesAsync(cancellationToken);
-        await AllowedTenantCacheHelper.RemoveUserEntries(
-            allowedTenantStore,
-            tenantUserIds,
-            cancellationToken);
     }
 }

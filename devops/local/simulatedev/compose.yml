@@ -1,0 +1,23 @@
+name: querify-proxy
+
+services:
+  proxy:
+    image: nginx:1.28-alpine
+    network_mode: host
+    environment:
+      NGINX_ENVSUBST_FILTER: '^(PORTAL_APP|TENANT_BACKOFFICE|TENANT_PORTAL|TENANT_PUBLIC|QNA_PORTAL|QNA_PUBLIC|MINIO)_PORT$$'
+      PORTAL_APP_PORT: ${PORTAL_APP_PORT:-5500}
+      TENANT_BACKOFFICE_PORT: ${TENANT_BACKOFFICE_PORT:-5000}
+      TENANT_PORTAL_PORT: ${TENANT_PORTAL_PORT:-5002}
+      TENANT_PUBLIC_PORT: ${TENANT_PUBLIC_PORT:-5004}
+      QNA_PORTAL_PORT: ${QNA_PORTAL_PORT:-5010}
+      QNA_PUBLIC_PORT: ${QNA_PUBLIC_PORT:-5020}
+      MINIO_PORT: ${MINIO_PORT:-5900}
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./runtime/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

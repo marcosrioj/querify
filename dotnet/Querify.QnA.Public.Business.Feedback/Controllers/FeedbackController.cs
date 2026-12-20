@@ -1,4 +1,3 @@
-using Querify.Common.Infrastructure.Core.Attributes;
 using Querify.Models.QnA.Dtos.Question;
 using Querify.QnA.Public.Business.Feedback.Abstractions;
 using Microsoft.AspNetCore.Http;
@@ -7,7 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 namespace Querify.QnA.Public.Business.Feedback.Controllers;
 
 [ApiController]
-[SkipTenantAccessValidation]
 [Route("api/qna/feedback")]
 public class FeedbackController(IFeedbackService feedbackService) : ControllerBase
 {

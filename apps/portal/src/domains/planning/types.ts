@@ -1,0 +1,78 @@
+export type ListItem = { id: string; title: string };
+type RecordBase = ListItem & {
+  etag: string;
+  description: string;
+  completed: boolean;
+  dueDate: string | null;
+  seriesId?: string | null;
+  recurrence?: string;
+  readOnly?: boolean;
+};
+export type Task = RecordBase & {
+  listId: string;
+  parentId?: string | null;
+  deadline: string | null;
+  nextDate?: string | null;
+  updatedUtc: string;
+};
+export type Reminder = { method: string; minutes: number };
+export type Appointment = RecordBase & {
+  startUtc: string | null;
+  endUtc: string | null;
+  endDate: string | null;
+  zone: string;
+  location?: string;
+  visibility: string;
+  transparency: string;
+  colorId?: string;
+  reminderMode: string;
+  reminders: Reminder[];
+};
+export type Entry = Task | Appointment;
+export type Kind = "tasks" | "events";
+export type TaskPage = {
+  lists: ListItem[];
+  tasks: Task[];
+  totalCount: number;
+  summary: { today: number; done: number; overdue: number; next: number };
+};
+export type CalendarPage = { events: Appointment[]; totalCount: number };
+export type Interaction = {
+  id: string;
+  recordId: string | null;
+  parentId?: string | null;
+  title: string;
+  source: string;
+  kind: string;
+  action: string;
+  status: string;
+  details: string;
+  createdUtc: string;
+  userId: string;
+};
+export type InteractionPage = { items: Interaction[]; totalCount: number };
+export type EditorDraft = {
+  title: string;
+  description: string;
+  listId: string;
+  parentId: string;
+  dueDate: string;
+  deadline: string;
+  completed: boolean;
+  allDay: boolean;
+  endDate: string;
+  start: string;
+  end: string;
+  zone: string;
+  location: string;
+  visibility: string;
+  transparency: string;
+  colorId: string;
+  reminderMode: string;
+  reminders: Reminder[];
+  recurrence: string;
+  recurrenceInterval: number;
+  recurrenceCount?: number;
+  recurrenceUntil: string;
+  recurrenceDays: string[];
+};

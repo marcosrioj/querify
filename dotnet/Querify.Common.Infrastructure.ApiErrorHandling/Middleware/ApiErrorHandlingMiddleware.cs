@@ -19,12 +19,5 @@ public class ApiErrorHandlingMiddleware(RequestDelegate next)
 
             await context.Response.WriteAsync(JsonSerializer.Serialize(apiError.GetError()));
         }
-        catch (ApiErrorConfirmationException apiError)
-        {
-            context.Response.ContentType = "application/json";
-            context.Response.StatusCode = apiError.ErrorCode;
-
-            await context.Response.WriteAsync(apiError.Message);
-        }
     }
 }

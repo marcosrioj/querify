@@ -1,6 +1,4 @@
 using System.Net;
-using Querify.Common.Infrastructure.Core.Abstractions;
-using Querify.Models.Common.Enums;
 using Querify.Models.Common.Dtos;
 using Querify.Models.User.Dtos.User;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;

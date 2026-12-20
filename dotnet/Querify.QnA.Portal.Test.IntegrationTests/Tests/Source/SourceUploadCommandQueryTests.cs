@@ -40,7 +40,7 @@ public class SourceUploadCommandQueryTests
         var source = await context.DbContext.Sources.SingleAsync(source => source.Id == result.SourceId);
         Assert.Equal(SourceUploadStatus.Pending, source.UploadStatus);
         Assert.Equal("Staging/manual.pdf", source.Locator);
-        Assert.True(SourceStorageKey.IsStagingKey(source.StorageKey));
+        Assert.True(SourceStorageKey.IsStagingKey(source.StorageKey, source.TenantId, source.Id));
         Assert.Equal(SourceChecksum.FromLocator(source.StorageKey!), source.Checksum);
         Assert.Equal("UPLOAD-1", source.ExternalId);
         Assert.Equal("application/pdf", source.MediaType);
@@ -268,9 +268,7 @@ public class SourceUploadCommandQueryTests
     {
         using var context = TestContext.Create();
         var otherTenantId = Guid.NewGuid();
-        context.DbContext.TenantFiltersEnabled = false;
         var source = await TestDataFactory.SeedVerifiedUploadedSourceAsync(context.DbContext, otherTenantId);
-        context.DbContext.TenantFiltersEnabled = true;
         var handler = CreateDownloadHandler(context, new FakeObjectStorage());
 
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(

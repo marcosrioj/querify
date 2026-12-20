@@ -23,9 +23,7 @@ export function EmptyState({
         </div>
         <div className="space-y-2">
           <h3 className="text-base font-semibold text-mono">{t(title)}</h3>
-          <p className="max-w-lg text-sm leading-6 text-muted-foreground">
-            {t(description)}
-          </p>
+          <p className="max-w-lg text-sm leading-6 text-muted-foreground">{t(description)}</p>
         </div>
         {action ? (
           <Button asChild>
@@ -53,8 +51,7 @@ export function ErrorState({
 }) {
   const { t } = usePortalI18n();
   const resolvedDescription =
-    description ??
-    toErrorMessage(error, t('The latest request failed. Try again.'));
+    description ?? toErrorMessage(error, t('The latest request failed. Try again.'));
 
   return (
     <Card className="border-destructive/30 bg-destructive/5">
@@ -64,9 +61,7 @@ export function ErrorState({
         </div>
         <div className="space-y-2">
           <h3 className="text-base font-semibold text-mono">{t(title)}</h3>
-          <p className="max-w-lg text-sm leading-6 text-muted-foreground">
-            {resolvedDescription}
-          </p>
+          <p className="max-w-lg text-sm leading-6 text-muted-foreground">{resolvedDescription}</p>
         </div>
         {retry ? <Button onClick={retry}>{t('Try again')}</Button> : null}
       </CardContent>
@@ -81,16 +76,12 @@ export function NotFoundPage() {
     <Card className="w-full max-w-xl">
       <CardContent className="space-y-5 p-8 text-center">
         <p className="text-xs font-medium uppercase tracking-[0.24em] text-primary">
-          {t('Querify QnA Portal')}
+          {t('Querify Portal')}
         </p>
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-mono">
-            {t('Route not found')}
-          </h1>
+          <h1 className="text-3xl font-semibold text-mono">{t('Route not found')}</h1>
           <p className="text-sm leading-6 text-muted-foreground">
-            {t(
-              'This route is outside the Portal surface or has not been mapped yet.',
-            )}
+            {t('This route is outside the Portal surface or has not been mapped yet.')}
           </p>
         </div>
         <Button asChild>
