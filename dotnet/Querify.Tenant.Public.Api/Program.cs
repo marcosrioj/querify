@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using Querify.Common.EntityFramework.Tenant.Extensions;
 using Querify.Common.Infrastructure.ApiErrorHandling.Extensions;
 using Querify.Common.Infrastructure.Core.Abstractions;
@@ -25,7 +26,7 @@ public class Program
             opt.ValidateScopes = true;
         });
 
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options => options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1);
         builder.Services.AddSwagger(builder.Configuration);
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ISessionService, TenantPublicSessionService>();

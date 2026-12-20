@@ -43,7 +43,7 @@ docker compose -f devops/local/docker/compose.yml --profile '*' down
 
 ## Run the application from source
 
-Use the .NET SDK policy in [global.json](global.json) with the .NET 10 runtime, Node.js and npm. Start the base services with step 1 above. Run Seed and the APIs from the same host environment so that database routes and protection keys match. Configure `DataProtection__KeyRingPath` consistently for processes that share a database.
+Install the [.NET SDK selected by global.json](global.json) (11.0.101 or a later stable patch in the 11.0.1xx band), Node.js and npm. The SDK includes the .NET 11 and ASP.NET Core 11 runtimes. Start the base services with step 1 above. Run Seed and the APIs from the same host environment so that database routes and protection keys match. Configure `DataProtection__KeyRingPath` consistently for processes that share a database.
 
 ```bash
 dotnet restore Querify.sln

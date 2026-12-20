@@ -17,7 +17,7 @@ export const answerFormSchema = answerTextSchema.extend({
   visibility: numericEnumSchema(VisibilityScope),
   contextNote: z.string().max(2000, 'Keep the context note concise.').optional(),
   authorLabel: z.string().max(120, 'Keep the author label concise.').optional(),
-  sort: z.coerce.number().int().min(0),
+  sort: z.coerce.number<number>().int().min(0),
   followUpQuestionIds: z.array(z.string()),
 });
 

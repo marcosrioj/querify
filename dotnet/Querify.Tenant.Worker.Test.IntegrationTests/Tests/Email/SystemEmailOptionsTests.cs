@@ -10,7 +10,7 @@ namespace Querify.Tenant.Worker.Test.IntegrationTests.Tests.Email;
 public sealed class SystemEmailOptionsTests
 {
     [Fact]
-    public void OnlyTheSystemSenderAndRelayAreBound()
+    public async Task OnlyTheSystemSenderAndRelayAreBound()
     {
         var builder = Worker();
         builder.Configuration["SystemEmail:Host"] = "relay.example.test";
@@ -21,7 +21,7 @@ public sealed class SystemEmailOptionsTests
         builder.Configuration["Tenants:workspace:SystemEmail:FromAddress"] = "other@example.test";
         builder.Configuration["Integrations:Gmail:SystemEmail:Host"] = "gmail.example.test";
         using var provider = builder.Services.BuildServiceProvider();
-        provider.GetRequiredService<IStartupValidator>().Validate();
+        await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
         var smtp = provider.GetRequiredService<IOptions<SystemEmailOptions>>().Value;
         Assert.Equal("system@example.test", smtp.FromAddress);
@@ -32,26 +32,27 @@ public sealed class SystemEmailOptionsTests
     [InlineData("Production", "localhost", "")]
     [InlineData("Development", "remote.example.test", "")]
     [InlineData("Development", "smtp", "credentials")]
-    public void UnencryptedDeliveryIsLimitedToAnonymousDevelopmentSink(string environment, string host, string username)
+    public async Task UnencryptedDeliveryIsLimitedToAnonymousDevelopmentSink(string environment, string host, string username)
     {
         var builder = Worker(environment);
         builder.Configuration["SystemEmail:Host"] = host;
         builder.Configuration["SystemEmail:Username"] = username;
         builder.Configuration["SystemEmail:Password"] = username;
         using var provider = builder.Services.BuildServiceProvider();
-        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None));
     }
 
     [Fact]
-    public void LocalCaptureAndWorkersWithoutMailCanStartWithoutCredentials()
+    public async Task LocalCaptureAndWorkersWithoutMailCanStartWithoutCredentials()
     {
         var development = Worker(Environments.Development);
         using var capture = development.Services.BuildServiceProvider();
-        capture.GetRequiredService<IStartupValidator>().Validate();
+        await capture.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
 
         var disabled = Worker(enabled: false);
         using var billing = disabled.Services.BuildServiceProvider();
-        billing.GetRequiredService<IStartupValidator>().Validate();
+        await billing.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(CancellationToken.None);
     }
 
     private static HostApplicationBuilder Worker(string environment = "Production", bool enabled = true)

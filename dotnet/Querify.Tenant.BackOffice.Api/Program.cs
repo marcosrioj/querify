@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.EntityFramework.Tenant.Extensions;
 using Querify.Common.Infrastructure.ApiErrorHandling.Extensions;
@@ -24,7 +25,7 @@ public class Program
 
         // Add services to the container.
         // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options => options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1);
 
         builder.Services.AddSwaggerWithAuth(builder.Configuration);
 

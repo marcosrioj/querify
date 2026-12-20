@@ -21,7 +21,9 @@ Compose publishes ports on loopback. Start only `postgres` by appending its name
 
 ## Native .NET
 
-Use the .NET 10 SDK. Start the [seed tool](seed-tool.md) and choose option **2**. It provisions the control plane, creates module routes and applies migrations. By default Integrations shares `qf_tenant_db` and Planning shares `qf_qna_db_01`. Each has its own schema.
+Run `dotnet --version` from the repository root. [global.json](../../../global.json) selects SDK 11.0.101 or a newer stable patch in the same feature band. All projects target `net11.0` and the persistence projects use EF Core 11 with the Npgsql 11 provider.
+
+For a fresh database, start the [seed tool](seed-tool.md) and choose option **2**. It provisions the control plane, creates module routes and applies migrations. By default Integrations shares `qf_tenant_db` and Planning shares `qf_qna_db_01`. Each has its own schema.
 
 ```sh
 dotnet run --project dotnet/Querify.Tools.Seed
@@ -38,6 +40,8 @@ dotnet run --project dotnet/Querify.QnA.Worker.Api
 Use the same OS user for seed, [migration](migration-tool.md), APIs, MCP and workers, or set `DataProtection__KeyRingPath` to the same protected, persistent directory. ASP.NET Data Protection protects both module database credentials and provider connections. Losing the keys makes those values unreadable.
 
 ## Containerized .NET and Portal
+
+The [backend Dockerfile](../../../devops/local/docker/Dockerfile) publishes with SDK 11.0.101 and runs the services and tools on ASP.NET Core 11.0.1. BuildKit gives one publish step at a time access to the NuGet cache. Each publish uses a processor count of four to limit peak memory during a multi-service build. This setting applies only during compilation. Rebuild the images after a framework upgrade. Existing databases on the current migration baseline need no reseed.
 
 Initialize a new database with the containerized seed and choose **2**. Compose supplies the PostgreSQL service address and mounts the same `protection-keys` volume for every .NET service. Seed writes routes that resolve inside the Compose network.
 

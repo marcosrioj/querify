@@ -47,7 +47,10 @@ public sealed class TaskCommandQueryTests
         await tasks.Create(new("inbox", "D", "", Today.AddDays(8), false), default);
         var page = await tasks.GetAll(new() { Today = Today, PageSize = 1, Page = 2 }, default);
         Assert.Equal(4, page.TotalCount);
-        Assert.Equal("B", Assert.Single(page.Tasks).Title);
+        var completed = Assert.Single(page.Tasks);
+        Assert.Equal("B", completed.Title);
+        Assert.Equal(TimeSpan.Zero, completed.UpdatedUtc?.Offset);
+        Assert.Equal(TimeSpan.Zero, completed.CompletedUtc?.Offset);
         Assert.Equal(new TaskSummaryDto(1, 1, 1, 1), page.Summary);
         var future = await tasks.GetAll(new() { Today = Today, Period = "next" }, default);
         Assert.Equal("C", Assert.Single(future.Tasks).Title);

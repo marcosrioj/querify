@@ -6,7 +6,7 @@ This document defines how the Portal frontend is currently validated and what mu
 
 ## Current state
 
-The Node test runner exercises Planning date handling, recurrence payloads, conflicts, explicit reminders, activity comparisons, provider callback isolation, workspace selection, role-based navigation, login return paths and upload notification payloads using synthetic data. `tests/portal-api.test.ts` checks workspace headers, request bodies and localized 403 feedback with a simulated HTTP response. The production build first type-checks the application project with `npm run typecheck`. Use browser checks for navigation, visual layout and provider interactions.
+The Node test runner exercises Planning date handling, recurrence payloads, conflicts, explicit reminders, activity comparisons, provider callback isolation, workspace selection, role-based navigation, login return paths and upload notification payloads using synthetic data. `tests/portal-api.test.ts` checks workspace headers, request bodies and localized 403 feedback with a simulated HTTP response. It also checks numeric form inputs, including conversion of sort text to nonnegative integers for questions and answers. The production build first type-checks the application project with `npm run typecheck`. Use browser checks for navigation, visual layout and provider interactions.
 
 ## Required validation commands
 

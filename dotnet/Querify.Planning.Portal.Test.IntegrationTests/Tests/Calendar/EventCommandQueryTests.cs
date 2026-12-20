@@ -20,12 +20,17 @@ public sealed class EventCommandQueryTests
             StartUtc: start, EndUtc: start.AddHours(1), Recurrence: "weekly", RecurrenceCount: 2,
             ReminderMode: "custom", Reminders: [new("popup", 30)]), default);
         var first = await calendar.GetById(id, default);
+        Assert.Equal(start, first.StartUtc);
+        Assert.Equal(start.AddHours(1), first.EndUtc);
+        Assert.Equal(TimeSpan.Zero, first.StartUtc?.Offset);
         await calendar.SetCompletion(id, first.Etag, true, default);
         var events = (await calendar.GetAll(new() { From = new DateOnly(2026, 3, 1) }, default)).Events;
         Assert.Equal(2, events.Length);
         Assert.True(events[0].Completed);
         Assert.False(events[1].Completed);
         Assert.Equal(start.AddDays(7).AddHours(-1), events[1].StartUtc);
+        Assert.Equal(start.AddDays(7), events[1].EndUtc);
+        Assert.Equal(TimeSpan.Zero, events[1].EndUtc?.Offset);
         Assert.Equal(30, Assert.Single(events[1].Reminders).Minutes);
     }
 

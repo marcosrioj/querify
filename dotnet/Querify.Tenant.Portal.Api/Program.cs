@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using Querify.Common.EntityFramework.Tenant;
 using Querify.Common.Infrastructure.Core.Middleware;
 using Querify.Common.EntityFramework.Tenant.Extensions;
@@ -23,7 +24,7 @@ public class Program
             opt.ValidateScopes = true;
         });
 
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options => options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1);
         builder.Services.AddPortalCors(builder.Configuration, builder.Environment);
         builder.Services.AddSwaggerWithAuth(builder.Configuration);
         builder.Services.AddDefaultAuthentication(builder.Configuration);

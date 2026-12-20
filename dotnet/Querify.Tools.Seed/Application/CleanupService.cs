@@ -46,7 +46,7 @@ public sealed class CleanupService : ICleanupService
 
     public void CleanBigDataQnADb(QnADbContext dbContext)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             UPDATE "Questions"
             SET
                 "AcceptedAnswerId" = NULL,

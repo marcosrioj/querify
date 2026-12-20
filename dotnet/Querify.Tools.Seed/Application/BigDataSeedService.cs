@@ -36,7 +36,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedSpaces(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "Spaces" (
                 "Id",
                 "Name",
@@ -76,7 +76,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedTags(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "Tags" (
                 "Id",
                 "Name",
@@ -102,7 +102,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedSources(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "Sources" (
                 "Id",
                 "Locator",
@@ -142,7 +142,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedSpaceTags(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "SpaceTags" (
                 "Id",
                 "SpaceId",
@@ -174,7 +174,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedSpaceSources(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "SpaceSources" (
                 "Id",
                 "SpaceId",
@@ -206,7 +206,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedQuestions(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "Questions" (
                 "Id",
                 "Title",
@@ -260,7 +260,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedAnswers(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "Answers" (
                 "Id",
                 "Headline",
@@ -310,7 +310,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void AssignAcceptedAnswers(QnADbContext dbContext, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             UPDATE "Questions" AS question
             SET
                 "AcceptedAnswerId" = question_seed.answer_id,
@@ -333,7 +333,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedQuestionTags(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "QuestionTags" (
                 "Id",
                 "QuestionId",
@@ -367,7 +367,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedQuestionSourceLinks(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "QuestionSourceLinks" (
                 "Id",
                 "QuestionId",
@@ -405,7 +405,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedAnswerSourceLinks(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "AnswerSourceLinks" (
                 "Id",
                 "AnswerId",
@@ -443,7 +443,7 @@ public sealed class BigDataSeedService : IBigDataSeedService
 
     private static void SeedActivities(QnADbContext dbContext, Guid tenantId, BigDataSeedSettings settings)
     {
-        dbContext.Database.ExecuteSqlInterpolated($"""
+        dbContext.Database.ExecuteSql($"""
             INSERT INTO "Activities" (
                 "Id",
                 "QuestionId",

@@ -18,7 +18,7 @@ export const questionFormSchema = questionTextSchema.extend({
   status: numericEnumSchema(QuestionStatus),
   visibility: numericEnumSchema(VisibilityScope),
   originChannel: numericEnumSchema(ChannelKind),
-  sort: z.coerce.number().int().min(0),
+  sort: z.coerce.number<number>().int().min(0),
   parentAnswerId: z.string().optional(),
 });
 

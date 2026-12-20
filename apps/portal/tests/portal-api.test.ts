@@ -201,6 +201,21 @@ test("Other uses 99 for new questions and recognizes 26 only for display", async
   assert.equal(origin.parse("99"), 99);
 });
 
+test("Question and answer forms parse sort text as a nonnegative integer", async (t) => {
+  const vite = await loadPortal(t);
+  for (const domain of ["question", "answer"]) {
+    const module = await vite.ssrLoadModule(
+      `/src/domains/${domain}s/schemas.ts`,
+    );
+    const { sort } = module[`${domain}FormSchema`].shape;
+    assert.equal(sort.parse("7"), 7);
+    assert.equal(sort.parse(0), 0);
+    for (const value of ["-1", "1.5", "abc"]) {
+      assert.equal(sort.safeParse(value).success, false, domain);
+    }
+  }
+});
+
 test("Portal forms enforce model maxima and preserve stricter editorial limits", async (t) => {
   const vite = await loadPortal(t);
   for (const [domain, fields] of Object.entries({

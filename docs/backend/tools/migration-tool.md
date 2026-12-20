@@ -43,7 +43,12 @@ dotnet ef database update --context TenantDbContext --project dotnet/Querify.Com
 
 ## Generate an explicitly requested migration
 
-The generator starts `dotnet ef migrations add`. Check `dotnet ef --version` from the repository root. If needed, install a compatible EF Core 10 CLI with `dotnet tool install --global dotnet-ef --version "10.*"` and ensure the tools directory is on your PATH. Restoring the solution alone does not install this executable.
+The generator starts `dotnet ef migrations add`. Restore the [repository-local EF Core CLI](../../../dotnet-tools.json) from the repository root before using design-time commands. This selects 11.0.1 for this checkout and leaves the global tool unchanged.
+
+```sh
+dotnet tool restore
+dotnet ef --version
+```
 
 Follow the [behavior change playbook](../../behavior-change-playbook.md). Update model configuration, ownership checks and isolation tests in the responsible project. Generate a migration only for the requested context. For example, the following command targets Planning.
 

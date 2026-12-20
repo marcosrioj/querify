@@ -30,7 +30,7 @@ tool() {
         DataProtection__KeyRingPath="$work/keys" \
         Seed__BigData__SpaceCount=1 Seed__BigData__QuestionsPerSpace=2 \
         Seed__BigData__ActivitiesPerQuestion=1 \
-        dotnet "dotnet/$name/bin/Debug/net10.0/$name.dll" "$@"
+        dotnet "dotnet/$name/bin/Debug/net11.0/$name.dll" "$@"
 }
 seed() {
     printf '%s\nn\nn\n' "$1" | tool Seed >"$work/seed.log" || { cat "$work/seed.log"; return 1; }

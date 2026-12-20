@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Querify.Common.EntityFramework.Core;
 using Querify.Common.EntityFramework.Core.AutoHistory.DbContext.AutoHistory;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
@@ -33,6 +34,13 @@ public sealed class PlanningDbContext(
         {
             b.HasQueryFilter("Owner", r => r.UserId == UserId);
             b.Property(r => r.Revision).IsConcurrencyToken();
+            // SQLite drops DateTime.Kind. Keep UTC instants independent of the server's local offset.
+            var utc = new ValueConverter<DateTime, DateTime>(
+                value => value, value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+            b.Property(r => r.StartUtc).HasConversion(utc);
+            b.Property(r => r.EndUtc).HasConversion(utc);
+            b.Property(r => r.UpdatedDate).HasConversion(utc);
+            b.Property(r => r.CompletedUtc).HasConversion(utc);
             b.Property(r => r.Title).HasMaxLength(1024);
             b.Property(r => r.Description).HasMaxLength(8192);
             b.HasIndex(r => new { r.TenantId, r.UserId, r.ExternalId }).IsUnique()

@@ -26,6 +26,8 @@ Only the base URL is required to display the MCP address. The [operator setup](.
 
 ### 1. Install dependencies
 
+Use Node.js 22.12 or later in the 22.x line to match the container, or Node.js 24. Run `npm ci` after pulling dependency changes. The lockfile keeps React and React DOM on the same patch.
+
 ```bash
 cd apps/portal
 npm ci

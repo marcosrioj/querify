@@ -1,6 +1,6 @@
 # Querify MCP Server
 
-`Querify.Mcp.Server` is a .NET 10 adapter for the existing QnA, Planning, Integrations and Tenant handlers. It serves stateless Streamable HTTP by default. The Portal shows the address of the active workspace. The external app handles browser sign-in. The MCP server validates the access token, checks the requested scopes and resolves current workspace membership.
+`Querify.Mcp.Server` is a .NET 11 adapter for the existing QnA, Planning, Integrations and Tenant handlers. It serves stateless Streamable HTTP by default. The Portal shows the address of the active workspace. The external app handles browser sign-in. The MCP server validates the access token, checks the requested scopes and resolves current workspace membership.
 
 ## Connect an HTTP client
 

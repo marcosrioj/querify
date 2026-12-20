@@ -1,5 +1,6 @@
 using System.Net;
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -74,6 +75,18 @@ public sealed class PortalArchitectureTests
             var expected = environment == "Production" ? HttpStatusCode.NotFound : HttpStatusCode.OK;
             if (response.StatusCode != expected) failures.Add($"{url} returned {response.StatusCode}, expected {expected}.");
         }
+        using var openApi = await client.GetAsync("/openapi/v1.json");
+        if (environment == "Production")
+        {
+            Assert.Equal(HttpStatusCode.NotFound, openApi.StatusCode);
+        }
+        else
+        {
+            openApi.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await openApi.Content.ReadAsStringAsync());
+            Assert.StartsWith("3.1.", document.RootElement.GetProperty("openapi").GetString());
+        }
+
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 

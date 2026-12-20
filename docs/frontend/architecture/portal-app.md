@@ -19,16 +19,16 @@ It is not the BackOffice UI and it does not own BackOffice API concerns.
 
 ## Technology stack
 
-- React 19
+- React and React DOM 19.3 with matching TypeScript declarations
 - Vite
 - Tailwind CSS v4
 - TanStack Query and shared responsive list controls
 - Auth0 SPA authentication with `@auth0/auth0-spa-js`
-- `react-hook-form` plus `zod` for forms and validation
+- `react-hook-form` plus Zod 4 for forms and validation
 - `lucide-react` for icons
 - `sonner` for toast notifications
 - Portal locale catalogs, `Intl` and Temporal for presentation and date handling
-- `@microsoft/signalr` for Portal realtime notifications from backend hubs
+- `@microsoft/signalr` 11 for Portal realtime notifications from backend hubs
 
 ## Typography
 
