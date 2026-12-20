@@ -5,7 +5,9 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -23,7 +25,9 @@ using Querify.Mcp.Server.Infrastructure;
 using Querify.Models.Common.Enums;
 using Querify.Models.QnA.Enums;
 using Querify.Models.Tenant.Enums;
+using Querify.Models.User.Dtos.User;
 using Querify.Planning.Common.Persistence.PlanningDb.DbContext;
+using Querify.Tenant.Portal.Business.User.Queries.GetUserProfile;
 using Querify.QnA.Common.Domain.Entities;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using Xunit;
@@ -31,7 +35,7 @@ using Workspace = Querify.Common.EntityFramework.Tenant.Entities.Tenant;
 
 namespace Querify.Mcp.Test.IntegrationTests.Security;
 
-public sealed class McpOAuthTests : IAsyncLifetime
+public sealed partial class McpOAuthTests : IAsyncLifetime
 {
     private const string Issuer = "https://issuer.example.test/";
     private const string Resource = "https://mcp.example.test/api/mcp";
@@ -58,6 +62,8 @@ public sealed class McpOAuthTests : IAsyncLifetime
         builder.Configuration["McpServer:EnableWriteTools"] = "true";
         builder.Services.AddQuerifyMcpServer(builder.Configuration);
         builder.Services.AddMcpOAuth(builder.Configuration);
+        builder.Services.AddTransient<IPipelineBehavior<UsersGetUserProfileQuery, UserProfileDto?>>(services =>
+            new ProfileProbe(this, services.GetRequiredService<TenantDbContext>(), services.GetRequiredService<IHttpContextAccessor>()));
         var config = new OpenIdConnectConfiguration { Issuer = Issuer };
         config.SigningKeys.Add(new RsaSecurityKey(signing) { KeyId = "test" });
         builder.Services.PostConfigure<JwtBearerOptions>("Bearer", options =>
@@ -118,14 +124,17 @@ public sealed class McpOAuthTests : IAsyncLifetime
         knowledge.Dispose();
     }
 
-    private void SignIn(string scopes, string audience = Resource, string subject = "oauth|test", int minutes = 5)
+    private void SignIn(string scopes, string audience = Resource, string subject = "oauth|test", int minutes = 5) =>
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            IssueToken(scopes, audience, subject, minutes));
+
+    private string IssueToken(string scopes, string audience = Resource, string subject = "oauth|test", int minutes = 5)
     {
         var jwt = new JwtSecurityToken(Issuer, audience, [new Claim("sub", subject), new Claim("scope", scopes)],
             expires: DateTime.UtcNow.AddMinutes(minutes),
             signingCredentials: new SigningCredentials(new RsaSecurityKey(signing) { KeyId = "test" },
                 SecurityAlgorithms.RsaSha256));
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-            new JwtSecurityTokenHandler().WriteToken(jwt));
+        return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
     private Task<HttpResponseMessage> Request(string method = "tools/list", object? parameters = null) =>

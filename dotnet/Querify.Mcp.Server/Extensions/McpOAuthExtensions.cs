@@ -9,9 +9,6 @@ namespace Querify.Mcp.Server.Extensions;
 
 public static class McpOAuthExtensions
 {
-    public const string Endpoint = "/api/mcp";
-    private const string Metadata = "/.well-known/oauth-protected-resource" + Endpoint;
-
     public static void AddMcpOAuth(this IServiceCollection services, ConfigurationManager configuration)
     {
         var jwt = configuration.GetRequiredSection(JwtAuthenticationOptions.Name).Get<JwtAuthenticationOptions>();
@@ -19,13 +16,12 @@ public static class McpOAuthExtensions
             issuer.Fragment != "" || issuer.UserInfo != "" || issuer.Query != "" ||
             !Uri.TryCreate(jwt.Audience, UriKind.Absolute, out var audience) ||
             !(audience.Scheme == "https" || audience.Scheme == "http" && audience.IsLoopback) ||
-            audience.PathAndQuery != Endpoint || audience.Fragment != "" || audience.UserInfo != "")
+            audience.PathAndQuery != McpEndpoint.BasePath || audience.Fragment != "" || audience.UserInfo != "")
             throw new InvalidOperationException("Configure JwtAuthentication:Authority (HTTPS) and Audience (public MCP URL).");
 
         var enabled = configuration.GetValue<bool>("McpServer:EnableWriteTools");
-        var metadata = new Uri(audience, Metadata).AbsoluteUri;
         var origin = audience.GetLeftPart(UriPartial.Authority);
-        services.AddSingleton(new Resource(issuer.AbsoluteUri, jwt.Audience, origin, enabled));
+        services.AddSingleton(new Resource(issuer.AbsoluteUri, origin, enabled));
 
         services.AddDefaultAuthentication(configuration);
         services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -36,7 +32,21 @@ public static class McpOAuthExtensions
             options.TokenValidationParameters.ValidIssuer = jwt.Authority;
             options.TokenValidationParameters.IgnoreTrailingSlashWhenValidatingAudience = false;
             options.TokenValidationParameters.ClockSkew = TimeSpan.Zero;
-            options.Challenge = $"Bearer resource_metadata=\"{metadata}\", scope=\"knowledge:read planning:read\"";
+            options.Events.OnChallenge = context =>
+            {
+                context.HandleResponse();
+                var endpoint = McpEndpoint.FromRoute(context.Request);
+                if (endpoint == null)
+                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                else if (!endpoint.Matches(context.Request))
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                else
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    context.Response.Headers.WWWAuthenticate = endpoint.Challenge(origin);
+                }
+                return Task.CompletedTask;
+            };
             options.Events.OnTokenValidated = context =>
             {
                 if (string.IsNullOrWhiteSpace(context.Principal?.FindFirst("sub")?.Value))
@@ -50,20 +60,32 @@ public static class McpOAuthExtensions
     public static void MapQuerifyMcp(this WebApplication app)
     {
         var resource = app.Services.GetRequiredService<Resource>();
-        app.MapGet(Metadata, () => Results.Json(new
+        IResult Metadata(HttpRequest request)
         {
-            resource = resource.Audience,
-            authorization_servers = new[] { resource.Issuer },
-            scopes_supported = McpToolAuthorization.SupportedScopes(resource.WriteEnabled),
-            bearer_methods_supported = new[] { "header" }
-        })).AllowAnonymous();
+            var endpoint = McpEndpoint.FromRoute(request);
+            if (endpoint == null || !endpoint.Matches(request, metadata: true))
+                return Results.NotFound();
+
+            // Discovery does not look up a tenant or reflect the request Host.
+            return Results.Json(new
+            {
+                resource = resource.Origin + endpoint.Path,
+                authorization_servers = new[] { resource.Issuer },
+                scopes_supported = McpToolAuthorization.SupportedScopes(resource.WriteEnabled),
+                bearer_methods_supported = new[] { "header" }
+            });
+        }
 
         app.UseAuthentication();
         app.UseAuthorization();
-        app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments(Endpoint), branch =>
+        app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments(McpEndpoint.BasePath), branch =>
             branch.UseMiddleware<McpHttpAccess>(resource.Origin));
-        app.MapMcp(Endpoint).RequireAuthorization();
+        foreach (var path in new[] { McpEndpoint.BasePath, McpEndpoint.WorkspacePattern })
+        {
+            app.MapGet(McpEndpoint.MetadataPrefix + path, Metadata).AllowAnonymous();
+            app.MapMcp(path).RequireAuthorization();
+        }
     }
 
-    private sealed record Resource(string Issuer, string Audience, string Origin, bool WriteEnabled);
+    private sealed record Resource(string Issuer, string Origin, bool WriteEnabled);
 }

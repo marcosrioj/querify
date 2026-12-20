@@ -43,7 +43,7 @@ Transfer ownership before removing an owner or deleting their account. The Porta
 - QnA Public requires exactly one `X-Client-Key`. `ClientKeyResolutionMiddleware` resolves the active tenant through `ITenantClientKeyResolver` before QnA handlers run. Public access uses the same tenant filters plus the public visibility rules.
 - Stripe webhook ingress validates the provider signature. The worker checks saved provider bindings and rejects conflicting tenant metadata.
 - Gmail push ingress checks the Google identity, subscription and mailbox, then revalidates membership for the owner of the stored subscription. Caller-supplied workspace fields cannot change that owner.
-- [MCP](../../integrations/mcp-server.md) authorizes each invocation and dispatches into the same feature implementations used by the APIs. MCP HTTP clients send `X-Tenant-Id` to `/api/mcp` and use a separate API audience.
+- [MCP](../../integrations/mcp-server.md) authorizes each invocation and dispatches into the same feature implementations used by the APIs. MCP clients use `/api/mcp` with `X-Tenant-Id` or `/api/mcp/w/{workspaceId}` with an explicit OAuth audience. Both routes use the same MCP audience and membership checks. Each advertises its own protected resource URI.
 
 ### Database routing
 

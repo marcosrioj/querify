@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.Features;
 using Querify.Common.Infrastructure.Core.Extensions;
+using Querify.Common.Infrastructure.Core.Middleware;
 using Querify.Mcp.Common.Security;
-using Querify.Mcp.Server.Extensions;
 
 namespace Querify.Mcp.Server.Infrastructure;
 
@@ -10,7 +10,14 @@ public sealed class McpHttpAccess(RequestDelegate next, string origin)
     public async Task InvokeAsync(HttpContext http, McpRequestContext access)
     {
         var request = http.Request;
-        if (request.Path != McpOAuthExtensions.Endpoint || request.QueryString.HasValue ||
+        var endpoint = McpEndpoint.FromRoute(request);
+        if (endpoint == null)
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        if (!endpoint.Matches(request) ||
             request.Headers.ContainsKey("Content-Encoding") ||
             request.Headers.TryGetValue("Origin", out var browserOrigin) &&
             !string.Equals(browserOrigin, origin, StringComparison.OrdinalIgnoreCase))
@@ -19,18 +26,22 @@ public sealed class McpHttpAccess(RequestDelegate next, string origin)
             return;
         }
 
-        if (!http.TryGetTenantIdFromHeader(out var tenantId))
+        var headerRequired = !endpoint.WorkspaceId.HasValue;
+        var hasHeader = request.Headers.ContainsKey(TenantResolutionMiddleware.TenantHeaderName);
+        var headerId = Guid.Empty;
+        if ((headerRequired || hasHeader) && (!http.TryGetTenantIdFromHeader(out headerId) ||
+            endpoint.WorkspaceId is Guid selected && selected != headerId))
         {
             http.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
         }
 
+        var tenantId = endpoint.WorkspaceId ?? headerId;
         var scopes = McpToolAuthorization.GrantedScopes(http.User);
         if (!scopes.Overlaps(McpToolAuthorization.SupportedScopes(access.WriteEnabled)))
         {
             http.Response.StatusCode = StatusCodes.Status403Forbidden;
-            http.Response.Headers.WWWAuthenticate = $"Bearer error=\"insufficient_scope\", " +
-                $"resource_metadata=\"{origin}/.well-known/oauth-protected-resource/api/mcp\", scope=\"knowledge:read planning:read\"";
+            http.Response.Headers.WWWAuthenticate = endpoint.Challenge(origin, insufficientScope: true);
             return;
         }
         if (!await access.AuthorizeHttp(tenantId, http.User.FindFirst("sub")?.Value, scopes, http.RequestAborted))

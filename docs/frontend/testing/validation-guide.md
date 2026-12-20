@@ -53,7 +53,8 @@ Use disposable workspaces A and B with distinct members, keys and billing data. 
 - Filter the activity log to changes. Review a multiline edit, open the notes thread, add a reply and verify the original interaction remains visible.
 - Change workspace with an unsaved editor and with a confirmation open. Check that no draft, current selection or cached results leak between users or workspaces.
 - Check the Gmail and OpenAI consent return, invalid callback, workspace copy confirmation and disabled watch actions. Use synthetic accounts. Do not send messages to real recipients.
-- Open `/app/mcp` in each workspace. The service URL and audience stay at `VITE_MCP_URL`. Only the copied `X-Tenant-Id` changes. Confirm the configuration contains no bearer token or database credentials.
+- Open `/app/mcp` in each workspace. In **Generic JSON** or **Custom .NET client**, verify the workspace URL ends in `/w/{workspaceId}` with no header. Switch to the header option and check the base URL plus one `X-Tenant-Id`. The OAuth audience stays at `VITE_MCP_URL` in both modes.
+- Select each client, open its official guide and compare copied settings to the preview. Check scope changes, disabling export with no selection and the return to read scopes on a workspace switch. Confirm the export contains no credentials, old workspace ID or unrequested writes. On mobile and in RTL, code and URLs must remain legible. Complete the [staging login check](../../integrations/mcp-server.md#verify-access).
 
 ### Domain data-flow changes
 
