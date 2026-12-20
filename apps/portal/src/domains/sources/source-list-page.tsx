@@ -584,9 +584,9 @@ export function SourceListPage() {
         <>
           <PageHeader
             title={
-              relationshipActive
+              scopeLabel
                 ? translateText("Sources for this {kind}", {
-                    kind: scopeLabel?.toLowerCase() ?? "record",
+                    kind: translateText(scopeLabel).toLowerCase(),
                   })
                 : "Sources"
             }

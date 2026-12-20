@@ -58,7 +58,7 @@ public sealed class SourcesExecuteSpaceGenerationRunCommandHandler(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await MarkFailedAsync(run.Id, tenantId, userId, ex, cancellationToken);
+            await MarkFailedAsync(run.Id, tenantId, userId, cancellationToken);
             return run.Id;
         }
     }
@@ -267,7 +267,6 @@ public sealed class SourcesExecuteSpaceGenerationRunCommandHandler(
         Guid runId,
         Guid tenantId,
         string userId,
-        Exception exception,
         CancellationToken cancellationToken)
     {
         dbContext.ChangeTracker.Clear();
@@ -275,7 +274,7 @@ public sealed class SourcesExecuteSpaceGenerationRunCommandHandler(
             .SingleAsync(run => run.TenantId == tenantId && run.Id == runId, cancellationToken);
 
         failedRun.Status = SourceGenerationRunStatus.Failed;
-        failedRun.FailureReason = TrimOptional(exception.Message, SourceGenerationRun.MaxFailureReasonLength);
+        failedRun.FailureReason = SourceGenerationRun.FailureCode;
         failedRun.CompletedAtUtc = DateTime.UtcNow;
         failedRun.UpdatedBy = userId;
 

@@ -82,12 +82,14 @@ Operational constraints reflected in the frontend:
 - The switcher uses active memberships from `GET /api/tenant/tenants/get-all`. It checks membership again when switching. A workspace selection is a preference scoped to the account and never grants access.
 - Workspace summaries contain identity, edition, activity and `currentUserRole`. The owner can edit the workspace and edition, read or regenerate its public key, manage members and view billing. Members can read the workspace and its member list. The API enforces these permissions.
 - Both Portal APIs require a workspace by default. Pass the selected ID through `portalRequest({ tenantId })` for QnA, Planning, Integrations, billing, members, client keys and workspace settings. The API checks active membership on every request. Only `X-Tenant-Id` selects the workspace. Keep `tenantId` out of query strings and request bodies.
-- Authenticated users can read and update their profile, list their workspaces and create a workspace without a workspace header. Both Portal APIs also support authenticated `GET /version` without this header.
-- The settings form sends only `name` and `edition` to `POST /api/tenant/tenants/update`. Creating a workspace is a separate `POST /api/tenant/tenants/create` operation that makes the caller its owner.
+- Authenticated users can read and update their profile, list their workspaces and create a workspace without a workspace header. Both Portal APIs accept authenticated `GET /version` without this header. The endpoint returns 404 when the deployment has no `build_info.json`.
+- At `/app/settings/tenant`, accounts with no active workspace start in creation mode. Existing members and owners can choose **Create workspace**. Creation sends only `name` and `edition` to `POST /api/tenant/tenants/create`. The API makes the caller the owner and returns the new ID with HTTP 201. The Portal refreshes memberships and selects the new ID only after verifying access.
+- Workspace names in the Portal accept 2 to 128 characters. Canceling creation restores any unsaved edits to the current workspace.
+- **Save workspace** updates the selected workspace through `POST /api/tenant/tenants/update`. Only owners can submit this form. The body contains `name` and `edition` and the workspace ID stays in `X-Tenant-Id`.
 - The Portal remounts workspace views when the selected workspace or role changes, clearing drafts and pending confirmations. Switching from the sidebar opens the dashboard. Confirmed notification links open the requested resource.
 - SignalR uses `/api/qna/hubs/portal-notifications` on the QnA Portal API with no workspace query parameter.
 - Tenant and QnA pagination uses `SkipCount`, `MaxResultCount`, and `Sorting`. Planning uses a one-based `page` and `pageSize`
-- backend error payloads follow `{ ErrorCode, MessageError, Data }`; the frontend also accepts camelCase fields defensively
+- `ApiErrorException` produces PascalCase fields `{ ErrorCode, MessageError, Data }`. `Data` is null or a JSON-encoded string. The Portal also accepts camelCase fields for compatibility.
 - Portal UI translation is frontend-owned; backend DTOs do not provide translated labels
 - SignalR notifications are UX acceleration only. Domain pages must still load authoritative state
   through normal API queries on page load and refresh.
@@ -101,11 +103,11 @@ API errors shown in toasts, confirmation failures, or page placeholders must go 
 - Under Modules, identify QnA as **Base** with the knowledge-base icon and description. Base is the primary knowledge module, not a generic dashboard group.
 - Keep Planning and Integrations as sibling module parents. Preserve the existing MCP route under Integrations.
 - Build navigation, login module descriptions and quick links from `src/shared/constants/navigation.tsx`. Hide owner-only links for members.
-- The top toolbar is for route context and global utilities: breadcrumbs, command search, language, notifications, and user menu.
+- The top toolbar contains breadcrumbs, command search, notifications and the user menu. The language selector sits in the sidebar footer.
 - Render page location as one toolbar trail: parent navigation links plus the current page title. Page headers register the current title, back target, and hint text instead of rendering a second competing title in the page body.
 - Toolbar breadcrumb labels must truncate on one line using `min-w-0`; do not wrap or force page overflow.
 - In-screen relationship navigation is not a replacement for module navigation. Use it only inside a domain screen for child and relationship management.
-- Breadcrumbs for QnA child records must show the full ownership line (e.g., Space name → Question → Activity). Only the Space detail page itself should show the Space name.
+- Breadcrumbs for QnA child records must show the full ownership line (e.g., Space → Question → Activity). Only the Space detail page itself should show the Space name.
 - The fixed sidebar is a desktop-only pattern. Below the `xl` breakpoint, use the mobile/tablet header and drawer.
 - Keep the JavaScript shell breakpoint in `useIsMobile` aligned with the Tailwind breakpoint used by the sidebar and mobile header. Do not let React render one shell mode while CSS displays another.
 - The Portal must work down to a 320 CSS pixel viewport. Root, shell, and page flex containers must allow shrinking with `min-w-0`.

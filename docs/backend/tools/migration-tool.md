@@ -35,13 +35,15 @@ The tool reads the current route and all primary tenant routes for the selected 
 
 EF Core creates a missing database if the PostgreSQL identity has permission. Existing databases require permissions to apply pending schema changes. Check the target count and exit status. A failure stops the run. Databases updated earlier keep their changes. Correct the failure and rerun the same command to resume from each context’s migration history.
 
-The direct EF CLI remains available for a specific database. For example, to update Tenant with the same design-time configuration, run
+The Migration tool applies `database-update` through EF Core directly. It does not require the separate `dotnet-ef` tool. The following alternative command for a specific Tenant database uses the [EF CLI prerequisite](#generate-an-explicitly-requested-migration).
 
 ```sh
 dotnet ef database update --context TenantDbContext --project dotnet/Querify.Common.EntityFramework.Tenant --startup-project dotnet/Querify.Tools.Migration
 ```
 
 ## Generate an explicitly requested migration
+
+The generator starts `dotnet ef migrations add`. Check `dotnet ef --version` from the repository root. If needed, install a compatible EF Core 10 CLI with `dotnet tool install --global dotnet-ef --version "10.*"` and ensure the tools directory is on your PATH. Restoring the solution alone does not install this executable.
 
 Follow the [behavior change playbook](../../behavior-change-playbook.md). Update model configuration, ownership checks and isolation tests in the responsible project. Generate a migration only for the requested context. For example, the following command targets Planning.
 

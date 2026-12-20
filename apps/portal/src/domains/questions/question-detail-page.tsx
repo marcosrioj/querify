@@ -13,11 +13,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ActivityRelationshipActions } from "@/domains/activity/activity-relationship-actions";
 import { useActivityList } from "@/domains/activity/hooks";
 import {
+  useAnswer,
   useAnswerList,
   useCreateAnswer,
   useDeleteAnswer,
   useUpdateAnswerStatus,
 } from "@/domains/answers/hooks";
+import { answerTextSchema } from "@/domains/answers/schemas";
 import type { AnswerDto } from "@/domains/answers/types";
 import { useActivationVisibilityPrompt } from "@/domains/qna/activation-visibility";
 import { QnaModuleNav } from "@/domains/qna/qna-module-nav";
@@ -46,6 +48,7 @@ import {
   QuestionStatus,
   SourceRole,
   VisibilityScope,
+  displayChannelKind,
   activityKindLabels,
   actorKindLabels,
   answerStatusLabels,
@@ -241,6 +244,10 @@ export function QuestionDetailPage() {
   const [acceptedAnswerSearch, setAcceptedAnswerSearch] = useState("");
   const [newAnswerHeadline, setNewAnswerHeadline] = useState("");
   const [newAnswerBody, setNewAnswerBody] = useState("");
+  const newAnswerText = answerTextSchema.safeParse({
+    headline: newAnswerHeadline.trim(),
+    body: newAnswerBody.trim() || undefined,
+  });
   const [relationshipTab, setRelationshipTab] = useState("answers");
   const [answerCreateOpen, setAnswerCreateOpen] = useState(false);
   const [answerFiltersOpen, setAnswerFiltersOpen] = useState(false);
@@ -293,6 +300,8 @@ export function QuestionDetailPage() {
         : answerAcceptedFilter === "true",
     enabled: Boolean(id),
   });
+  const publicQuestion =
+    questionQuery.data?.visibility === VisibilityScope.Public;
   const acceptedAnswerOptionsQuery = useAnswerList({
     page: 1,
     pageSize: 20,
@@ -300,7 +309,8 @@ export function QuestionDetailPage() {
     searchText: deferredAcceptedAnswerSearch || undefined,
     questionId: id,
     status: AnswerStatus.Active,
-    enabled: Boolean(id),
+    visibility: publicQuestion ? VisibilityScope.Public : undefined,
+    enabled: Boolean(id && questionQuery.data),
   });
   const activityListQuery = useActivityList({
     page: activityListState.page,
@@ -355,15 +365,37 @@ export function QuestionDetailPage() {
   const selectedSourceOption = selectedSource
     ? buildSourceOption(selectedSource)
     : null;
-  const acceptedAnswerOptions = acceptedAnswerOptionsQuery.data?.items ?? [];
+  const acceptedAnswerOptions = acceptedAnswerOptionsQuery.isPlaceholderData
+    ? []
+    : (acceptedAnswerOptionsQuery.data?.items ?? []);
   const acceptedAnswerSelectValue =
     selectedAnswerId || questionQuery.data?.acceptedAnswerId || "";
-  const selectedAcceptedAnswer =
-    acceptedAnswerOptions.find(
-      (answer) => answer.id === acceptedAnswerSelectValue,
-    ) ??
-    questionQuery.data?.acceptedAnswer ??
-    null;
+  const listedAnswer = acceptedAnswerOptions.find(
+    (answer) => answer.id === acceptedAnswerSelectValue,
+  );
+  // Search resets when the picker closes. An eligible result can be outside page one.
+  const selectedAnswerQuery = useAnswer(
+    !listedAnswer &&
+      selectedAnswerId &&
+      !acceptedAnswerOptionsQuery.isPlaceholderData &&
+      (acceptedAnswerOptionsQuery.data?.totalCount ?? 0) >
+        acceptedAnswerOptions.length
+      ? selectedAnswerId
+      : undefined,
+  );
+  const candidate =
+    listedAnswer ??
+    (selectedAnswerQuery.isSuccess ? selectedAnswerQuery.data : undefined);
+  const eligibleAnswer =
+    candidate?.id === selectedAnswerId &&
+    candidate.questionId === id &&
+    candidate.status === AnswerStatus.Active &&
+    (!publicQuestion || candidate.visibility === VisibilityScope.Public)
+      ? candidate
+      : undefined;
+  const selectedAcceptedAnswer = selectedAnswerId
+    ? eligibleAnswer
+    : questionQuery.data?.acceptedAnswer;
   const selectedAcceptedAnswerOption = selectedAcceptedAnswer
     ? buildAnswerOption(selectedAcceptedAnswer)
     : null;
@@ -396,11 +428,18 @@ export function QuestionDetailPage() {
       visibility = resolvedVisibility;
     }
 
-    updateAnswerStatus.mutate({
-      answer,
-      status,
-      visibility,
-    });
+    updateAnswerStatus.mutate(
+      { answer, status, visibility },
+      {
+        onSuccess: () => {
+          if (status === AnswerStatus.Archived) {
+            setSelectedAnswerId((selected) =>
+              selected === answer.id ? "" : selected,
+            );
+          }
+        },
+      },
+    );
   };
 
   const reviewActivity = () => {
@@ -556,7 +595,9 @@ export function QuestionDetailPage() {
                 description:
                   "Records where the question came from for reporting and routing.",
                 value: (
-                  <ChannelKindBadge kind={questionQuery.data.originChannel} />
+                  <ChannelKindBadge
+                    kind={displayChannelKind(questionQuery.data.originChannel)}
+                  />
                 ),
               },
               {
@@ -726,9 +767,13 @@ export function QuestionDetailPage() {
                   onSearchChange={(value) =>
                     startTransition(() => setAcceptedAnswerSearch(value))
                   }
-                  resultCountHint={translateText(
-                    "Only active answers can be selected.",
-                  )}
+                  resultCountHint={
+                    publicQuestion
+                      ? translateText(
+                          "Public questions cannot accept non-public answers.",
+                        )
+                      : translateText("Only active answers can be selected.")
+                  }
                 />
                 {(acceptedAnswerOptionsQuery.data?.totalCount ?? 0) ? null : (
                   <p className="text-sm text-muted-foreground">
@@ -743,7 +788,10 @@ export function QuestionDetailPage() {
                     {(acceptedAnswerOptionsQuery.data?.totalCount ?? 0) ? (
                       <Button
                         disabled={
-                          !selectedAnswerId ||
+                          !eligibleAnswer ||
+                          updateAnswerStatus.isPending ||
+                          deleteAnswer.isPending ||
+                          selectedAnswerQuery.isFetching ||
                           selectedAnswerId ===
                             questionQuery.data.acceptedAnswerId ||
                           updateQuestion.isPending
@@ -1201,17 +1249,17 @@ export function QuestionDetailPage() {
                     className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      const headline = newAnswerHeadline.trim();
-
-                      if (!headline) {
+                      if (
+                        !newAnswerText.success ||
+                        !newAnswerText.data.headline
+                      ) {
                         return;
                       }
 
                       void createAnswer
                         .mutateAsync({
                           questionId: id,
-                          headline,
-                          body: newAnswerBody.trim() || undefined,
+                          ...newAnswerText.data,
                           kind: AnswerKind.Official,
                           status: AnswerStatus.Draft,
                           visibility: VisibilityScope.Internal,
@@ -1285,12 +1333,21 @@ export function QuestionDetailPage() {
                           />
                           <TextPreview text={newAnswerBody} />
                         </div>
+                        {!newAnswerText.success && (
+                          <p role="alert" className="text-sm text-destructive">
+                            {translateText(
+                              newAnswerText.error.issues[0].message,
+                            )}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-end">
                         <Button
                           type="submit"
                           disabled={
-                            !newAnswerHeadline.trim() || createAnswer.isPending
+                            !newAnswerText.success ||
+                            !newAnswerText.data.headline ||
+                            createAnswer.isPending
                           }
                         >
                           <Plus className="size-4" />
@@ -1375,7 +1432,12 @@ export function QuestionDetailPage() {
                           )}
                           confirmLabel={translateText("Delete answer")}
                           isPending={deleteAnswer.isPending}
-                          onConfirm={() => deleteAnswer.mutateAsync(answer.id)}
+                          onConfirm={async () => {
+                            await deleteAnswer.mutateAsync(answer.id);
+                            setSelectedAnswerId((selected) =>
+                              selected === answer.id ? "" : selected,
+                            );
+                          }}
                           trigger={
                             <Button variant="ghost" size="sm">
                               <Trash2 className="size-4" />

@@ -2,9 +2,11 @@ using System.Text.Json;
 using Querify.Common.Infrastructure.Core.Services;
 using Querify.Models.QnA.Dtos.Question;
 using Querify.Models.QnA.Enums;
+using Querify.QnA.Common.Domain.Entities;
 using Querify.QnA.Public.Business.Question.Commands.CreateQuestion;
 using Querify.QnA.Public.Business.Question.Queries.GetQuestion;
 using Querify.QnA.Public.Business.Question.Queries.GetQuestionList;
+using Querify.QnA.Public.Business.Space.Queries.GetSpaceBySlug;
 using Querify.QnA.Public.Test.IntegrationTests.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -13,6 +15,145 @@ namespace Querify.QnA.Public.Test.IntegrationTests.Tests.Question;
 
 public class QuestionQueryTests
 {
+    [Fact]
+    public async Task QuestionPublication_IsIndependentOfSpaceVisibilityAndGlobalQuestionCount()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var tenant = context.TenantId;
+        var published = await TestDataFactory.SeedSpaceAsync(db, tenant);
+        var other = await TestDataFactory.SeedSpaceAsync(db, tenant, visibility: VisibilityScope.Internal);
+        var first = await TestDataFactory.SeedQuestionAsync(db, tenant, published.Id);
+        await TestDataFactory.SeedQuestionAsync(db, tenant, published.Id, "Draft",
+            status: QuestionStatus.Draft, visibility: VisibilityScope.Internal);
+        var second = await TestDataFactory.SeedQuestionAsync(db, tenant, other.Id, "Published separately");
+
+        var space = await new SpacesGetSpaceBySlugQueryHandler(db, context.SessionService)
+            .Handle(new SpacesGetSpaceBySlugQuery { Slug = published.Slug }, default);
+        Assert.Equal(2, space.QuestionCount);
+
+        var handler = new QuestionsGetQuestionListQueryHandler(db, context.SessionService);
+        var request = new QuestionsGetQuestionListQuery
+        {
+            Request = new QuestionGetAllRequestDto
+            {
+                SpaceId = published.Id, MaxResultCount = 20, Status = QuestionStatus.Draft,
+                Visibility = VisibilityScope.Internal, SourceId = Guid.NewGuid(), TagId = Guid.NewGuid(),
+                AcceptedAnswerId = Guid.NewGuid()
+            }
+        };
+        Assert.Equal(first.Id, Assert.Single((await handler.Handle(request, default)).Items).Id);
+        request.Request.SpaceId = other.Id;
+        Assert.Equal(second.Id, Assert.Single((await handler.Handle(request, default)).Items).Id);
+    }
+
+    [Fact]
+    public async Task PublicHistory_OnlyReturnsVisibleEventsWithoutActorOrAuditDetails()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var tenant = context.TenantId;
+        var space = await TestDataFactory.SeedSpaceAsync(db, tenant);
+        var question = await TestDataFactory.SeedQuestionAsync(db, tenant, space.Id);
+        var visible = await TestDataFactory.SeedAnswerAsync(db, tenant, question.Id, "Published");
+        await TestDataFactory.SeedAnswerAsync(db, tenant, question.Id, "Internal", visibility: VisibilityScope.Internal);
+        await TestDataFactory.SeedAnswerAsync(db, tenant, question.Id, "Draft",
+            status: AnswerStatus.Draft, visibility: VisibilityScope.Internal);
+        db.Activities.Add(new Activity
+        {
+            TenantId = tenant, QuestionId = question.Id, AnswerId = visible.Id, Kind = ActivityKind.AnswerUpdated,
+            ActorKind = ActorKind.Customer, ActorLabel = "Private name", UserPrint = "Private identity",
+            Ip = "192.0.2.72", UserAgent = "Private agent", Notes = "Private note",
+            MetadataJson = """{"before":"Private draft"}""", OccurredAtUtc = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var handler = new QuestionsGetQuestionQueryHandler(db, context.SessionService);
+        var result = await handler.Handle(new QuestionsGetQuestionQuery
+        {
+            Id = question.Id,
+            Request = new QuestionGetRequestDto { IncludeActivity = true, IncludeAnswers = false }
+        }, default);
+
+        Assert.Equal(3, result.Activity.Count);
+        Assert.Contains(result.Activity, item => item.Kind == ActivityKind.AnswerUpdated &&
+            item.AnswerId == visible.Id && item.AnswerHeadline == "Published");
+        Assert.All(result.Activity, item =>
+        {
+            Assert.True(item.AnswerId == null || item.AnswerId == visible.Id);
+            Assert.Null(item.ActorLabel);
+            Assert.Empty(item.UserPrint);
+            Assert.Empty(item.Ip);
+            Assert.Empty(item.UserAgent);
+            Assert.Null(item.MetadataJson);
+            Assert.Null(item.Notes);
+        });
+        Assert.Equal(5, await db.Activities.CountAsync());
+        Assert.Contains("Private draft", (await db.Activities.SingleAsync(a => a.Kind == ActivityKind.AnswerUpdated)).MetadataJson);
+    }
+
+    [Theory]
+    [InlineData("https://example.org/guide", "https://example.org/guide")]
+    [InlineData("https://Private@example.org/guide", "")]
+    [InlineData("file:///Private", "")]
+    public async Task PublicSources_UseSameCitationFieldsAndIncludeFlagForQuestionsAndAnswers(
+        string locator, string expectedLocator)
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var tenant = context.TenantId;
+        var space = await TestDataFactory.SeedSpaceAsync(db, tenant);
+        var question = await TestDataFactory.SeedQuestionAsync(db, tenant, space.Id);
+        var answer = await TestDataFactory.SeedAnswerAsync(db, tenant, question.Id, accept: true);
+        foreach (var status in Enum.GetValues<SourceUploadStatus>())
+        {
+            var source = new Source
+            {
+                TenantId = tenant, Language = "en-US", Label = "Reference", UploadStatus = status,
+                StorageKey = status == SourceUploadStatus.None ? null : $"Private key {status}",
+                Locator = status == SourceUploadStatus.None ? locator : "Private file",
+                Checksum = "Private checksum", MetadataJson = """{"name":"Private"}""",
+                ContextNote = "Private context", ExternalId = "Private ID"
+            };
+            db.Sources.Add(source);
+            db.QuestionSourceLinks.Add(new QuestionSourceLink
+            {
+                TenantId = tenant, SourceId = source.Id, QuestionId = question.Id, Role = SourceRole.Reference, Order = (int)status
+            });
+            db.AnswerSourceLinks.Add(new AnswerSourceLink
+            {
+                TenantId = tenant, SourceId = source.Id, AnswerId = answer.Id, Role = SourceRole.Reference, Order = (int)status
+            });
+        }
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var handler = new QuestionsGetQuestionQueryHandler(db, context.SessionService);
+        var request = new QuestionsGetQuestionQuery { Id = question.Id, Request = new QuestionGetRequestDto() };
+        var detail = await handler.Handle(request, default);
+
+        Assert.Empty(detail.Activity);
+        Assert.Equal(2, detail.Sources.Count);
+        Assert.Equal(2, Assert.Single(detail.Answers).Sources.Count);
+        Assert.DoesNotContain("Private", JsonSerializer.Serialize(detail));
+        Assert.All(detail.Sources.Select(link => link.Source).Concat(detail.Answers[0].Sources.Select(link => link.Source)),
+            source =>
+            {
+                Assert.NotNull(source);
+                Assert.Equal("Reference", source.Label);
+                Assert.Equal(source.UploadStatus == SourceUploadStatus.None ? expectedLocator : "", source.Locator);
+                Assert.Null(source.StorageKey);
+                Assert.Null(source.MetadataJson);
+                Assert.Empty(source.Checksum);
+            });
+
+        request.Request.IncludeSources = false;
+        var withoutSources = await handler.Handle(request, default);
+        Assert.Empty(withoutSources.Sources);
+        Assert.Empty(Assert.Single(withoutSources.Answers).Sources);
+        Assert.Empty(withoutSources.AcceptedAnswer!.Sources);
+    }
+
     [Fact]
     public async Task CreateQuestion_AppendsCreatedActivityWithPublicUserPrint()
     {

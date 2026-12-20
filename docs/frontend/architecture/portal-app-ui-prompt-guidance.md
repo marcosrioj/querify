@@ -42,7 +42,7 @@ If a shared primitive already matches the use case, do not replace it with ad ho
 - Label the QnA module **Base** and pair it with the knowledge-base icon so its role as the primary knowledge foundation is visible without hiding the QnA implementation boundary.
 - Planning and Integrations are sibling module parents. Keep their feature routes nested beneath the module parent so active state and breadcrumbs preserve module context.
 - Use the current workspace role to show billing, membership actions and public keys only to owners. All members can see who belongs to their workspace.
-- The top toolbar is for the unified page trail, command search, language, notifications, and the user menu.
+- Keep the unified page trail, command search, notifications and the user menu in the top toolbar. Place the language selector in the sidebar footer.
 - The unified page trail combines parent breadcrumbs, the current page title, optional back navigation, and compact title hints. Do not render a second page title in the content header.
 - QnA child breadcrumbs must follow the owning lineage with the generic parent label, for example Space -> Question -> question title, Space -> Question -> Answer -> Activity, or Answer -> Follow-up question navigation. Only the Space detail page itself should show the Space name.
 - Breadcrumb/title text must truncate inside the toolbar instead of wrapping or widening the shell.
@@ -108,11 +108,32 @@ Relationship sections manage children and related records without leaving the or
 - A short hint is acceptable when it explains scope or consequence.
 - Use `ChildListPagination` for local child lists with more than five items, with page sizes 5, 10, and 20.
 - Question, Answer, and Activity do not have top-level list pages. Keep those lists inside their owning relationship tabs: Space -> Questions and Activity, Question -> Answers and Activity, Answer -> Follow-up questions and Activity.
-- Fetch relationship lists with scoped backend pagination and filters. Do not fetch broad child collections into detail DTOs for local filtering or local pagination.
+- Use parent-scoped backend pagination and filtering for relationship queries such as Questions, Answers and Activity. When the detail API already embeds a collection, page those items locally. For example, Source detail receives the linked Spaces, Questions and Answers together. Avoid adding large collections to detail responses for new lists.
 - Put relationship filters behind a compact filter icon button by default. Do not show parent filters that are already implied by the relationship context.
-- Do not retrofit this child-list pagination rule onto top-level list pages.
+- Top-level lists normally use their own pagination controls. Planning Activity reuses `ChildListPagination` for server-paged history. It starts with 25 rows in the full view and 5 rows inside a record. The control offers 5, 10 and 20 plus the current size.
 
 ## Form standards
+
+### Field limits
+
+Validate form values against the QnA entity limits before saving. The Portal keeps shorter editorial limits for some fields. All limits below count characters.
+
+| Field | Portal maximum | Domain maximum |
+|---|---|---|
+| Space name | 200 | 200 |
+| Space slug | 64 | 160 |
+| Space summary | 1,000 | 2,000 |
+| Space and Source language | 16 | 50 |
+| Source locator | 1,000 | 1,000 |
+| Source media type | 100 | 100 |
+| Source metadata JSON | 4,000 | 8,000 |
+| Question title and summary | 1,000 and 500 | 1,000 and 500 |
+| Answer headline and body | 250 and 6,000 | 250 and 6,000 |
+| Answer author label | 120 | 200 |
+
+The inline Question and Answer forms share the title, summary, headline and body maxima with their dedicated forms. Inline creation accepts a nonblank title or headline. Dedicated forms require at least three characters.
+
+### Form behavior
 
 - break large forms into named sections
 - prefer tooltip-based contextual help over large paragraphs under every heading
@@ -161,7 +182,7 @@ Relationship sections manage children and related records without leaving the or
 - Question detail should manage answers, optional accepted answer, parent-answer navigation, sources, tags, and activity in context.
 - Space detail should manage questions, tags, sources, and activity in context.
 - Answer detail should manage optional source evidence, follow-up questions, and answer activity in context.
-- Optional accepted answer selection should use the searchable select pattern and show only eligible answers.
+- Use a searchable select for the optional accepted answer. Request active answers belonging to the current Question. For public Questions, also filter the options to public Answers. Recheck selections outside the first page after search resets. Clear an unsaved choice when that answer is archived or deleted.
 
 ### Progress guidance
 

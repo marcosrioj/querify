@@ -38,6 +38,7 @@ export type AiStatus = {
   ready: boolean;
   problem?: string;
   chatGpt: SavedModel & {
+    linked: boolean;
     email?: string;
     signIn: string;
     signInError?: string;

@@ -162,7 +162,8 @@ export function SpaceFormPage({ mode }: { mode: "create" | "edit" }) {
       label: "Name and slug",
       description: "Give the space a clear name and stable slug.",
       complete:
-        hasSetupText(setupValues.name, 2) && hasSetupText(setupValues.slug, 2),
+        hasSetupText(setupValues.name, 2) &&
+        spaceFormSchema.shape.slug.safeParse(setupValues.slug).success,
     },
     {
       id: "language",

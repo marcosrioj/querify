@@ -206,11 +206,16 @@ Quick-reference reading order per task type. These refine the workflow choices a
 ## Documentation update rules
 
 - Use the smallest correct owning document first.
-- If the change is backend-only, update backend docs only.
-- If the change is frontend-only, update frontend docs only.
+- For a change inside one layer, start with its guide. Follow the visible effects into other guides, including integration setup and business instructions, even if all the code changes are in one layer.
 - If the change crosses both, update both sides and keep links between them explicit.
 - If the change introduces a new stable cross-cutting workflow, extend this guide and the docs index instead of restoring a separate agent taxonomy.
 - Do not copy content from another document into the one you are editing. Reference the owning document instead. The content ownership table in [`docs/README.md`](README.md) defines where each content type lives.
+
+### Verification
+
+Follow the [contributor instructions](../AGENTS.md) for every change. Run `node devops/local/verify-docs.mjs` from the repository root. It checks local inline links and Markdown heading anchors, reachability from the documentation index and the names and values of the numeric enums shared by the Portal and .NET. Run `npm run locales:check` in `apps/portal` to check the catalogs and direct literal translation calls.
+
+These checks cannot verify the meaning of a guide. Compare actual request and response shapes, defaults, permissions, affected clients, failure paths and test assertions. Mark proposed features and local-only instructions clearly. Verify changes to the relevant runtime without contacting live providers or modifying shared databases unless that work is requested.
 
 ## Done when
 

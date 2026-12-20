@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import {
   ChannelKind,
+  displayChannelKind,
   QuestionStatus,
   VisibilityScope,
   backendEnumSelectOptions,
@@ -113,7 +114,7 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
       contextNote: questionQuery.data.contextNote ?? "",
       status: questionQuery.data.status,
       visibility: questionQuery.data.visibility,
-      originChannel: questionQuery.data.originChannel,
+      originChannel: displayChannelKind(questionQuery.data.originChannel),
       sort: questionQuery.data.sort,
       parentAnswerId: questionQuery.data.parentAnswerId ?? undefined,
     });
@@ -197,9 +198,9 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
       ? `/app/questions/${id}`
       : preselectedParentAnswerId
         ? `/app/answers/${preselectedParentAnswerId}`
-      : selectedSpaceId
-        ? `/app/spaces/${selectedSpaceId}`
-        : "/app/spaces";
+        : selectedSpaceId
+          ? `/app/spaces/${selectedSpaceId}`
+          : "/app/spaces";
   const pageTitle =
     mode === "create"
       ? "New question"
@@ -381,7 +382,9 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
                       contextNote: createBody.contextNote,
                       status: createBody.status,
                       visibility: createBody.visibility,
-                      originChannel: createBody.originChannel,
+                      originChannel:
+                        questionQuery.data?.originChannel ??
+                        createBody.originChannel,
                       sort: createBody.sort,
                       acceptedAnswerId:
                         questionQuery.data?.acceptedAnswerId || undefined,
@@ -475,6 +478,7 @@ export function QuestionFormPage({ mode }: { mode: "create" | "edit" }) {
                     <SelectField
                       control={form.control}
                       name="originChannel"
+                      disabled={mode === "edit"}
                       label="Origin channel"
                       description="Records where the question came from for reporting and routing."
                       options={channelKindOptions}

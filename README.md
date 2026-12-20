@@ -82,3 +82,4 @@ npm run dev
 - Trace export requires `OpenTelemetry__Otlp__Endpoint` or the Compose override `OTEL_EXPORTER_OTLP_ENDPOINT`. New traces use 10% sampling.
 - Each user sets up [Gmail](docs/integrations/gmail-openai.md#connect-gmail) in **Integrations → Gmail** for the selected workspace. The Portal generates a unique push URL for that user and workspace. See the [step-by-step guide in Brazilian Portuguese](docs/business/gmail.md).
 - See the [documentation index](docs/README.md), [execution guide](docs/execution-guide.md), [backend tests](docs/backend/testing/integration-testing-strategy.md) and [Portal validation](docs/frontend/testing/validation-guide.md) before contributing.
+- Follow [AGENTS.md](AGENTS.md) when making changes. Run `node devops/local/verify-docs.mjs` to check local documentation links, index coverage and shared enum values. Compare changed behavior with its guides and tests as well.

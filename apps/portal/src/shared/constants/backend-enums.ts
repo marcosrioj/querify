@@ -79,7 +79,12 @@ export enum ChannelKind {
   Api = 11,
   HelpCenter = 16,
   Import = 21,
-  Other = 26,
+  Other = 99,
+}
+
+// Older Portal submissions used 26. Keep the stored value on updates.
+export function displayChannelKind(kind: ChannelKind | 26): ChannelKind {
+  return kind === 26 ? ChannelKind.Other : kind;
 }
 
 export enum AnswerKind {

@@ -11,7 +11,7 @@ This document records where QnA entity state and entity-related business rules l
 - `Querify.QnA.Common.Domain.BusinessRules.Answers` owns answer status validation/transitions, visibility constraints, archive/activate semantics, and answer-source link creation rules.
 - `Querify.QnA.Common.Domain.BusinessRules.Questions` owns question status validation, visibility constraints, accepted-answer rules, and question tag/source link creation rules.
 - Recursive QnA navigation is modeled with `Question.ParentAnswerId` and `Answer.FollowUpQuestions`. Persistence tenant-integrity rules validate tenant ownership and prevent question-answer loops because the loop check needs persisted relationship lookup.
-- `Querify.QnA.Common.Domain.BusinessRules.Sources` owns source checksum rules, public source constraints, and public reference compatibility rules.
+- `Querify.QnA.Common.Domain.BusinessRules.Sources` owns source checksums, allowed upload content and file names, storage keys, and eligibility for signed downloads.
 - `Querify.QnA.Common.Domain.BusinessRules.Spaces` owns space visibility constraints, question/answer acceptance gates, tag/source link creation rules, and slug generation rules. Slug uniqueness checks stay outside the domain when they query `QnADbContext`.
 - `dotnet/Querify.QnA.Common.Persistence.QnADb` owns EF Core infrastructure only: `QnADbContext`, model configurations, tenant-integrity rules, migrations, and service registration.
 
@@ -39,12 +39,20 @@ Activity helpers and signal calculations are domain rules because they operate o
 
 Persistence decides how those attached entities are saved through normal EF change tracking.
 
+## Source links and public citations
+
+A source has no independent `Visibility`. Linking it to an active public question or answer makes its citation public through that record. Review the label and external URL before linking, including any query parameters. Only external references (`UploadStatus.None` and no storage key) and verified uploads qualify. A citation grants no file access. Download URLs require the authenticated Portal flow and a verified storage key.
+
+Public projections keep link identity, role and order, source and tenant IDs, label, language, media type, upload status and last update. Only external HTTP(S) locators without embedded credentials can populate `Locator`. Uploaded file locations, storage keys, size, checksums, context notes, external IDs, metadata and usage counts stay private. Shared DTO fields for those values retain their empty defaults.
+
+For Portal question and answer links, repeating the same source, role and order on the same record returns the existing active link ID. Re-adding a removed link restores its original ID. `SourceLinkStore` disables only `SoftDelete` for this lookup and preserves the workspace filter. Test both cases against persistence when changing these commands.
+
 ## Business Rule Audit Checklist
 
 Use this checklist when reviewing whether behavior belongs under `BusinessRules`:
 
-- Status and visibility invariants for `Space`, `Question`, `Answer`, and `Source` belong in the matching `BusinessRules.<Feature>` folder.
-- Cross-entity entity rules such as accepted-answer eligibility, public reference compatibility, recursive follow-up compatibility, and idempotent tag/source link creation belong in domain rules when they operate only on already-loaded entities. Loop detection for follow-up questions stays in persistence tenant-integrity rules because it must inspect the saved parent chain.
+- Status and visibility invariants for `Space`, `Question` and `Answer` belong in the matching `BusinessRules.<Feature>` folder. Source processing uses `UploadStatus`.
+- Cross-entity rules such as accepted-answer eligibility, recursive follow-up compatibility and tag/source link creation belong in domain rules when they operate only on already-loaded entities. Loop detection for follow-up questions stays in persistence tenant-integrity rules because it must inspect the saved parent chain.
 - Activity snapshot/context metadata and signal conversion belong in `BusinessRules.Activities` because the values are tied to QnA entity state and activity semantics.
 - DTO projection, filtering, sorting, and response-specific read shaping stay in query handlers.
 - EF uniqueness checks, tenant-integrity checks, model configuration, migrations, and `QnADbContext` queries stay in persistence or command orchestration, not in domain rules.

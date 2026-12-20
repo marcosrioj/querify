@@ -550,9 +550,9 @@ export function SourceDetailPage() {
                             </Badge>
                           ) : null}
                         </div>
-                        {run.failureReason ? (
+                        {run.status === SourceGenerationRunStatus.Failed ? (
                           <p className="break-words text-sm text-destructive">
-                            {run.failureReason}
+                            {translateText("Space generation failed.")}
                           </p>
                         ) : null}
                       </div>
@@ -570,7 +570,7 @@ export function SourceDetailPage() {
               ) : (
                 <EmptyState
                   title="No generation runs yet"
-                  description="Start generation to create a draft internal Space from this source."
+                  description="Generate an internal draft from this source."
                 />
               )}
             </CardContent>

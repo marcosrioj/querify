@@ -27,8 +27,8 @@ If those documents do not describe the behavior you are changing, inspect the cl
 - Planning owns personal tasks, events and history. Keep credentials and provider notifications in Integrations.
 - Tenant owns users, memberships and database routes. Keep the selected `Tenant.Id` across modules. Verify active membership before resolving user-scoped records in Planning or Integrations.
 - [MCP tools](integrations/mcp-server.md) reuse the application's module services and enforce the caller's OAuth permissions. [Provider connections](integrations/gmail-openai.md) belong to one user and workspace.
-- Repository artifacts must be written in English even when the prompt, chat, or review request is in another language. This includes code identifiers, comments, tests, seed data labels, documentation, Markdown, `en-US` UI copy keys, and handoff notes. The only expected exceptions are non-`en-US` locale values and external quoted/source material that must stay in its original language.
-- Command handlers return simple values only. Complex DTOs belong to queries.
+- Use English for identifiers, comments, tests, seed labels, technical documentation and `en-US` UI keys. Write business and user guides in `docs/business/` in Brazilian Portuguese. Translate other catalogs into their own languages and preserve quoted source material.
+- Command handlers return simple values. Keep the documented [upload intent exception](backend/architecture/solution-cqrs-write-rules.md) for the presigned upload flow.
 - Portal UI copy is frontend-owned. Backend DTOs should not return translated labels.
 - Portal translation updates must be complete in the same frontend change. Do not add English fallback values to non-`en-US` locale files, and do not leave stale keys for UI copy that was removed or renamed.
 - Portal guidance must treat `Active` lifecycle status as availability for use, reuse, public exposure when visible, and automation. Do not interpret Active Space, Question, or Answer records as unresolved demand or required next actions.
@@ -97,18 +97,16 @@ Use these dimensions for module behavior:
 | Source artifact identity | `Locator`, `StorageKey`, and `MediaType` on `Source` | Which artifact is linked and where it can be resolved. |
 | Source relationship role | `SourceRole` | Why a source is attached: origin, context, evidence, or reference. |
 | Actor type | `ActorKind` | Who or what caused an activity event. |
-| Event journal | `ActivityKind` | Question status events, answer status events, feedback signals, and vote signals. This is not current state. |
-| Search rendering | `SearchMarkupMode` | How search-facing markup behaves for a space. |
+| Event journal | `ActivityKind` | Creation, edits and lifecycle events for questions and answers, plus feedback and votes. |
 
 Common consolidation rules:
 
 - A space status enum should not be duplicated by kind/mode enums plus publication timestamps.
 - A question type enum should not duplicate origin channel, lifecycle status, or the parent space mode.
 - Duplicate question detection is not persisted as QnA question state. Intake processes such as imports or QnA-owned creation flows may use vector search to resolve an existing question before creating a new canonical question.
-- Source locator and media fields should describe the artifact. A source role should describe why it is linked. Visibility should describe whether the source is internal-only, authenticated external, or public.
+- A source has no independent visibility field. The linked question or answer determines whether a citation can be public. Keep private file locations and operational metadata out of public responses. See the [QnA domain boundary](backend/architecture/qna-domain-boundary.md).
 - For QnA uploads, restrict storage access to the owning tenant and source. The worker verifies file contents before promotion.
-- An activity kind should describe a supported status event or public signal, not a field that can be edited directly.
-- Generic edits, accepted-answer selection, reports, and creation shortcuts should rely on entity state, relationship state, or audit fields instead of broad activity values.
+- Use `QuestionCreated`, `QuestionUpdated`, `AnswerCreated` and `AnswerUpdated` for the corresponding changes. Use the lifecycle kind for a status transition. Derive current state and accepted-answer selection from the entities and relationships. Keep journal details private.
 - Recursive QnA navigation belongs to the canonical answer-to-question relationship. Use `Question.ParentAnswerId` and `Answer.FollowUpQuestions`; do not model follow-up prompts as activity state, channel workflow, or duplicated answer metadata. Prevent recursive loops when assigning a parent answer.
 - A visibility value should not imply moderation, approval, citation permission, or indexing beyond audience exposure.
 - Capability booleans are acceptable only when they represent an independent switch, such as whether a space accepts questions or answers.
@@ -136,6 +134,7 @@ Process:
 3. Every enum member must declare an explicit numeric value. Do not use `0`, and do not rely on implicit enum numbering; `default(<Enum>)` must remain an invalid persisted/API value.
 4. Use the Querify enum allocation sequence in declaration order: `1, 6, 11, 16, 21`, continuing by `+5` for every additional member. When a matching Portal enum exists in `apps/portal/src/shared/constants/backend-enums.ts`, update it in the same change.
 5. If an existing persisted/API enum needs a value inserted between stable values, use an unused number inside the existing five-value gap only when the current numeric contract must be preserved. Renumber the whole enum only when the user explicitly accepts a data reset, data migration, or contract break.
+   The established `ChannelKind.Other` value is 99. The Portal recognizes legacy 26 for display. New questions use 99 for Other. Editing a question preserves its original channel.
 6. Update the owning entity with the smallest persisted shape that can execute the behavior.
 7. Add an XML summary to every persisted property and navigation in the entity file. The summary must explain how the behavior uses the property, including when a timestamp or actor differs from `BaseEntity`/`AuditableEntity` state.
 8. Before adding a persisted property, check whether `BaseEntity` or `AuditableEntity` already provides the needed state: `Id`, `CreatedDate`, `CreatedBy`, `UpdatedDate`, `UpdatedBy`, `DeletedDate`, `DeletedBy`, or `IsDeleted`.
@@ -144,7 +143,7 @@ Process:
 11. Preserve existing behavior semantics by moving callers to the canonical field.
 12. Keep entities state-only.
 13. Keep `required` semantics explicit. Do not set silent defaults to make construction easier.
-14. For `Source`, keep artifact identity, audience exposure, and relationship context separate: locator, storage, and media fields identify the material, `Visibility` controls who can see it, and `SourceRole` explains why it is attached.
+14. For `Source`, locator, storage and media fields identify the material. `SourceRole` explains why it is attached. Keep visibility on the publishing record.
 15. Do not create placeholder module entities. If a needed owning entity is still missing and the stage does not explicitly introduce it, leave a handoff note instead.
 16. For QnA, put reusable entity-related rules under `Querify.QnA.Common.Domain.BusinessRules`; these rules must not depend on `QnADbContext`, EF queries, service registration, or HTTP controllers.
 17. When a new or changed entity implements `IMustHaveTenant` and references another tenant-owned entity, update the owning `DbContext` to enforce tenant integrity before save.
@@ -221,7 +220,7 @@ Process:
 5. Keep module write-side request DTOs flat and explicit.
 6. Keep link DTOs under the owning feature folder, such as `Dtos/Question`, `Dtos/Answer`, or `Dtos/Space`.
 7. Do not add one module's DTO fields to another module's contracts unless the field describes a reusable asset owned by that target module.
-8. Source DTOs should not expose duplicate citation permission fields. Use `Visibility` for audience exposure and link-level `SourceRole` for relationship meaning.
+8. Use a restricted projection for public citations. Verify the parent record, upload status and requested includes before returning a source link.
 
 Do not create catch-all DTO files.
 
@@ -278,11 +277,11 @@ Rules:
   It must not own EF queries, broker publish/consume behavior, storage operations,
   retry/finalization rules, or domain decisions.
 - Command handlers orchestrate validation, loading, state mutation, persistence, and side effects.
-- Query handlers load and shape read DTOs.
+- Query handlers load and shape read DTOs. In Planning, recurring task and event reads can also materialize occurrences and queue their reminders.
 - Domain decisions and pure business rules live under the owning common domain
   `BusinessRules/<Feature>` folder. Do not keep domain behavior in worker or API
   `Services`; move it to the common domain rules and call it from commands/queries.
-- Write endpoints return simple write results.
+- Write endpoints normally return simple results. Preserve the upload-intent DTO and the HTTP contracts listed in the CQRS write rules.
 - GET endpoints return read DTOs.
 - Action route segments use lowercase kebab-case.
 - Portal workspace operations use only the session resolved from `X-Tenant-Id`. Mark account operations with `[AccountScoped]` and review their endpoint allowlist.
@@ -319,7 +318,7 @@ For the QnA operating model, seed examples demonstrate:
 - questions and answers with active lifecycle, optional accepted-answer metadata, and reuse-ready metadata
 - optional follow-up question links from active answers, including examples that demonstrate recursive Question -> Answer -> Question navigation without cycles
 - source links that explain origin, context, evidence, and reusable references
-- source records with artifact identity, visibility, valid metadata JSON, and verification metadata
+- source records with artifact identity, valid metadata JSON and verification metadata
 - moderated contribution and accepted-answer behavior when it belongs to QnA
 - answer activation and archival behavior where it is part of QnA lifecycle
 
@@ -403,7 +402,7 @@ Process:
 18. When changing dashboard activation criteria, update dashboard setup progress from real workspace data, ensure no setup-progress or completion surface renders after progress reaches 100%, and update [`frontend/architecture/portal-getting-started-guidance.md`](frontend/architecture/portal-getting-started-guidance.md).
 19. Keep top-level list pages usable from 320 CSS pixels through tablet and desktop. Below `xl`, list records should use stacked card rows and the shell should use the header/drawer instead of the fixed sidebar.
 20. Prevent horizontal page overflow at the root, shell, page, card, filter, table, dialog, sheet, popover, pagination, and action levels. Use `min-w-0`, viewport constraints, and word breaking for long URLs, ids, checksums, user agents, and generated tokens.
-21. For Source screens, keep UI controls, filters, badges, metrics, and setup-progress steps aligned to canonical fields such as `visibility`, verification state, usage counts, and relationship role. If `MetadataJson` is editable, validate JSON before submit and provide a formatting affordance.
+21. For Source screens, align controls, filters, badges and progress with the file or URL, language, verification state, usage counts and relationship role. Validate editable `MetadataJson` before submission and provide a formatting action.
 22. Verify loading, empty, error, pending, success, and destructive-action states.
 23. Verify light and dark mode whenever the change touches layout, colors, cards, tables, forms, actions, or badges.
 24. For lifecycle-driven guidance, keep Draft as the review state, Active as the usable/reusable state, and Archived as removed from active use. Do not route users to create answers, attach sources, or choose accepted answers solely because a Question is Active.
@@ -525,7 +524,8 @@ Localization validation should also confirm:
 
 Documentation validation should also confirm:
 
-- new or changed repository documentation is written in English even when the task discussion happened in another language
+- technical documentation is in English and business and user guides in `docs/business/` are in Brazilian Portuguese
+- `node devops/local/verify-docs.mjs` passes from the repository root
 - documentation names only current fields, enum values, routes, and behaviors
 - exact searches for deleted names return no documentation or locale hits outside historical migrations
 - temporary migration notes are removed once the schema change lands

@@ -1,6 +1,6 @@
 # Querify Documentation
 
-This folder is the canonical knowledge base for the repository. The root [`../README.md`](../README.md) is the short bootstrap summary. Every other repository-owned `.md` file belongs under `docs/`.
+This folder is the canonical knowledge base for the repository. The root [README](../README.md) summarizes setup. [AGENTS.md](../AGENTS.md) describes the checks for contributors and coding agents.
 
 ---
 
@@ -20,6 +20,8 @@ Documents for understanding what the product does, why each module exists, and w
 - [`business/value_proposition/value_proposition.md`](business/value_proposition/value_proposition.md) — module split (Tenant, QnA, Planning, Integrations), value proposition, ownership rules, cross-module handoff model, and business flows.
 - [Gmail setup for users](business/gmail.md) — connect your mailbox in the selected workspace and verify incoming notifications.
 - [Reading formatted content](business/leitura-de-conteudo.md) — preview descriptions and answers, inspect structured data and copy the original text.
+- [AI strategy](business/value_proposition/ai_product_modules_strategy.md) covers current mail classification and proposed QnA features.
+- [Pricing study](business/value_proposition/pricing_strategy.md) records commercial proposals. Tenant owns the plans and entitlements used at runtime.
 
 > Business and user guides are written in Brazilian Portuguese (pt-BR).
 
@@ -96,7 +98,7 @@ Technical reference for how `apps/portal` is organized, what it consumes from th
 
 ## Documentation rules
 
-- Only the root repository `README.md` may live outside `docs/`.
+- Keep repository Markdown under `docs/` except for the root `README.md` and `AGENTS.md`.
 - Update the most specific owning document when behavior changes; do not create new files for behavior that belongs in an existing document.
 - Use `backend/` and `frontend/` as the primary top-level categories. Root-level docs should exist only for cross-cutting repository guides.
 - Keep `business/` documents in pt-BR; they describe domain intent for the business team, not technical implementation.

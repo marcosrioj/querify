@@ -217,6 +217,8 @@ export function OpenAi() {
           {(["platform", "chatgpt"] as const).map((provider) => {
             const chat = provider === "chatgpt";
             const connection = chat ? status.chatGpt : status.platform;
+            const canDisconnect =
+              connection.connected || (chat && status.chatGpt.linked);
             const available = !chat || status.chatGptAvailable;
             const label = aiLabels[provider];
             return (
@@ -249,7 +251,7 @@ export function OpenAi() {
                   ) : (
                     <PlatformKey />
                   )}
-                  {connection.connected && (
+                  {canDisconnect && (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                         <code>
@@ -264,7 +266,7 @@ export function OpenAi() {
                           label={label}
                         />
                       </div>
-                      {available && (
+                      {connection.connected && available && (
                         <ModelSettings
                           key={[
                             connection.model,

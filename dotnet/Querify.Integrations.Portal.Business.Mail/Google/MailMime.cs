@@ -181,6 +181,16 @@ internal static partial class MailMime
             ?.Headers?.FirstOrDefault(header => header.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
             ?.Value;
 
+    // A provider draft may contain a whole conversation. Reply headers and HTML can
+    // conceal quote boundaries, so only plain standalone text is eligible for history.
+    public static string? StandaloneDraftText(GoogleMail.Part? payload)
+    {
+        if (Find(payload, "In-Reply-To") != null || Find(payload, "References") != null)
+            return null;
+        var plain = First(payload, "text/plain", 0);
+        return plain == null ? null : Bound(plain, MailRules.MaxBody);
+    }
+
     // Prefer the first inline text/plain part. Fall back to visible text from HTML.
     public static string Text(GoogleMail.Part? payload, int limit)
     {

@@ -24,10 +24,10 @@ Preferred command return types:
 - `string`
 - `void` / `IRequest`
 
-Command handlers may return only those same simple values.
-Complex response types belong to query handlers only.
+Default to these simple values for commands and handlers. The only complex write result is `SourceUploadIntentResponseDto` from QnA `upload-intent`. The browser needs its short-lived signed URL for the immediate PUT. Keep the exception scoped to this command, handler and action.
+Keep other complex responses in query handlers.
 
-Do not return:
+For other commands, avoid the following returns.
 
 - DTOs
 - lists
@@ -57,7 +57,7 @@ return id;
 
 For `POST`, `PUT`, and `PATCH` endpoints:
 
-- return a simple value that represents the write outcome
+- return a simple write outcome unless a [specific HTTP contract](#existing-http-contracts) applies
 - do not return a read DTO built from a follow-up query
 
 Read DTOs belong to `GET` endpoints and query handlers.
@@ -71,8 +71,10 @@ For `GET` endpoints and query handlers:
 - avoid `Include(...)` unless a measured, documented exception proves it is cheaper
 - apply filters and sorting before `CountAsync`, `Skip`, and `Take`
 - page parent rows before loading expensive child collections
-- honor include flags by not loading omitted data
+- honor the include flags supported by each endpoint and skip omitted collections (see [question reads](dotnet-backend-overview.md#question-reads))
 - add or update indexes and migrations when introducing new filters, sorts, or high-cardinality relationship lookups
+
+Planning has a limited read-side exception. `ScheduleWindow.Ensure` can persist missing occurrences and queue reminders. Preserve [the recurrence window and explicit date filters](dotnet-backend-overview.md#planning-and-integrations) when editing those queries.
 
 ## Rule 4: write services stay thin
 
@@ -92,7 +94,7 @@ Do not weaken production code by making dependencies optional just to satisfy te
 
 ## Rule 6: async request commands return correlation ids
 
-When a command starts asynchronous work:
+For new commands that start asynchronous work, follow these defaults.
 
 - return a `Guid` correlation id
 - publish the event with the required metadata
@@ -159,10 +161,23 @@ Extend module entity models only for concrete behavior owned by that module; do 
 
 ## HTTP mapping guidance
 
+Use these defaults for new actions. Preserve existing HTTP contracts when refactoring.
+
 - `POST create` -> `201` with the created `Guid`
 - `PUT update` -> `200` with the updated `Guid` or a meaningful `bool`
 - async request command -> `202` with a correlation `Guid`
 - when a write endpoint uses an explicit action segment, the route segment should be lowercase kebab-case, for example `add-tenant-member` instead of `AddTenantMember`
+
+### Existing HTTP contracts
+
+| Action | Success | Meaning |
+|---|---|---|
+| QnA `POST source/upload-intent` | 200 with `SourceUploadIntentResponseDto` | Pending source and temporary upload credentials for direct upload. |
+| QnA `POST source/{id}/upload-complete` | 200 with source ID | Completion recorded and verification event published. The event has its own `EventId`. Check the source status for the outcome. |
+| QnA `POST source/{sourceId}/generate-space` | 202 with run ID and `Location` | The Portal service executes the run inline before responding. Read the run for status and the created space ID. |
+| QnA answer activation and archival | 202 with answer ID | The handler saves the status before responding. |
+| Tenant Portal `POST tenant-users/add-tenant-member` | 200 with membership ID | A duplicate invitation returns 400. Member deletion returns 204 and attempting to remove the owner returns 400. |
+| Tenant Public Stripe webhook | 200 with an empty body | Acknowledge both a newly stored event and a duplicate. The command's boolean stays internal. |
 
 ## Review checklist
 
@@ -170,8 +185,8 @@ Use the full checklist in [`repository-rules.md`](repository-rules.md) → **Req
 
 ## Anti-patterns
 
-- command handler returning `*Dto`
-- command handler implementing `IRequestHandler<TCommand, TComplex>`
+- command handler returning `*Dto` outside the scoped upload-intent exception
+- command handler implementing `IRequestHandler<TCommand, TComplex>` outside that exception
 - command returning `List<T>`
 - controller returning `CreatedAtAction(..., dto)` for a write flow that only needs an id
 - services querying the database after the command only to return a richer payload

@@ -52,7 +52,7 @@ export function SourceGenerateSpaceDialog({
           <DialogTitle>{translateText("Generate Q&A space")}</DialogTitle>
           <DialogDescription>
             {translateText(
-              "Create a draft internal Space from {source}. Generated questions and answers stay in review.",
+              "Create an internal draft from {source}. Review it before publishing.",
               { source: sourceLabel },
             )}
           </DialogDescription>
@@ -70,29 +70,27 @@ export function SourceGenerateSpaceDialog({
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {translateText(
-                    "Querify derives the Space setup and graph size from the Source before starting the run.",
+                    "Drafts use source metadata and its location. Querify does not read the file or web page.",
                   )}
                 </p>
                 <ul className="grid gap-1.5 text-sm text-muted-foreground sm:grid-cols-2">
                   <li>
                     {translateText(
-                      "Space name, slug, and language are identified automatically.",
+                      "The name, slug and language are set automatically.",
                     )}
                   </li>
                   <li>
                     {translateText(
-                      "Draft/Internal review state is enforced until activation for public exposure.",
+                      "Drafts stay internal until you publish them.",
                     )}
                   </li>
                   <li>
                     {translateText(
-                      "Questions, answers, follow-up depth, and answer count are planned automatically.",
+                      "Querify sets the number of questions and answers.",
                     )}
                   </li>
                   <li>
-                    {translateText(
-                      "Source links use Evidence and every answer must cite the Source.",
-                    )}
+                    {translateText("Answers cite the source as evidence.")}
                   </li>
                 </ul>
               </div>
@@ -105,26 +103,24 @@ export function SourceGenerateSpaceDialog({
             </h3>
             <div className="grid gap-4">
               <LabeledTextarea
-                label="Extraction goal"
-                hint="Use this to tell the agent which audience, product area, or support workflow to prioritize."
+                label="Draft goal"
+                hint="This goal is included in the draft."
                 value={extractionGoal}
                 onChange={setExtractionGoal}
-                placeholder="Audience, product area, or support workflow to prioritize"
+                placeholder="Audience or support topic"
               />
               <LabeledTextarea
-                label="Content hint"
-                hint="Use this to point the agent to a section, range, or topic inside long source material."
+                label="Review note"
+                hint="Add a note to help reviewers check the source."
                 value={contentHint}
                 onChange={setContentHint}
-                placeholder="Section, range, or topic inside a long source"
+                placeholder="Section or topic to check"
               />
             </div>
           </section>
 
           <div className="rounded-md border border-border bg-muted/20 p-3 text-sm text-muted-foreground">
-            {translateText(
-              "Generated Space content starts as Draft/Internal by default. The request returns a run id; completion status appears on this Source page.",
-            )}
+            {translateText("Check the run status on this source page.")}
           </div>
         </div>
 

@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 export const sourceFormSchema = z.object({
-  locator: z.string().min(3, "Locator is required."),
+  locator: z
+    .string()
+    .min(3, "Locator is required.")
+    .max(1000, "Use up to 1000 characters."),
   label: z.string().max(200, "Keep the label concise.").optional(),
   contextNote: z
     .string()
@@ -15,7 +18,7 @@ export const sourceFormSchema = z.object({
     .string()
     .min(2, "Language is required.")
     .max(16, "Keep the language code concise."),
-  mediaType: z.string().max(120, "Keep the media type concise.").optional(),
+  mediaType: z.string().max(100, "Use up to 100 characters.").optional(),
   checksum: z
     .string()
     .max(128, "Keep the checksum within the backend limit.")

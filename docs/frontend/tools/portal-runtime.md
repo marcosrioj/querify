@@ -130,7 +130,7 @@ exports.onExecutePostLogin = async (event, api) => {
 6. Go to **Actions** > **Flows** > **Login**.
 7. Drag the Action into the **Post Login** flow and apply the flow changes.
 
-Keep the custom-claim namespace aligned with the deployment. The backend accepts namespaced claims ending in `/name`, `/email` and `/email_verified`. The Portal frontend also reads `https://querify.net/name` and `https://querify.net/email` from access tokens.
+Keep the custom-claim namespace aligned with the deployment. The backend accepts namespaced claims ending in `/name`, `/email` and `/email_verified`. The Portal SPA reads the standard `sub`, `name` and `email` fields from the Auth0 SDK's `getUser()` result. It sends the access token to the APIs for server-side claim processing.
 
 Do not assume the Swagger UI client id used by backend APIs is also valid for the Portal app. The Portal needs its own SPA client configuration unless the same Auth0 application was explicitly set up for both use cases.
 

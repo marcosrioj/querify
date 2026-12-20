@@ -36,7 +36,7 @@ Native and containerized defaults use different database addresses and key direc
 | 0 | Exit |
 | 1 | Initialize essential data, add Planning and QnA samples and seed billing scenarios |
 | 2 | Initialize essential data and migrate all four contexts |
-| 3 | Initialize essential data and generate a large QnA performance dataset |
+| 3 | Initialize essential data and generate a large QnA performance dataset. If it already exists, confirming the prompt deletes and replaces the performance rows. |
 | 4 | Clear all four contexts, then run the Planning, QnA and billing sample seed |
 | 5 | Remove the performance dataset |
 | 6 | Clear Tenant data, including users, memberships, billing and routes |
@@ -45,6 +45,6 @@ Native and containerized defaults use different database addresses and key direc
 | 9 | Clear Planning data |
 | 10 | Clear Integrations data |
 
-Invalid selections exit without running a seed. Options 4 through 10 delete data. Each reset targets only its own tables. An external foreign key can prevent a reset. Cleaning one context can leave records in the other schemas without their owner or route. Use only disposable datasets.
+Invalid selections exit without running a seed. Options 4 through 10 delete data. Option 3 also deletes existing performance data if you approve the replacement. Declining leaves those rows intact after essential setup. Each reset targets only its own tables. An external foreign key can prevent a reset. Cleaning one context can leave records in the other schemas without their owner or route. Use only disposable datasets.
 
 The sample seed covers an active subscription, a trial, failed payment, cancellation, and webhook troubleshooting. Inspect background processing with the [worker guide](../architecture/querify-tenant-worker.md). For performance tests, configure row counts and command timeout through `Seed__BigData__*` before selecting option 3.

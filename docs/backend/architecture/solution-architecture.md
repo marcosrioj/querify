@@ -41,7 +41,7 @@ Hosts compose dependencies, authentication, middleware, endpoints and feature re
 
 Controllers handle transport mapping. Services own feature telemetry and dispatch. MediatR handlers orchestrate validation, persistence and event publication. Pure entity rules belong to the owning domain. See [QnA domain ownership](qna-domain-boundary.md) and [CQRS contracts](solution-cqrs-write-rules.md).
 
-Use the shared `ApiErrorException` for user-correctable request failures. The API error middleware returns `{ errorCode, messageError, data }`. Keep messages stable and update Portal localization when changing them.
+Use the shared `ApiErrorException` for user-correctable request failures. `ApiErrorHandlingMiddleware` writes `{ ErrorCode, MessageError, Data }` with PascalCase keys. `Data` is null or a string containing serialized JSON. Keep messages stable and update Portal localization when changing them.
 
 ## Persistence and isolation
 

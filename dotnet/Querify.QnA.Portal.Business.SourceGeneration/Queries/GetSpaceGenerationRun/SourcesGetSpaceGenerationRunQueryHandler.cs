@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.QnA.Dtos.SourceGeneration;
+using Querify.Models.QnA.Enums;
+using Querify.QnA.Common.Domain.Entities;
 using Querify.QnA.Common.Persistence.QnADb.DbContext;
 
 namespace Querify.QnA.Portal.Business.SourceGeneration.Queries.GetSpaceGenerationRun;
@@ -26,7 +28,7 @@ public sealed class SourcesGetSpaceGenerationRunQueryHandler(
                 SourceId = run.SourceId,
                 CreatedSpaceId = run.CreatedSpaceId,
                 Status = run.Status,
-                FailureReason = run.FailureReason,
+                FailureReason = run.Status == SourceGenerationRunStatus.Failed ? SourceGenerationRun.FailureCode : null,
                 Warning = run.Warning,
                 SpaceName = run.SpaceName,
                 SpaceSlug = run.SpaceSlug,

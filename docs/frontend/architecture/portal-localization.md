@@ -74,13 +74,13 @@ Language can be changed from:
 
 - the login page header selector
 - profile settings
-- the toolbar language selector beside notifications
+- the language selector in the sidebar footer
 
 Those entry points do not all persist the same way:
 
 - the login page selector updates only the frontend-owned stored language
-- the toolbar selector updates the local language immediately and also writes the preference to the authenticated user profile
-- profile settings update the authenticated user profile directly
+- the sidebar footer selector updates the local language immediately and also writes the preference to the authenticated user profile
+- profile settings update the authenticated user profile directly. The Portal copies a profile language to this device. Clearing the profile field leaves that local preference in place, so the browser language applies only when no local preference exists
 
 ## Translation ownership
 
@@ -98,8 +98,7 @@ Portal translations are frontend-owned:
 ## API error localization
 
 Backend APIs return request-time failures through `ApiErrorException`, serialized as
-`{ ErrorCode, MessageError, Data }`. The Portal treats `MessageError` as a canonical English
-message key, not as final UI copy.
+PascalCase `{ ErrorCode, MessageError, Data }`. The optional data is null or a JSON-encoded string. The Portal uses `MessageError` to look up a localized message.
 
 All API errors shown in popups, toasts, mutation errors, or page error states must use
 `toErrorMessage(...)` from `src/platform/api/api-error.ts`. That path:
@@ -128,11 +127,11 @@ When adding new Portal UI copy:
 5. route the UI copy through the Portal translation helpers
 6. avoid moving translated presentation strings into backend DTOs
 
-Run the catalog validator after any locale edit:
+Run the catalog validator after changing UI copy or a locale.
 
 ```bash
 cd apps/portal
 npm run locales:check
 ```
 
-`apps/portal/scripts/validate-locales.mjs` validates all 20 catalogs against `en-US.json`, rejects missing or extra keys, requires string values, and verifies placeholder parity. Run lint and build after it; catalog parity does not prove that a translation is semantically correct.
+`apps/portal/scripts/validate-locales.mjs` validates all 20 catalogs against `en-US.json`, rejects missing or extra keys, requires string values, and verifies placeholder parity. It checks string literals passed directly to `t()` and `translateText()` against English keys and placeholder patterns, and flags long phrases left in English across all locales. Review dynamic messages and strings passed through arbitrary component properties separately. Check the meaning in context, then run lint and build.

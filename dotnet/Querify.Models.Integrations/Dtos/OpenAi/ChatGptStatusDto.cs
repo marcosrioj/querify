@@ -9,5 +9,6 @@ public sealed record ChatGptStatusDto(
     string? Effort,
     string SignIn,
     string? SignInError,
-    DateTimeOffset? RenewByUtc
+    DateTimeOffset? RenewByUtc,
+    bool Linked = false
 );

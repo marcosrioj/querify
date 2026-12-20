@@ -10,7 +10,7 @@ This guide maps each entry point to the identity it accepts and the records it m
 | `Querify.Tenant.Portal.Api` | Authenticated user profile, workspace membership, billing, Planning and Integrations, including Google client settings and sign-in. |
 | `Querify.Tenant.Public.Api` | Verifies Stripe webhook signatures before storing billing events. Authenticates Gmail notifications via Google Pub/Sub. |
 | `Querify.QnA.Portal.Api` | Authenticated workspace operations on knowledge, source uploads, generation and activity. Hosts the user notification hub. |
-| `Querify.QnA.Public.Api` | Public client key for published QnA, search, feedback and votes. |
+| `Querify.QnA.Public.Api` | Client key for published QnA, question submission, feedback and votes. Use `SearchText` on the question list for title and summary matches. |
 | `Querify.Mcp.Server` | OAuth subject, audience, scopes and workspace membership. |
 | `Querify.Tenant.Worker.Api` | Billing inbox and Planning email outbox owners on persisted queue entries. |
 | `Querify.QnA.Worker.Api` | Tenant-scoped source verification and pending upload expiry. |
@@ -28,7 +28,7 @@ An owner adds a member with a name and email address. If no account exists, the 
 | Action | Required access |
 |---|---|
 | Read or update `/api/user/user-profile`, list active memberships with `GET /api/tenant/tenants/get-all` or create a workspace | Signed-in account, no workspace header required |
-| Call `GET /version` on either Portal host | Signed-in account, no workspace header required |
+| Call `GET /version` on either Portal host | Signed-in account, no workspace header required. A build without `build_info.json` (common locally) returns 404 after authentication. |
 | Select a workspace, use its QnA resources or list its members | Active membership |
 | Read or update Planning or Integrations records | Active membership and the record's user identity |
 | Rename the workspace, change edition, manage members, view or rotate the client key, or read billing | Workspace owner |
@@ -36,7 +36,7 @@ An owner adds a member with a name and email address. If no account exists, the 
 
 Send `{ name, edition }` to `POST /api/tenant/tenants/create` to become the owner of a new workspace (201 with its ID). Use `POST /api/tenant/tenants/update` to update the selected workspace (200 with a boolean). Both requests and member invitations reject a body containing `tenantId` with 400.
 
-Transfer ownership before removing an owner or deleting their account. The Portal derives the role from the selected workspace's `currentUserRole`. The API checks the membership in the control plane on each request.
+Transfer ownership before removing an owner or deleting their account. The Portal derives the role from the selected workspace's `currentUserRole`. The API checks the membership in the control plane on each request. Inviting a new member returns 200 with the membership ID. Inviting an existing member or attempting to remove an owner returns 400.
 
 ### Public and provider requests
 
@@ -59,11 +59,24 @@ EF applies the named `Workspace` filter to tenant-owned rows in QnA and Planning
 
 QnA stores spaces, questions, accepted answers, follow-up links, tags, sources, generation runs, signals and activity. The [domain boundary](qna-domain-boundary.md) describes reusable rules and persistence checks. The authenticated source flow issues an upload intent and presigned object URL. Completion publishes a RabbitMQ message. The [QnA worker](querify-tenant-worker.md#qna-worker) verifies content and reports status. The Portal opens one authenticated connection to `/api/qna/hubs/portal-notifications` for the user's authorized workspaces. Switching the selected workspace does not change the connection URL.
 
+#### Question reads
+
+The two hosts share the list DTO at `GET /api/qna/question`. Both return summaries with pagination and sorting. Neither expands list items via `IncludeAnswers`, `IncludeTags`, `IncludeSources` or `IncludeActivity`. Use `GET /api/qna/question/{id}` for detail.
+
+| Host | List filters | Detail |
+|---|---|---|
+| Public | `SpaceId`, `SpaceSlug`, `ParentAnswerId` (takes precedence over `HasParentAnswer`) and `SearchText` on title or summary. Portal-only filters have no effect. | `IncludeAnswers`, `IncludeTags` and `IncludeSources` default to true. Disabling sources hides both question and answer citations, including those on the accepted answer. `IncludeActivity` defaults to false. |
+| Portal | Also accepts `SourceId`, `TagId`, `AcceptedAnswerId`, `Status` and `Visibility`. Text search also matches context notes and space slugs. | Returns the question, accepted answer when present, tags and question sources. Use the dedicated answer and activity queries for the full collections. |
+
+The client key scopes all public reads to one tenant. Space endpoints return active public spaces. Their `QuestionCount` counts **all undeleted questions** in the space, including internal questions and drafts. Use the filtered question list total for the number of matching public questions. Publication is independent of the parent space. An active public question can appear with its space ID and slug even if the space itself is internal. Restrict the question's own visibility to withdraw it. Public answers and follow-ups must also be active and public.
+
+Public history includes creation, update and activation events and feedback or vote events for currently public records. It includes actor categories and current public titles. It omits actor identifiers, labels, IP addresses, user agents, notes and audit snapshots. Required private string fields stay empty in the shared DTO. [Citation rules](qna-domain-boundary.md#source-links-and-public-citations) also apply to nested answer sources.
+
 ### Planning and Integrations
 
 The Tenant Portal host composes both modules on port 5002. Authenticated operations require the selected `X-Tenant-Id` and live membership. Only Tenant Public on port 5004 serves the [Gmail notification endpoint](../../integrations/gmail-openai.md#enable-incoming-mail). [MCP](../../integrations/mcp-server.md) shares the same feature services.
 
-Planning uses a tenant-routed `PlanningDbContext`. Its `planning` schema defaults to the same physical database as QnA, with its own migration history. The session supplies the tenant and user. Both are part of the query filters, relationship checks and keys. Task lists and calendar records remain private, including when another member has access to the workspace. Each mutation and its activity commit together. The HTTP routes are under `/api/planning`.
+Planning uses a tenant-routed `PlanningDbContext`. Its `planning` schema defaults to the same physical database as QnA, with its own migration history. The session supplies the tenant and user. Both are part of the query filters, relationship checks and keys. Task lists and calendar records remain private, including when another member has access to the workspace. User changes to tasks and events commit with their activity. Creating a task list adds no entry to the Planning activity feed. The HTTP routes are under `/api/planning`.
 
 | Route | Actions |
 |---|---|
@@ -76,7 +89,9 @@ Planning uses a tenant-routed `PlanningDbContext`. Its `planning` schema default
 
 Task deadlines are independent of scheduled dates. The dashboard uses the earlier date. Timed events store UTC instants and the original zone. All-day events have an exclusive end date. A recurrence has independent occurrence IDs and a shared series ID. Updating one occurrence leaves the rest unchanged. A stale revision returns 409.
 
-A series retains the original rule, template and first two occurrences when available. A date query fills the requested window and keeps the next task available for day completion. The default task window starts on the supplied local day and spans 62 days. Clients can request other windows with `from` and an exclusive `to`. Calendar reads take `from`, `days` and `zone`. Both accept up to 366 days. An indexed occurrence date keeps repeated reads stable, including when an occurrence has moved or been deleted. Projection uses its own context and generates no user activity.
+A series retains the original rule, template and first two occurrences when available. `ScheduleWindow.Ensure` materializes missing occurrences on demand, including the next task needed for day completion. With no explicit range, the task window starts on `today` (UTC date by default) and spans 62 days. `from` changes that start and `to` sets an exclusive end. Calendar reads take `from`, `days` and `zone`. Both support windows of up to 366 days.
+
+Only explicit task date bounds filter returned records by `DueDate` (`from` inclusive, `to` exclusive). Without them, overdue, undated and previously materialized later tasks can appear. This is a read-side write exception. A separate context persists generated occurrences and the process can enqueue email reminders in the control plane. It creates no user activity. The indexed occurrence date prevents duplicate generation, including after moving or deleting an occurrence.
 
 Use `events?withReminders=true` for open events with explicit reminders and `activity?changesOnly=true` for edits and deletions. The Portal shows popups while the workspace is open. The [Tenant worker](querify-tenant-worker.md#planning-reminders) can deliver scheduled email reminders. Local Compose uses `PLANNING_EMAIL_REMINDERS_ENABLED=true` to opt in.
 

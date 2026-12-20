@@ -1,11 +1,11 @@
 # Como conectar o Gmail ao Querify
 
-Escolha o espaço de trabalho e abra **Integrações → Gmail**. Cada pessoa salva suas próprias configurações em cada espaço. Você pode ler e enviar e-mails com a conexão do Gmail. As notificações de novas mensagens e a classificação por IA são opcionais.
+Escolha o espaço de trabalho e abra **Integrações → Gmail**. Cada pessoa salva suas próprias configurações em cada espaço. O Portal configura a conexão. Para ler e enviar mensagens, use um cliente MCP autorizado no mesmo espaço. A entrega de avisos do Gmail ao servidor e a classificação por IA são opcionais.
 
 | Quero… | Etapas |
 |---|---|
 | Conectar minha caixa de e-mail | 1 e 2 |
-| Receber notificações de novas mensagens no Querify | 1 a 4 |
+| Avisar o servidor do Querify quando chegar uma mensagem | 1 a 4 |
 | Criar tarefas e eventos com base nas mensagens | 1 a 5 |
 
 ## 1. Crie seu cliente do Google
@@ -25,11 +25,13 @@ Escolha o espaço de trabalho e abra **Integrações → Gmail**. Cada pessoa sa
 3. Clique em **Entrar · Google** e escolha a conta. Autorize a leitura (`gmail.readonly`) e o envio (`gmail.send`). Para gerenciar rascunhos e marcadores ou mover mensagens para a lixeira, autorize também `gmail.modify`.
 4. Termine na mesma aba e no mesmo espaço em até dez minutos. Confira o status **Conectado** e o endereço de e-mail.
 
-Se você só precisa de acesso à caixa de e-mail, a configuração termina aqui.
+Se você só precisa de acesso à caixa de e-mail, a configuração do Gmail termina aqui. No [cliente MCP](../integrations/mcp-server.md), a leitura exige a permissão `mail:read`. Para enviar, o cliente precisa de `mail:send` e o administrador deve habilitar as ferramentas de escrita no servidor MCP (`McpServer__EnableWriteTools=true`).
 
 **Já usava o Gmail no Querify?** O ID anterior pode aparecer preenchido. Se o cliente for seu, informe a chave correspondente e salve para retomar a conexão. Se ele pertencia à instalação, crie seu próprio cliente, substitua o ID e entre de novo. Para receber notificações, confira os dois endereços no Pub/Sub, salve a assinatura no Querify e teste a entrega.
 
 ## 3. Obtenha sua URL de notificações
+
+O Gmail usa essas notificações para avisar o servidor de que a caixa mudou. Elas não geram alertas pessoais no Portal. Com a classificação desligada, o Querify apenas atualiza o ponto até onde acompanhou as mudanças da caixa.
 
 Peça ao responsável pela instalação a URL base HTTPS da **API pública do Tenant**. Use um domínio acessível pela internet com certificado válido. Endereços IP e `localhost` não são aceitos nesse campo. No Querify, informe essa base em **URL da API pública** e salve. Deixe o campo da chave secreta em branco para manter a que já está salva com o mesmo ID de cliente.
 
@@ -62,7 +64,7 @@ O [monitoramento do Gmail expira](https://developers.google.com/workspace/gmail/
 
 ## 5. Ative a classificação se quiser
 
-Em **Integrações → OpenAI**, conecte e ative um provedor no mesmo espaço. Volte ao Gmail, habilite **Classificar e-mails recebidos** e salve. A classificação compartilha partes das novas mensagens elegíveis com a OpenAI e pode gerar cobranças. As mensagens recebidas e processadas com a opção desligada não são reclassificadas.
+Em **Integrações → OpenAI**, conecte e ative um provedor no mesmo espaço. Se usar o ChatGPT local, peça ao administrador para conferir a [configuração nas duas APIs](../integrations/gmail-openai.md#first-installation) antes de continuar. Volte ao Gmail, habilite **Classificar e-mails recebidos** e salve. A classificação compartilha partes das novas mensagens elegíveis com a OpenAI e pode gerar cobranças. As mensagens recebidas e processadas com a opção desligada não são reclassificadas. Se a classificação falhar, confira a mensagem no Gmail. O Querify não repete a tentativa automaticamente.
 
 ## Como resolver problemas
 

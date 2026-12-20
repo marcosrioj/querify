@@ -99,14 +99,15 @@ public partial class RepositoryArchitectureComplianceTests
             RegexOptions.Multiline | RegexOptions.Compiled);
 
     private static readonly Regex ControllerMethodRegex =
-        new(@"(?<attrs>(?:\s*\[[^\]]+\]\s*)+)\s*public\s+(?:async\s+)?Task<IActionResult>\s+\w+\s*\(",
+        new(@"(?<attrs>(?:\s*\[[^\]]+\]\s*)+)\s*public\s+(?:async\s+)?Task<(?<result>\w+)>\s+(?<name>\w+)\s*\(",
             RegexOptions.Multiline | RegexOptions.Compiled);
 
-    private static readonly Regex ProducesResponseTypeRegex =
-        new(@"ProducesResponseType\s*\(", RegexOptions.Compiled);
+    private static readonly Regex WriteAttributeRegex =
+        new(@"\[\s*Http(?:Post|Put|Patch)\b", RegexOptions.Compiled);
 
-    private static readonly Regex ProducesResponseTypeWithTypeRegex =
-        new(@"ProducesResponseType\s*\(\s*typeof\s*\(\s*(?<type>[^\)]+)\s*\)",
+    private static readonly Regex WriteResponseRegex =
+        new(@"ProducesResponseType\s*(?:<(?<type>[^>]+)>\s*\(|\(\s*(?:typeof\s*\(\s*(?<type>[^)]+)\s*\)\s*,)?)" +
+            @"\s*(?:StatusCodes\.Status)?(?<status>\d{3})\w*\s*\)",
             RegexOptions.Compiled);
 
     private static readonly Regex CommandResponseWrapperRegex =
@@ -239,39 +240,50 @@ public partial class RepositoryArchitectureComplianceTests
             }
 
             var source = File.ReadAllText(filePath);
-            var methodMatches = ControllerMethodRegex.Matches(source);
+            var methodMatches = ControllerMethodRegex.Matches(source)
+                .Where(method => WriteAttributeRegex.IsMatch(method.Groups["attrs"].Value))
+                .ToList();
+            if (methodMatches.Count != WriteAttributeRegex.Matches(source).Count)
+                failures.Add($"{ToRelativePath(filePath)}: unrecognized write action signature or attribute.");
 
-            foreach (Match methodMatch in methodMatches)
+            foreach (var methodMatch in methodMatches)
             {
                 var attributes = methodMatch.Groups["attrs"].Value;
-                if (!IsWriteEndpoint(attributes))
-                {
-                    continue;
-                }
-
-                var responseMatches = ProducesResponseTypeRegex.Matches(attributes);
-                if (responseMatches.Count == 0)
-                {
-                    failures.Add(
-                        $"{ToRelativePath(filePath)}: write endpoint is missing [ProducesResponseType] declaration.");
-                    continue;
-                }
-
-                var typedResponseMatches = ProducesResponseTypeWithTypeRegex.Matches(attributes);
-                if (typedResponseMatches.Count == 0)
+                var action = methodMatch.Groups["name"].Value;
+                var result = methodMatch.Groups["result"].Value;
+                var responseMatches = WriteResponseRegex.Matches(attributes);
+                if (responseMatches.Count != Regex.Count(attributes, @"\bProducesResponseType\b"))
+                    failures.Add($"{ToRelativePath(filePath)}: {action} has unrecognized response metadata.");
+                if (!responseMatches.Any(response => response.Groups["status"].Value.StartsWith('2')))
                 {
                     failures.Add(
-                        $"{ToRelativePath(filePath)}: write endpoint response must declare typeof(Guid|bool|string).");
+                        $"{ToRelativePath(filePath)}: {action} is missing a successful [ProducesResponseType] declaration.");
                     continue;
                 }
 
-                foreach (Match responseMatch in typedResponseMatches)
+                foreach (Match responseMatch in responseMatches)
                 {
                     var normalizedType = NormalizeType(responseMatch.Groups["type"].Value);
-                    if (AllowedSimpleTypes.Contains(normalizedType))
+                    var status = responseMatch.Groups["status"].Value;
+                    if (!status.StartsWith('2'))
                     {
+                        if (normalizedType.Length != 0 && !AllowedSimpleTypes.Contains(normalizedType))
+                            failures.Add($"{ToRelativePath(filePath)}: {action} declares an unsupported type for {status}.");
                         continue;
                     }
+
+                    if (action == "ReceiveStripeWebhook" && ToRelativePath(filePath) ==
+                        "dotnet/Querify.Tenant.Public.Business.Billing/Controllers/BillingWebhookController.cs")
+                    {
+                        if (normalizedType.Length != 0 || status != "200" || result != "IActionResult")
+                            failures.Add($"{ToRelativePath(filePath)}: Stripe requires an empty 200 response.");
+                        continue;
+                    }
+
+                    if (AllowedSimpleTypes.Contains(normalizedType) &&
+                        (result == "IActionResult" || result == normalizedType ||
+                         result == "JsonResult" && normalizedType == "string"))
+                        continue;
 
                     if (IsAllowedWriteEndpointResponseException(filePath, attributes, normalizedType))
                     {
@@ -279,7 +291,7 @@ public partial class RepositoryArchitectureComplianceTests
                     }
 
                     failures.Add(
-                        $"{ToRelativePath(filePath)}: write endpoint response type '{responseMatch.Groups["type"].Value.Trim()}' is not allowed.");
+                        $"{ToRelativePath(filePath)}: {action} cannot declare '{normalizedType}' for Task<{result}>.");
                 }
             }
         }
@@ -646,13 +658,6 @@ public partial class RepositoryArchitectureComplianceTests
 
         var projectName = relativePath[..firstSeparatorIndex];
         return ScopedProjectPrefixes.Any(projectName.StartsWith);
-    }
-
-    private static bool IsWriteEndpoint(string attributes)
-    {
-        return attributes.Contains("[HttpPost", StringComparison.Ordinal) ||
-               attributes.Contains("[HttpPut", StringComparison.Ordinal) ||
-               attributes.Contains("[HttpPatch", StringComparison.Ordinal);
     }
 
     private static bool IsAllowedCommandResponseException(string filePath, string normalizedType)

@@ -87,7 +87,8 @@ internal sealed class ChatGptAccount(
             var connected = profile?.Connected(now) == true;
             return new ChatGptStatusDto(connected, connected && profile!.PlanEnabled,
                 connected ? profile!.Email : null, profile?.Model, profile?.Effort,
-                pending ? "pending" : "idle", null, connected ? profile!.RefreshExpiresUtc : null);
+                pending ? "pending" : "idle", null, connected ? profile!.RefreshExpiresUtc : null,
+                Linked: profile != null);
         }
         catch (ApiErrorException error) when (error.Message == "integration_storage_unavailable")
         {

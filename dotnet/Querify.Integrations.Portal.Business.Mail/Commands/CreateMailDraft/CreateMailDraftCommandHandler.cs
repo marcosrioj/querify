@@ -58,7 +58,7 @@ internal sealed class CreateMailDraftCommandHandler(
             draft.Cc,
             draft.Bcc,
             subject!,
-            draft.Body,
+            MailHistory.DraftBody(draft.Body) ?? "",
             draft.Attachments
         );
         if (request.ReplyToMessageId != null)

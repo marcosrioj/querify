@@ -50,7 +50,8 @@ internal sealed class UpdateMailDraftCommandHandler(
             ["Cc"] = MailHistory.Recipients(draft.Cc),
             ["Bcc"] = MailHistory.Recipients(draft.Bcc),
             ["Subject"] = subject.Length == 0 ? null : subject,
-            ["Body"] = draft.Body.Length == 0 ? null : draft.Body,
+            // The caller may have echoed a reply read from Gmail, including its quoted text.
+            ["Body"] = before["Body"] == null ? null : MailHistory.DraftBody(draft.Body),
             ["Attachments"] = MailHistory.Files(draft.Attachments),
         };
         var fields = new List<FieldChange> { new("Gmail draft", null, id) };

@@ -15,6 +15,7 @@ public class SourceGenerationRun : BaseEntity, IMustHaveTenant
     public const int MaxExtractionGoalLength = 2000;
     public const int MaxContentHintLength = 2000;
     public const int MaxFailureReasonLength = 2000;
+    public const string FailureCode = "source_generation_failed";
     public const int MaxWarningLength = 2000;
 
     /// <summary>
@@ -43,7 +44,7 @@ public class SourceGenerationRun : BaseEntity, IMustHaveTenant
     public required SourceGenerationRunStatus Status { get; set; }
 
     /// <summary>
-    ///     User-correctable or execution failure description.
+    ///     Stable failure code. Legacy rows may contain diagnostics that must never reach clients.
     /// </summary>
     public string? FailureReason { get; set; }
 

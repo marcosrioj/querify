@@ -57,7 +57,7 @@ docker compose -f devops/local/docker/compose.yml run --rm --build migration --m
 docker compose -f devops/local/docker/compose.yml run --rm --build migration --module Integrations --command database-update
 ```
 
-The published image supports `database-update`. Generating a migration with `migrations-add` requires the source checkout and .NET SDK on the host.
+The published image supports `database-update`. Generating a migration with `migrations-add` requires the source checkout, .NET SDK and [dotnet-ef](migration-tool.md#generate-an-explicitly-requested-migration) on the host.
 
 Provide `VITE_AUTH0_CLIENT_ID` for live login. Export variables in the shell or pass `--env-file` before the Compose subcommand. See [Portal runtime](../../frontend/tools/portal-runtime.md) for Auth0 and browser settings. The `backend` profile starts the five APIs and the QnA worker. The `frontend` profile starts Vite. To run fewer services, give their names explicitly to `up -d --build`, for example `querify.tenant.portal.api` for Planning. Compose starts required dependencies. Correct any reported startup errors and rerun the command to restart an exited service.
 

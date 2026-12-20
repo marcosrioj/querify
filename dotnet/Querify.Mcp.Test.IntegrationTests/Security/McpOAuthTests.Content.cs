@@ -1,3 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
+using Querify.Common.EntityFramework.Tenant;
+using Querify.Mcp.Server.Infrastructure;
+using Querify.Models.QnA.Enums;
+using Querify.QnA.Common.Persistence.QnADb.DbContext;
 using Xunit;
 
 namespace Querify.Mcp.Test.IntegrationTests.Security;
@@ -69,5 +74,59 @@ public sealed partial class McpOAuthTests
         var updated = Data(await Call("question_get", new { id }));
         Assert.Equal(ExampleText, updated.GetProperty("answer").GetString());
         Assert.Equal("review", updated.GetProperty("tags")[0].GetString());
+    }
+
+    [Fact]
+    public async Task CreatingAnUnansweredDraftRequiresAnExplicitNullAnswer()
+    {
+        SignIn("knowledge:read knowledge:write");
+        var missing = new { spaceId = space, question = "Review?", tags = Array.Empty<string>() };
+        await Call("question_create", new { entry = missing, detail = "Missing field" }, error: true);
+        var entry = new { missing.spaceId, missing.question, answer = (string?)null, missing.tags };
+        await Call("question_create", new { entry, detail = "Save unanswered draft" });
+        var results = Data(await Call("questions_list", new { unanswered = true }));
+        Assert.Single(results.GetProperty("items").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Short title with more text")]
+    [InlineData("  Indented text  \r\n")]
+    [InlineData("")]
+    public async Task RetaggingAnExistingDraftDoesNotRewriteItsStoredFields(string? body)
+    {
+        SignIn("knowledge:read knowledge:write");
+        var entry = new { spaceId = space, question = "Review?", answer = "Initial", tags = Array.Empty<string>() };
+        await Call("question_create", new { entry, detail = "Save draft" });
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var user = services.GetRequiredService<TenantDbContext>().TenantUsers.Single().UserId;
+        services.GetRequiredService<McpSessionContext>().Set(tenant, user, "Tester");
+        var db = services.GetRequiredService<QnADbContext>();
+        var question = db.Questions.Single();
+        var answer = db.Answers.Single();
+        question.Title = "  Original title  ";
+        answer.Headline = "Short title";
+        answer.Body = body;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var id = question.Id;
+        var draft = Data(await Call("question_get", new { id }));
+        var edit = new
+        {
+            question = draft.GetProperty("question").GetString(),
+            answer = draft.GetProperty("answer").GetString(),
+            tags = new[] { "review" },
+            version = draft.GetProperty("version").GetString()
+        };
+        await Call("question_update", new { id, entry = edit, detail = "Add tag" });
+        Assert.Equal("review", db.Tags.Single().Name);
+        Assert.Equal(question.Title, db.Questions.Single().Title);
+        var saved = db.Answers.Single();
+        Assert.Equal(answer.Headline, saved.Headline);
+        Assert.Equal(body, saved.Body);
+        Assert.False(db.Activities.Any(a => a.Kind == ActivityKind.AnswerUpdated));
     }
 }

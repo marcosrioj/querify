@@ -5,7 +5,9 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
+using Querify.Integrations.Common.Persistence.IntegrationsDb.Storage;
 using Querify.Integrations.Portal.Business.OpenAi.Abstractions;
+using Querify.Integrations.Portal.Business.OpenAi.ChatGpt;
 using Querify.Integrations.Portal.Test.IntegrationTests.Tests.Connection;
 using Querify.Models.Integrations.Dtos.Connection;
 using Xunit;
@@ -164,6 +166,38 @@ public sealed class OpenAiSelectionTests
         Assert.Equal(problem, disconnected.Problem);
         Assert.Equal(problem, (await Assert.ThrowsAsync<ApiErrorException>(() => ai.Respond(Prompt, default))).Message);
         Assert.Equal(count + 1, fixture.Responses.Count);
+    }
+
+    [Fact]
+    public async Task ExpiredRegistrationCanBeDisconnectedBeforeCopyingAnother()
+    {
+        var port = CallbackPort();
+        using var fixture = new IntegrationFixture(port);
+        await SignIn(fixture, port);
+        using var session = fixture.SessionScope(fixture.Second, fixture.Owner);
+        var vault = session.ServiceProvider.GetRequiredService<IntegrationVault>();
+        await vault.Open(default);
+        var expired = new ChatGptProfile
+        {
+            HostId = Guid.NewGuid(), ClientId = "issued", Subject = "plan", Email = "planner@example.test",
+            RefreshToken = "plan-refresh",
+            RefreshExpiresUtc = DateTimeOffset.UnixEpoch
+        };
+        vault.SaveGrant(expired.HostId, expired);
+        session.ServiceProvider.GetRequiredService<ChatGptAccount>().Save(expired);
+        await vault.Commit(default);
+
+        var ai = session.ServiceProvider.GetRequiredService<IOpenAiService>();
+        var status = (await ai.Status(default)).ChatGpt;
+        Assert.True(status.Linked);
+        Assert.False(status.Connected);
+        Assert.Null(status.Email);
+        Assert.Equal("chatgpt_disconnect_first", (await Assert.ThrowsAsync<ApiErrorException>(
+            () => ai.CopyOpenAi(new(fixture.First, "chatgpt"), default))).Message);
+        await ai.DisconnectChatGpt(default);
+        Assert.False((await ai.Status(default)).ChatGpt.Linked);
+        await ai.CopyOpenAi(new(fixture.First, "chatgpt"), default);
+        Assert.True((await ai.Status(default)).ChatGpt.Connected);
     }
 
     [Fact]

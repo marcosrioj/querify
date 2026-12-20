@@ -2,6 +2,9 @@ import "@/css/styles.css";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { AnswerRoutes } from "@/domains/answers/routes";
+import { DashboardRoutes } from "@/domains/dashboard/routes";
+import { SettingsRoutes } from "@/domains/settings/routes";
+import { SpaceRoutes } from "@/domains/spaces/routes";
 import { PlanningRoutes } from "@/domains/planning/routes";
 import { QuestionRoutes } from "@/domains/questions/routes";
 import { AuthContext } from "@/platform/auth/auth-context";
@@ -17,20 +20,29 @@ const router = createMemoryRouter(
   [
     {
       path: "/app",
-      children: [...PlanningRoutes, ...QuestionRoutes, ...AnswerRoutes],
+      children: [
+        ...DashboardRoutes,
+        ...PlanningRoutes,
+        ...QuestionRoutes,
+        ...AnswerRoutes,
+        ...SettingsRoutes,
+        ...SpaceRoutes,
+      ],
     },
   ],
   { initialEntries: [path] },
 );
 
 function Workspace() {
-  const { currentTenantId, tenants, selectTenant } = useTenant();
-  if (!currentTenantId) return null;
+  const { currentTenantId, tenants, selectTenant, isLoading } = useTenant();
+  if (isLoading) return null;
   return (
     <>
-      <button type="button" onClick={() => void selectTenant(tenants[1].id)}>
-        Switch workspace
-      </button>
+      {tenants.length > 1 && (
+        <button type="button" onClick={() => void selectTenant(tenants[1].id)}>
+          Switch workspace
+        </button>
+      )}
       <PageChromeProvider key={currentTenantId}>
         <RouterProvider router={router} />
       </PageChromeProvider>

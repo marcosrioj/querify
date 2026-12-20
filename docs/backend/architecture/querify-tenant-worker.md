@@ -20,7 +20,7 @@ The host runs only enabled processors. Both switches default to false for native
 | `SystemEmail__Username` and `SystemEmail__Password` | Supply both through the worker's secret store when the relay requires authentication |
 | `SystemEmail__EnableSsl` | Use `true` for STARTTLS on remote or authenticated connections |
 
-Each queue supports `BatchSize`, `PollingIntervalSeconds`, `LeaseDurationSeconds`, `FailureBackoffSeconds` and `MaxRetryCount`. Defaults are 25 items, 30 seconds between idle polls, a 120-second lease, a 60-second retry delay and a 10-attempt limit.
+Each queue supports `BatchSize`, `PollingIntervalSeconds`, `LeaseDurationSeconds`, `FailureBackoffSeconds` and `MaxRetryCount`. Defaults are 25 items, 30 seconds between idle polls, a 120-second lease, a 60-second retry delay and a `MaxRetryCount` of 10 for handled transient failures.
 
 ### Stripe
 
@@ -40,15 +40,21 @@ The Planning and Tenant databases commit separately. A failure between commits c
 
 ### Queue ownership and recovery
 
-The two tables share the same optimistic claim and finalization logic in `ControlPlaneQueue`. A worker claims each due message immediately before dispatch. Interrupted processing becomes eligible again when its lease expires. A unique processing token prevents an earlier attempt from overwriting a newer claim or cancellation. Successful dispatch marks the item completed. Temporary failures schedule a retry up to the attempt limit. Terminal failures clear the lease and remain available for inspection.
+The two tables share the same optimistic claim and finalization logic in `ControlPlaneQueue`. A worker claims each due message immediately before dispatch. Interrupted processing becomes eligible again when its lease expires. A unique processing token prevents an earlier attempt from overwriting a newer claim or cancellation. Successful dispatch marks the item completed. Each claim increments `AttemptCount`. A handled transient failure schedules another retry only while the count is below `MaxRetryCount`. Lease recovery has no pre-claim limit, so repeated interruptions can push the count above that threshold. Terminal failures clear the lease and remain available for inspection.
 
 ## QnA worker
 
-The QnA Portal API publishes a completion event to RabbitMQ. The consumer scopes work to the event tenant. Verification checks the source ID, tenant-specific staging key, size and allowed content type. The worker calculates the digest and scans the same byte stream in a single object read. A matching ETag is required for the read and the subsequent copy. Unsafe files go to quarantine. Verified, failed and quarantined transitions publish a status change for the Portal.
+QnA Portal `upload-complete` publishes a completion event to RabbitMQ and returns 200 with the source ID. The broker event has a separate `EventId`. Verification is still pending at this point. The consumer scopes work to the event tenant. Verification checks the source ID, tenant-specific staging key, size and allowed content type. The worker calculates the digest and scans the same byte stream in a single object read. A matching ETag is required for the read and the subsequent copy. Unsafe files go to quarantine. Verified, failed and quarantined transitions publish a status change for the Portal.
 
 In Development, `SourceUpload__ThreatScanningMode=Noop` skips malware detection. Outside Development, set `SourceUpload__ThreatScanningMode=ClamAV` and `SourceUpload__ClamAvSocketPath` to an absolute path to a reachable clamd Unix socket. Configure the daemon's stream size limit to accept the maximum upload size. A missing socket or invalid verdict fails the attempt and prevents promotion. The worker does not provision a scanner.
 
-Pending upload expiry runs hourly by default. It processes active tenants with a QnA database route in separate service scopes. Use `QnAWorker__PendingSourceUploadExpiry__Enabled` and `QnAWorker__PendingSourceUploadExpiry__PollingIntervalSeconds` to control scheduling. Source-to-space generation runs synchronously in the QnA Portal business feature shared with MCP. It prepares drafts from metadata and locator context for human review.
+Pending upload expiry runs hourly by default. It processes active tenants with a QnA database route in separate service scopes. Use `QnAWorker__PendingSourceUploadExpiry__Enabled` and `QnAWorker__PendingSourceUploadExpiry__PollingIntervalSeconds` to control scheduling.
+
+### Source-to-space generation
+
+The QnA Portal service shared with MCP creates and executes the run synchronously. The HTTP endpoint still returns 202 with the run ID and a `Location` pointing to `/api/qna/source-generation/{runId}`. Read that resource for the result and any created space ID.
+
+Drafts use the source locator and metadata without downloading the source. Generated text includes review instructions. Run list and detail queries return the stable `FailureReason` code `source_generation_failed` for every `Failed` run, including older rows. For all other statuses the field is null. The Portal localizes the message by status.
 
 ## Local execution
 

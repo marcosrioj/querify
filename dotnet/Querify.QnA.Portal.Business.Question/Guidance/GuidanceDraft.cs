@@ -43,19 +43,23 @@ internal static class GuidanceDraft
 
         var before = create ? new Dictionary<string, object?>() : ActivityEntityMetadata.SnapshotQuestion(question);
         before["Tags"] = string.Join(", ", question.Tags.Select(t => t.Tag.Name).Order(StringComparer.Ordinal));
-        question.Title = title.Trim();
+        if (create || question.Title != title) question.Title = title.Trim();
         await ApplyTags(db, question, tags, actor.AuditUserId, ct);
         var after = ActivityEntityMetadata.SnapshotQuestion(question);
         after["Tags"] = string.Join(", ", question.Tags.Select(t => t.Tag.Name).Order(StringComparer.Ordinal));
         ActivityAppender.AddQuestionActivity(question, create ? ActivityKind.QuestionCreated : ActivityKind.QuestionUpdated,
             actor, create ? "Created" : "Updated", before, after, ActivityEntityMetadata.QuestionContext(question));
-        ApplyAnswer(db, question, actor, string.IsNullOrWhiteSpace(answer) ? null : answer.Trim());
+        ApplyAnswer(db, question, actor, answer);
         question.LastActivityAtUtc = DateTime.UtcNow;
     }
 
     private static void ApplyAnswer(QnADbContext db, QuestionEntity question, ActivityActor actor, string? text)
     {
         var item = question.Answers.SingleOrDefault();
+        // question_get presents a missing body as its headline. Echoing that text while
+        // editing tags must preserve the stored fields and must not create an answer edit.
+        if (item != null && text == (item.Body ?? item.Headline)) return;
+        text = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         if (text == null)
         {
             if (item != null) db.Answers.Remove(item);

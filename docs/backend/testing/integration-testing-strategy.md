@@ -33,9 +33,15 @@ The repository currently contains these backend-facing automated test projects:
 
 The service test projects focus on command/query behavior, EF relationships, tenant integrity, and negative paths. The architecture test project enforces repository rules such as the write-side contract expectations from [`../architecture/repository-rules.md`](../architecture/repository-rules.md).
 
+### Controller and query contract coverage
+
+`WriteEndpoints_MustDeclareSimpleResponseTypes` scans C# controller source in scoped projects for `[HttpPost]`, `[HttpPut]` and `[HttpPatch]`. It checks success metadata written with `typeof(T)` or `ProducesResponseType<T>`, including actions returning `Task<JsonResult>` and simple typed tasks. It flags unrecognized action signatures. The two special responses are the upload intent DTO and Stripe's empty 200. This check cannot verify runtime bodies, status selection, or generated OpenAPI. Exercise those through the HTTP pipeline when changing a contract.
+
+QnA Public `QuestionQueryTests` covers publication independent of space visibility, global counts, public history redaction and citation eligibility. Keep internal answers, draft activity and nonverified uploads in the fixtures so accidental exposure fails the tests.
+
 ### Workspace access coverage
 
-- `RepositoryArchitectureComplianceTests.TenantHeader_OnlyAccessMiddlewareMayReadTheWorkspaceHeader` limits header reads to `TenantResolutionMiddleware` and `McpHttpAccess`. Negative samples include a second read inside the parser.
+- `RepositoryArchitectureComplianceTests.TenantHeader_OnlyAccessMiddlewareMayReadTheWorkspaceHeader` scans for calls to `GetTenantIdFromHeader` and `TryGetTenantIdFromHeader`, header indexers, `TryGetValue`, `ContainsKey` and named `FromHeader` binding using the literal or `TenantHeaderName`. `TenantResolutionMiddleware` and `McpHttpAccess` are the allowed callers. Negative samples include extra reads inside the shared parser. This source check cannot follow arbitrary aliases or dynamically constructed header names.
 - In the Integrations suite, `PortalArchitectureTests.PortalEndpoints_MustMatchReviewedScopesAndRequestContracts` boots both Portal hosts in Development and Production. It checks `EndpointDataSource` against `ReviewedRoutes` and inspects action parameters and nested request DTOs. The `RouteGuard_` and `RequestGuard_` tests exercise unreviewed routes, scope changes and caller-selected tenant IDs.
 - `TenantPortalHttpTests` exercises workspace administration and billing through the real HTTP pipeline with synthetic JWTs and SQLite. It covers owner and member permissions, revocation, stale inputs, account endpoints and Swagger headers. `UnavailableWorkspacesReturnIdenticalForbiddenResponses` and the Tenant Portal suite's `TenantPortalAccessTests` require identical 403 responses for missing, inactive, deleted and non-member cases.
 - The QnA Portal suite uses `TenantReferenceTests` to compare foreign and missing references. `PlanningOwnershipTests` verifies 404 parity for private records and the generic 403 for invalid tracked owners.

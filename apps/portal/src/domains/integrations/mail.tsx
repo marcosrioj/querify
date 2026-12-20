@@ -154,9 +154,10 @@ function Settings({ status }: { status: MailStatus }) {
               className="text-primary underline"
               to="/app/integrations/openai"
             >
-              {ai?.ready && ai.provider
+              {ai?.provider
                 ? aiLabels[ai.provider]
                 : t("Choose a connection for this workspace.")}
+              {ai?.provider && !ai.ready && ` (${t("Not available")})`}
             </Link>
           </p>
           {draft.triageEnabled ? (

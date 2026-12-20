@@ -23,7 +23,7 @@ Use `npm run dev` for the browser verification pass. Set `CHOKIDAR_USEPOLLING=1`
 
 ## Formatted content
 
-From `apps/portal`, run `npx playwright install chromium` once if the matching browser is missing, then `npm run test:reader-browser`. The test fixture starts a loopback Vite server without environment files. It mounts the shared reader and the real Planning and QnA pages with synthetic authentication and intercepted HTTP calls. No user account, public callback, AI service or database is needed. Generated screenshots go to `output/playwright/results` at the repository root.
+From `apps/portal`, run `npx playwright install chromium` once if the matching browser is missing, then `npm run test:reader-browser`. The test fixture starts a loopback Vite server without environment files. It mounts the shared reader, dashboard, workspace settings, Planning and QnA pages with synthetic authentication and intercepted HTTP calls. The suite covers workspace creation and selection, legacy origin channels, accepted answer eligibility, dashboard coverage and optional Space slugs. No user account, public callback, AI service or database is needed. Generated screenshots go to `output/playwright/results` at the repository root.
 
 - `npm test` covers detection, safety budgets, exact JSON lexemes, tabular recognition, link validation and rendered components. The [reader design](../architecture/formatted-text.md) documents the fallback rules.
 - The browser suite checks both themes, keyboard controls, headings, disabled checkboxes, right-to-left UI, local table scrolling and widths from 320 to 1,440 pixels. It checks the clipboard argument before OS newline conversion and simulates a denied clipboard.
@@ -52,7 +52,8 @@ Verify:
 
 Use disposable workspaces A and B with distinct members, keys and billing data. Follow [Portal runtime](../tools/portal-runtime.md) to sign in with a test account that owns A and is a member of B.
 
-- In the browser network panel, verify that loading and saving the profile and listing workspaces omit `X-Tenant-Id`. The switcher lists only active memberships. Authenticated workspace creation and `GET /version` also work without this header.
+- In the browser network panel, verify that loading and saving the profile and listing workspaces omit `X-Tenant-Id`. The switcher lists only active memberships. Authenticated `GET /version` on either Portal API also omits the header. Expect 404 if `build_info.json` is absent.
+- In `/app/settings/tenant`, create a first workspace with a test account. Then try **Create workspace** as a member of an existing workspace. Cancel once and confirm the original details remain. Submit and verify `POST /api/tenant/tenants/create` sends only `name` and `edition` without `X-Tenant-Id`. Verify the Portal refreshes active memberships and selects the returned ID with owner permissions.
 - In A, add and remove a test member, rotate the test client key, review billing and save workspace settings. Each request must send exactly one `X-Tenant-Id` for A and omit `tenantId` from the URL and body. Verify the invitation sends only `name` and `email`, and the settings update sends only `name` and `edition`.
 - Switch to B. Confirm its data is unchanged, both roles can list members and only owners can manage members, edit settings or request client keys and billing.
 - With the switcher open in A, have B’s owner revoke the test account’s membership. Selecting B must fail. A request from a tab still using B must return 403 and display the localized equivalent of “You do not have access to this workspace.”
@@ -120,7 +121,7 @@ Verify:
 - enum values inside detail overview cards render with the established badge/status components
 - `RecommendedNextActionCard` still owns its own action button instead of being merged into the detail action bar
 - relationship sections behave as local tabs, not anchors or global-list redirects
-- child lists with more than five items use the local 5, 10, and 20 item pagination pattern
+- child lists with more than five items offer 5, 10 and 20 items per page. Check parent scope and server paging on relationship queries, and local paging on embedded Source links
 - API-backed relationship selects use `SearchSelect` or `SearchSelectField`
 - editable fields have both a clear label and field-level explanation through `description`, `hint`, or a visible label paired with `ContextHint`
 
@@ -153,7 +154,9 @@ For each route and width:
 - verify `document.documentElement.scrollWidth` and `document.body.scrollWidth` do not exceed the viewport, except for an explicitly local scroll container
 - verify visible elements do not extend beyond the viewport bounds
 - verify the mobile/tablet shell is active below `1280px`
-- verify the desktop sidebar and table are active at `1280px` and wider
+- verify the desktop sidebar is active at `1280px` and wider
+- on tabular routes such as Spaces, Sources and Tags, verify the table appears at `1280px` and stacked cards appear below that width
+- for Planning, Integrations and MCP, check each route's own rows, cards, forms and controls at every width
 - use representative data with long unbroken strings so URLs, ids, checksums, and user agents cannot hide wrapping defects
 
 ## Change-driven checklists
@@ -180,8 +183,8 @@ For each route and width:
 ### If you changed localization logic
 
 - login flow respects the unauthenticated resolution order
-- authenticated flow respects profile language when present
-- toolbar and profile selectors still update language consistently
+- authenticated flow respects profile language when present. Clearing it retains the device preference, followed by the browser language and English as fallbacks
+- sidebar footer and profile selectors still update language consistently
 
 ## When to add automation
 

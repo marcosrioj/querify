@@ -66,7 +66,7 @@ public sealed class QuestionsGetQuestionQueryHandler(
             throw new ApiErrorException($"Question '{request.Id}' was not found.", (int)HttpStatusCode.NotFound);
 
         if (request.Request.IncludeAnswers)
-            await PopulateAnswersAsync(tenantId, entity, cancellationToken);
+            await PopulateAnswersAsync(tenantId, entity, request.Request.IncludeSources, cancellationToken);
 
         if (request.Request.IncludeTags)
             entity.Tags = await GetTagsAsync(tenantId, request.Id, cancellationToken);
@@ -83,6 +83,7 @@ public sealed class QuestionsGetQuestionQueryHandler(
     private async Task PopulateAnswersAsync(
         Guid tenantId,
         QuestionDetailDto entity,
+        bool includeSources,
         CancellationToken cancellationToken)
     {
         var answers = await dbContext.Answers
@@ -147,6 +148,9 @@ public sealed class QuestionsGetQuestionQueryHandler(
                     })
                     .ToList(),
                 Sources = answer.Sources
+                    .Where(link => includeSources &&
+                        (link.Source.UploadStatus == SourceUploadStatus.Verified ||
+                         link.Source.UploadStatus == SourceUploadStatus.None && link.Source.StorageKey == null))
                     .OrderBy(source => source.Order)
                     .Select(source => new AnswerSourceLinkDto
                     {
@@ -155,26 +159,9 @@ public sealed class QuestionsGetQuestionQueryHandler(
                         SourceId = source.SourceId,
                         Role = source.Role,
                         Order = source.Order,
-                        Source = new SourceDto
-                        {
-                            Id = source.Source.Id,
-                            TenantId = source.Source.TenantId,
-                            Locator = source.Source.Locator,
-                            StorageKey = source.Source.StorageKey,
-                            Label = source.Source.Label,
-                            ContextNote = source.Source.ContextNote,
-                            ExternalId = source.Source.ExternalId,
-                            Language = source.Source.Language,
-                            MediaType = source.Source.MediaType,
-                            SizeBytes = source.Source.SizeBytes,
-                            Checksum = source.Source.Checksum,
-                            MetadataJson = source.Source.MetadataJson,
-                            UploadStatus = source.Source.UploadStatus,
-                            LastUpdatedAtUtc = source.Source.UpdatedDate ?? source.Source.CreatedDate,
-                            SpaceUsageCount = source.Source.Spaces.Count,
-                            QuestionUsageCount = source.Source.Questions.Count,
-                            AnswerUsageCount = source.Source.Answers.Count
-                        }
+                        Source = Citation(source.Source.Id, source.Source.TenantId, source.Source.Label,
+                            source.Source.Language, source.Source.MediaType, source.Source.UploadStatus,
+                            source.Source.Locator, source.Source.UpdatedDate ?? source.Source.CreatedDate)
                     })
                     .ToList()
             })
@@ -214,7 +201,9 @@ public sealed class QuestionsGetQuestionQueryHandler(
             .AsNoTracking()
             .Where(link =>
                 link.TenantId == tenantId &&
-                link.QuestionId == questionId)
+                link.QuestionId == questionId &&
+                (link.Source.UploadStatus == SourceUploadStatus.Verified ||
+                 link.Source.UploadStatus == SourceUploadStatus.None && link.Source.StorageKey == null))
             .OrderBy(link => link.Order)
             .Select(link => new QuestionSourceLinkDto
             {
@@ -223,28 +212,32 @@ public sealed class QuestionsGetQuestionQueryHandler(
                 SourceId = link.SourceId,
                 Role = link.Role,
                 Order = link.Order,
-                Source = new SourceDto
-                {
-                    Id = link.Source.Id,
-                    TenantId = link.Source.TenantId,
-                    Locator = link.Source.Locator,
-                    StorageKey = link.Source.StorageKey,
-                    Label = link.Source.Label,
-                    ContextNote = link.Source.ContextNote,
-                    ExternalId = link.Source.ExternalId,
-                    Language = link.Source.Language,
-                    MediaType = link.Source.MediaType,
-                    SizeBytes = link.Source.SizeBytes,
-                    Checksum = link.Source.Checksum,
-                    MetadataJson = link.Source.MetadataJson,
-                    UploadStatus = link.Source.UploadStatus,
-                    LastUpdatedAtUtc = link.Source.UpdatedDate ?? link.Source.CreatedDate,
-                    SpaceUsageCount = link.Source.Spaces.Count,
-                    QuestionUsageCount = link.Source.Questions.Count,
-                    AnswerUsageCount = link.Source.Answers.Count
-                }
+                Source = Citation(link.Source.Id, link.Source.TenantId, link.Source.Label,
+                    link.Source.Language, link.Source.MediaType, link.Source.UploadStatus,
+                    link.Source.Locator, link.Source.UpdatedDate ?? link.Source.CreatedDate)
             })
             .ToListAsync(cancellationToken);
+    }
+
+    // A public link permits a citation. File locations and operational metadata stay in the Portal.
+    private static SourceDto Citation(Guid id, Guid tenantId, string? label, string language,
+        string? mediaType, SourceUploadStatus status, string locator, DateTime? updated)
+    {
+        var external = status == SourceUploadStatus.None &&
+                       Uri.TryCreate(locator, UriKind.Absolute, out var url) &&
+                       url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
+        return new SourceDto
+        {
+            Id = id,
+            TenantId = tenantId,
+            Label = label,
+            Language = language,
+            MediaType = mediaType,
+            UploadStatus = status,
+            Locator = external ? locator : string.Empty,
+            Checksum = string.Empty,
+            LastUpdatedAtUtc = updated
+        };
     }
 
     private Task<List<ActivityDto>> GetActivityAsync(
@@ -254,7 +247,16 @@ public sealed class QuestionsGetQuestionQueryHandler(
     {
         return dbContext.Activities
             .AsNoTracking()
-            .Where(activity => activity.TenantId == tenantId && activity.QuestionId == questionId)
+            .Where(activity => activity.TenantId == tenantId && activity.QuestionId == questionId &&
+                activity.Question.Status == QuestionStatus.Active &&
+                activity.Question.Visibility == VisibilityScope.Public &&
+                (activity.AnswerId == null
+                    ? activity.Kind == ActivityKind.QuestionCreated || activity.Kind == ActivityKind.QuestionUpdated ||
+                      activity.Kind == ActivityKind.QuestionActive || activity.Kind == ActivityKind.FeedbackReceived
+                    : activity.Answer != null && activity.Answer.Visibility == VisibilityScope.Public &&
+                      activity.Answer.Status == AnswerStatus.Active &&
+                      (activity.Kind == ActivityKind.AnswerCreated || activity.Kind == ActivityKind.AnswerUpdated ||
+                       activity.Kind == ActivityKind.AnswerActive || activity.Kind == ActivityKind.VoteReceived)))
             .OrderByDescending(activity => activity.OccurredAtUtc)
             .Select(activity => new ActivityDto
             {
@@ -266,12 +268,10 @@ public sealed class QuestionsGetQuestionQueryHandler(
                 AnswerHeadline = activity.Answer == null ? null : activity.Answer.Headline,
                 Kind = activity.Kind,
                 ActorKind = activity.ActorKind,
-                ActorLabel = activity.ActorLabel,
-                UserPrint = activity.UserPrint,
-                Ip = activity.Ip,
-                UserAgent = activity.UserAgent,
-                Notes = activity.Notes,
-                MetadataJson = activity.MetadataJson,
+                // Required by the shared DTO. Public clients never receive the actor's identifiers.
+                UserPrint = string.Empty,
+                Ip = string.Empty,
+                UserAgent = string.Empty,
                 OccurredAtUtc = activity.OccurredAtUtc
             })
             .ToListAsync(cancellationToken);

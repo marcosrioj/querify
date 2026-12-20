@@ -1,7 +1,7 @@
 namespace Querify.Models.QnA.Enums;
 
 /// <summary>
-/// Defines who can see a space, question, answer, or source.
+/// Defines who can see a space, question or answer. A source has no separate audience setting.
 /// This is about audience exposure, not workflow state.
 /// </summary>
 public enum VisibilityScope

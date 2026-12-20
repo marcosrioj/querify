@@ -131,14 +131,14 @@ export function ProfileSettingsPage() {
                 control={form.control}
                 name="phoneNumber"
                 label="Phone number"
-                description="Optional contact number for workspace administrators."
+                description="Required to save your profile."
               />
               <SearchSelectField
                 control={form.control}
                 name="language"
                 label="Language"
                 description="Choose the portal language saved in your profile."
-                hint="The portal loads your profile language first, then the browser language, then English."
+                hint="Use the language saved on this device, then the browser language, then English."
                 options={languageOptions.map((option) => ({
                   value: option.code,
                   label: option.label,
@@ -149,11 +149,11 @@ export function ProfileSettingsPage() {
                   keywords: [option.code, option.direction, option.label],
                 }))}
                 selectedOption={selectedLanguageOption}
-                placeholder="Use browser language"
+                placeholder="Language"
                 searchPlaceholder="Search languages"
                 emptyMessage="No languages found."
                 allowClear
-                clearLabel="Use browser language"
+                clearLabel="Clear selection"
                 resultCountHint={translateText('{count} languages available', {
                   count: languageOptions.length,
                 })}

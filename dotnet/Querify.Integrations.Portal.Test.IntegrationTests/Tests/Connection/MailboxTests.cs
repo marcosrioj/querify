@@ -20,6 +20,7 @@ public sealed class MailboxTests : IDisposable
     private readonly IMailService mail;
     private readonly PlanningDbContext db;
     private readonly List<(string Route, string Body)> calls = [];
+    private object draftMessage = Full("d1", "Plan", "Draft text.", false, replyHeader: null);
 
     public MailboxTests()
     {
@@ -54,7 +55,7 @@ public sealed class MailboxTests : IDisposable
             "GET /threads/threadm1" => new { id = "threadm1", messages = new[] { Full("m1") } },
             "POST /upload/messages/send" => new { id = "sent1", threadId = "threadm1" },
             "POST /upload/drafts" or "PUT /upload/drafts/r-7" => new { id = "r-7" },
-            "GET /drafts/r-7" => new { id = "r-7", message = Full("d1", "Plan", "Draft text.", false) },
+            "GET /drafts/r-7" => new { id = "r-7", message = draftMessage },
             "POST /drafts/send" => new { id = "sent3", threadId = "threadd1" },
             "GET /labels" => new { labels = new[] { new { id = "Label_8", name = "Projects", type = "user" } } },
             "GET /labels/Label_8" or "POST /labels" => new { id = "Label_8", name = "Projects", type = "user" },
@@ -111,6 +112,36 @@ public sealed class MailboxTests : IDisposable
     }
 
     [Fact]
+    public async Task PastedQuotesStayInTheDraftAndOutOfTheHistory()
+    {
+        await Connect();
+        const string body = "Reply\r\n> Earlier private text";
+        await mail.CreateDraft(new(body, "Plan", ["first@example.test"]), default);
+        Assert.Contains(Convert.ToBase64String(Encoding.UTF8.GetBytes(body)), calls[^1].Body);
+        Assert.DoesNotContain("Earlier private text", db.Activities.Single().Details);
+    }
+
+    [Theory]
+    [InlineData("Earlier private text", "References", "text/plain")]
+    [InlineData("Earlier private text", "In-Reply-To", "text/plain")]
+    [InlineData("Reply\n  > Earlier private text", null, "text/plain")]
+    [InlineData("-----Original Message-----\nEarlier private text", null, "text/plain")]
+    [InlineData("<blockquote>Earlier private text</blockquote>", null, "text/html")]
+    public async Task DraftHistoryOmitsQuotedBodiesWithoutChangingMailboxReads(
+        string body, string? replyHeader, string mimeType)
+    {
+        draftMessage = Full("d1", "Plan", body, false, replyHeader, mimeType);
+        await Connect();
+        var original = (await mail.GetDraft("r-7", default)).Message.Body;
+        Assert.Contains("Earlier private text", original);
+        Assert.True(await mail.UpdateDraft("r-7", new(original!, To: ["first@example.test"]), default));
+        Assert.Equal("sent3", await mail.SendDraft(new("r-7"), default));
+        Assert.True(await mail.DeleteDraft(new("r-7"), default));
+        Assert.Equal(3, db.Activities.Count());
+        Assert.All(db.Activities, entry => Assert.DoesNotContain("Earlier private text", entry.Details));
+    }
+
+    [Fact]
     public async Task ManageLabelsAndMoveToTrashWithoutPermanentlyDeletingMessages()
     {
         await Connect();
@@ -132,7 +163,9 @@ public sealed class MailboxTests : IDisposable
         string id,
         string subject = "Quarterly plan",
         string body = Original,
-        bool attachment = true
+        bool attachment = true,
+        string? replyHeader = "References",
+        string mimeType = "text/plain"
     )
     {
         var headers = new[]
@@ -143,12 +176,12 @@ public sealed class MailboxTests : IDisposable
             new { name = "Subject", value = subject },
             new { name = "Date", value = "Tue, 14 Dec 2026 09:00:00 -0800" },
             new { name = "Message-ID", value = "<original-1@example.test>" },
-            new { name = "References", value = "<earlier@example.test>" },
-        };
+            new { name = replyHeader ?? "", value = "<earlier@example.test>" },
+        }.Where(header => header.name.Length != 0).ToArray();
         var text = new
         {
             partId = "0",
-            mimeType = "text/plain",
+            mimeType,
             filename = "",
             headers = Array.Empty<object>(),
             body = new { data = Url(body), size = body.Length },

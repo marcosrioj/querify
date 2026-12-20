@@ -31,9 +31,9 @@ Dashboard setup progress is computed from five booleans in `getActivationState` 
 | Step | Complete when | Primary route |
 |---|---|---|
 | Profile | `useUserProfile()` returns a profile with `givenName` | `/app/settings/profile` |
-| Space | workspace has at least one Space | `/app/spaces/new` |
+| Space | workspace has at least one active Space | `/app/spaces/new` |
 | Teammate | member count is greater than one | `/app/members` |
-| Question | workspace has at least one Question | first accepting Space, then its question flow |
+| Question | workspace has at least one active Question | first accepting Space, then its question flow |
 | Active answer | workspace has at least one active Answer | first active Answer detail |
 
 The dashboard setup focus card renders only while setup progress is below `100%`. No setup-progress or completion card should render after every activation step is complete.
@@ -67,7 +67,7 @@ Only owners load billing data and see billing actions. Billing entitlement probl
 |---|---|---|
 | `SetupFocusCard` | Shows current setup percent and links to `getRoleAwareNextAction` | [`dashboard-page.tsx`](../../../apps/portal/src/domains/dashboard/dashboard-page.tsx) |
 | `ExecutiveSummaryCard` | Promotes the highest business readout, repeats the next action, and shows draft questions, reusable questions, active Spaces, and how many active Spaces already have Questions. `Targets to resolve` stays in warning when any active Space has no Questions, and the primary action uses the concrete required action such as `Open Space`. | [`dashboard-page.tsx`](../../../apps/portal/src/domains/dashboard/dashboard-page.tsx) |
-| `BusinessReadout` | Explains unresolved targets, reusable active questions, reusable active answers, and available source records | [`dashboard-selectors.ts`](../../../apps/portal/src/domains/dashboard/dashboard-selectors.ts) |
+| `BusinessReadout` | Explains unresolved targets, reusable active questions, reusable active answers and available source records. Reusable question coverage divides the active question count by the total count across all statuses. | [`dashboard-selectors.ts`](../../../apps/portal/src/domains/dashboard/dashboard-selectors.ts) |
 | `Workflow queue` | Shows draft questions that need lifecycle review plus active answers ready for reuse | [`dashboard-page.tsx`](../../../apps/portal/src/domains/dashboard/dashboard-page.tsx) |
 | `Account administration` | Shows actionable account work for Billing, Profile, and Settings using the dashboard's existing profile and billing queries | [`dashboard-selectors.ts`](../../../apps/portal/src/domains/dashboard/dashboard-selectors.ts) and [`dashboard-page.tsx`](../../../apps/portal/src/domains/dashboard/dashboard-page.tsx) |
 | Inline empty states | Explain that draft questions or active answers will appear after workflow activity exists | [`dashboard-page.tsx`](../../../apps/portal/src/domains/dashboard/dashboard-page.tsx) |
@@ -78,7 +78,7 @@ Detail pages use `RecommendedNextActionCard` when the page can infer the next op
 
 | Page | Rule order |
 |---|---|
-| [`space-detail-page.tsx`](../../../apps/portal/src/domains/spaces/space-detail-page.tsx) | If the Space is not active, show `Review status` and skip operational target checks. If the active Space blocks questions, show `Review intake rules`. Else if draft questions need action, show `Review draft question`. Else show `Create question`. Missing active answers, accepted answers, or curated sources must not drive the recommended action. |
+| [`space-detail-page.tsx`](../../../apps/portal/src/domains/spaces/space-detail-page.tsx) | If the Space is not active, show `Review status` and skip operational target checks. If the active Space blocks questions, show `Review intake rules`. If the current filtered page of Questions contains a draft, show `Review draft question`. Otherwise show `Create question`. A draft on another page or outside the filters does not affect this recommendation. Missing active answers, accepted answers, or curated sources must not drive the recommended action. |
 | [`question-detail-page.tsx`](../../../apps/portal/src/domains/questions/question-detail-page.tsx) | If the Question is draft or archived, show `Review status`. Else show `Review activity`. Missing answers, accepted answer, or source links must not drive the recommended action because active Question status already means the Question is available for use. |
 | [`answer-detail-page.tsx`](../../../apps/portal/src/domains/answers/answer-detail-page.tsx) | If the Answer is draft, show `Activate answer`. If archived, show `Reactivate answer`. Else show `Review activity`. Missing source links, follow-up questions, or accepted state must not drive the recommended action. |
 | [`source-detail-page.tsx`](../../../apps/portal/src/domains/sources/source-detail-page.tsx) | Source-specific relationship review can still guide the operator through active Space, Question, and Answer links, but those links are optional and do not make other records incomplete. Draft or archived relationships do not drive missing-link guidance. |
@@ -94,9 +94,9 @@ Dedicated create/edit forms use `FormSetupProgressCard`, which wraps `ProgressCh
 
 | Form page | Steps and completion criteria |
 |---|---|
-| [`space-form-page.tsx`](../../../apps/portal/src/domains/spaces/space-form-page.tsx) | `Name and slug`: both have at least 2 trimmed characters. `Language`: at least 2 trimmed characters. `Status`: value exists. `Visibility`: value exists. |
-| [`source-form-page.tsx`](../../../apps/portal/src/domains/sources/source-form-page.tsx) | `Source type`: value exists. `Locator`: at least 3 trimmed characters. `Language`: at least 2 trimmed characters. |
-| [`question-form-page.tsx`](../../../apps/portal/src/domains/questions/question-form-page.tsx) | `Space`: value exists. `Title`: at least 3 trimmed characters. `Status`: value exists. `Visibility`: value exists. `Origin channel`: value exists. |
+| [`space-form-page.tsx`](../../../apps/portal/src/domains/spaces/space-form-page.tsx) | `Name and slug` requires at least 2 trimmed name characters. A blank slug allows generation on create or retention on edit. A supplied slug may be one character and must fit the 64-character form limit. `Language`: at least 2 trimmed characters. `Status`: value exists. `Visibility`: value exists. |
+| [`source-form-page.tsx`](../../../apps/portal/src/domains/sources/source-form-page.tsx) | Two steps. Select a file in upload mode or enter at least 3 trimmed locator characters. Set a language with at least 2 trimmed characters. The source type selects the input mode. URL validation runs separately. |
+| [`question-form-page.tsx`](../../../apps/portal/src/domains/questions/question-form-page.tsx) | `Space`: value exists. `Title`: at least 3 trimmed characters. `Status`: value exists. `Visibility`: value exists. `Origin channel` requires a selection on creation and is read-only on edit. New Questions use `99` for Other. Display legacy `26` as Other and preserve its stored value on updates. |
 | [`answer-form-page.tsx`](../../../apps/portal/src/domains/answers/answer-form-page.tsx) | `Question`: value exists. `Headline`: at least 3 trimmed characters. `Answer kind`: value exists. `Visibility`: value exists. Follow-up questions are optional and do not affect setup completion. |
 | [`tag-form-page.tsx`](../../../apps/portal/src/domains/tags/tag-form-page.tsx) | `Tag name`: at least 2 trimmed characters. |
 
@@ -132,7 +132,7 @@ These pages do not own the main QnA first-run sequence, but they contain guidanc
 |---|---|
 | [`auth-layout.tsx`](../../../apps/portal/src/domains/auth/auth-layout.tsx) | Shows the public module descriptions from the same navigation configuration as the sidebar. |
 | [`login-page.tsx`](../../../apps/portal/src/domains/auth/login-page.tsx) | Auth0 configuration warning and language selector. |
-| [`profile-settings-page.tsx`](../../../apps/portal/src/domains/settings/profile-settings-page.tsx) | Field descriptions for name, phone, language, and time zone, including language/time-zone resolution hints. |
+| [`profile-settings-page.tsx`](../../../apps/portal/src/domains/settings/profile-settings-page.tsx) | The Portal requires a phone number to save the profile. The account API allows a missing phone number. Clearing the profile language keeps the local device preference. The dashboard checks given name, phone, language and time zone for profile completeness, while the activation step checks only given name. |
 | [`general-settings-page.tsx`](../../../apps/portal/src/domains/settings/general-settings-page.tsx) | Appearance preference description for the current device. |
 | [`security-settings-page.tsx`](../../../apps/portal/src/domains/settings/security-settings-page.tsx) | Session sign-in explanation. |
 | [`members-page.tsx`](../../../apps/portal/src/domains/members/members-page.tsx) | Member access explanations, remove-member confirmation, and create-member field descriptions. |

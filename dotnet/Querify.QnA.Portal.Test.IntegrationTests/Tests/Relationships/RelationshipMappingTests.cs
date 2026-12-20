@@ -1,11 +1,14 @@
+using Microsoft.EntityFrameworkCore;
 using Querify.Models.QnA.Dtos.Answer;
 using Querify.Models.QnA.Dtos.Question;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Portal.Business.Answer.Commands.AddSource;
+using Querify.QnA.Portal.Business.Answer.Commands.RemoveSource;
 using Querify.QnA.Portal.Business.Answer.Queries.GetAnswerList;
 using Querify.QnA.Portal.Business.Answer.Queries.GetAnswer;
 using Querify.QnA.Portal.Business.Question.Commands.AddSource;
 using Querify.QnA.Portal.Business.Question.Commands.AddTag;
+using Querify.QnA.Portal.Business.Question.Commands.RemoveSource;
 using Querify.QnA.Portal.Business.Question.Queries.GetQuestion;
 using Querify.QnA.Portal.Business.Question.Queries.GetQuestionList;
 using Querify.QnA.Portal.Test.IntegrationTests.Helpers;
@@ -15,6 +18,52 @@ namespace Querify.QnA.Portal.Test.IntegrationTests.Tests.Relationships;
 
 public class RelationshipMappingTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SourceLinks_ReuseExactMatchAndRestoreAfterRemoval(bool onAnswer)
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var session = context.SessionService;
+        var space = await TestDataFactory.SeedSpaceAsync(db, session.TenantId);
+        var question = await TestDataFactory.SeedQuestionAsync(db, session.TenantId, space.Id);
+        var answer = await TestDataFactory.SeedAnswerAsync(db, session.TenantId, question.Id);
+        var source = await TestDataFactory.SeedSourceAsync(db, session.TenantId);
+        var ct = CancellationToken.None;
+
+        Task<Guid> Add(SourceRole role, int order) => onAnswer
+            ? new AnswersAddSourceCommandHandler(db, session).Handle(new AnswersAddSourceCommand
+            {
+                Request = new AnswerSourceLinkCreateRequestDto
+                    { AnswerId = answer.Id, SourceId = source.Id, Role = role, Order = order }
+            }, ct)
+            : new QuestionsAddSourceCommandHandler(db, session).Handle(new QuestionsAddSourceCommand
+            {
+                Request = new QuestionSourceLinkCreateRequestDto
+                    { QuestionId = question.Id, SourceId = source.Id, Role = role, Order = order }
+            }, ct);
+
+        var id = await Add(SourceRole.Evidence, 1);
+        db.ChangeTracker.Clear();
+        Assert.Equal(id, await Add(SourceRole.Evidence, 1));
+        Assert.NotEqual(id, await Add(SourceRole.Context, 1));
+        Assert.NotEqual(id, await Add(SourceRole.Evidence, 2));
+
+        if (onAnswer)
+            await new AnswersRemoveSourceCommandHandler(db, session).Handle(new AnswersRemoveSourceCommand
+                { AnswerId = answer.Id, SourceLinkId = id }, ct);
+        else
+            await new QuestionsRemoveSourceCommandHandler(db, session).Handle(new QuestionsRemoveSourceCommand
+                { QuestionId = question.Id, SourceLinkId = id }, ct);
+
+        db.ChangeTracker.Clear();
+        var ids = onAnswer ? db.AnswerSourceLinks.Select(x => x.Id) : db.QuestionSourceLinks.Select(x => x.Id);
+        Assert.DoesNotContain(id, await ids.ToArrayAsync(ct));
+        Assert.Equal(id, await Add(SourceRole.Evidence, 1));
+        Assert.Equal(3, await ids.CountAsync(ct));
+    }
+
     [Fact]
     public async Task Question_Query_ReturnsTagAndSourceRelationships()
     {

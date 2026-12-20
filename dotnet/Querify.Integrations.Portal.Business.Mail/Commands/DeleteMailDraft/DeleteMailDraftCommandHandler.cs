@@ -6,7 +6,7 @@ using MediatR;
 
 namespace Querify.Integrations.Portal.Business.Mail.Commands.DeleteMailDraft;
 
-// Gmail deletes drafts permanently. The log keeps the draft's recipients, subject, text and file names.
+// Gmail deletes drafts permanently. History keeps the same redacted snapshot used for edits.
 internal sealed class DeleteMailDraftCommandHandler(
     GoogleMail gmail,
     IGoogleMailCredentials credentials,

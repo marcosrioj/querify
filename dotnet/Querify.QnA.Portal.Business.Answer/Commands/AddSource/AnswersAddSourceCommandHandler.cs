@@ -19,8 +19,6 @@ public sealed class AnswersAddSourceCommandHandler(
         var userId = sessionService.GetUserId().ToString();
         var answer = await dbContext.Answers
             .Include(entity => entity.Question)
-            .Include(entity => entity.Sources)
-            .ThenInclude(link => link.Source)
             .SingleOrDefaultAsync(entity => entity.TenantId == tenantId && entity.Id == request.Request.AnswerId,
                 cancellationToken);
         var source = await dbContext.Sources
@@ -44,10 +42,6 @@ public sealed class AnswersAddSourceCommandHandler(
             tenantId,
             userId);
 
-        answer.Sources.Add(link);
-        source.Answers.Add(link);
-        dbContext.AnswerSourceLinks.Add(link);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return link.Id;
+        return await SourceLinkStore.EnsureAsync(dbContext, link, cancellationToken);
     }
 }

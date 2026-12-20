@@ -25,6 +25,7 @@ import {
   useQuestionList,
   useUpdateQuestionStatus,
 } from "@/domains/questions/hooks";
+import { questionTextSchema } from "@/domains/questions/schemas";
 import { useSource, useSourceList } from "@/domains/sources/hooks";
 import {
   useSpace,
@@ -230,6 +231,10 @@ export function SpaceDetailPage() {
   const [sourceSearch, setSourceSearch] = useState("");
   const [newQuestionTitle, setNewQuestionTitle] = useState("");
   const [newQuestionSummary, setNewQuestionSummary] = useState("");
+  const newQuestionText = questionTextSchema.safeParse({
+    title: newQuestionTitle.trim(),
+    summary: newQuestionSummary.trim() || undefined,
+  });
   const [relationshipTab, setRelationshipTab] = useState("questions");
   const [questionCreateOpen, setQuestionCreateOpen] = useState(false);
   const [questionFiltersOpen, setQuestionFiltersOpen] = useState(false);
@@ -947,17 +952,17 @@ export function SpaceDetailPage() {
                     className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      const title = newQuestionTitle.trim();
-
-                      if (!title) {
+                      if (
+                        !newQuestionText.success ||
+                        !newQuestionText.data.title
+                      ) {
                         return;
                       }
 
                       void createQuestion
                         .mutateAsync({
                           spaceId: id,
-                          title,
-                          summary: newQuestionSummary.trim() || undefined,
+                          ...newQuestionText.data,
                           contextNote: undefined,
                           status: QuestionStatus.Draft,
                           visibility: VisibilityScope.Internal,
@@ -1029,12 +1034,21 @@ export function SpaceDetailPage() {
                           />
                           <TextPreview text={newQuestionSummary} />
                         </div>
+                        {!newQuestionText.success && (
+                          <p role="alert" className="text-sm text-destructive">
+                            {translateText(
+                              newQuestionText.error.issues[0].message,
+                            )}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-end">
                         <Button
                           type="submit"
                           disabled={
-                            !newQuestionTitle.trim() || createQuestion.isPending
+                            !newQuestionText.success ||
+                            !newQuestionText.data.title ||
+                            createQuestion.isPending
                           }
                         >
                           <Plus className="size-4" />

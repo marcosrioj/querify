@@ -874,7 +874,6 @@ export function DashboardPage() {
     page: 1,
     pageSize: 1,
     sorting: "LastActivityAtUtc DESC",
-    status: QuestionStatus.Active,
     gcTime: DASHBOARD_QUERY_GC_TIME,
     staleTime: DASHBOARD_QUERY_STALE_TIME,
   });

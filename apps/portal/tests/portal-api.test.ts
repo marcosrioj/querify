@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { TenantEdition } from "../src/shared/constants/backend-enums";
+import {
+  ChannelKind,
+  displayChannelKind,
+  TenantEdition,
+} from "../src/shared/constants/backend-enums";
 import { portalLanguageOptions } from "../src/shared/lib/language";
 
 async function loadPortal(t: TestContext) {
@@ -21,11 +25,11 @@ const workspace = "860c3418-4ebc-4a73-ad31-fbb298560b49";
 const other = "20acade5-afa1-4402-be47-fcd12730b2e3";
 const getAccessToken = async () => "synthetic";
 
-function captureRequests(t: TestContext) {
+function captureRequests(t: TestContext, result: boolean | string = true) {
   const requests: Request[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     requests.push(new Request(url, init));
-    return Response.json(true);
+    return Response.json(result);
   });
   return requests;
 }
@@ -78,6 +82,29 @@ test("Client key reads and rotations send the workspace only in X-Tenant-Id", as
   assert.equal(requests.length, 2);
   await checkRequest(requests[0], "GET", base + "/get-client-key");
   await checkRequest(requests[1], "POST", base + "/generate-new-client-key");
+});
+
+test("Workspace creation omits tenant context and returns the new workspace ID", async (t) => {
+  const vite = await loadPortal(t);
+  const { createTenant } = await vite.ssrLoadModule(
+    "/src/domains/tenants/api.ts",
+  );
+  const requests = captureRequests(t, workspace);
+  const settings = { name: "Beta", edition: TenantEdition.Starter };
+  const id = await createTenant(getAccessToken, {
+    ...settings,
+    tenantId: other,
+  });
+
+  assert.equal(id, workspace);
+  assert.equal(requests.length, 1);
+  const [request] = requests;
+  const url = new URL(request.url);
+  assert.equal(request.method, "POST");
+  assert.equal(url.pathname, "/api/tenant/tenants/create");
+  assert.equal(url.search, "");
+  assert.equal(request.headers.has("X-Tenant-Id"), false);
+  assert.deepEqual(await request.json(), settings);
 });
 
 test("Workspace settings require a selection and post only name and edition to update", async (t) => {
@@ -158,5 +185,46 @@ test("Workspace 403s use the localized access message and preserve owner-only fe
       { MessageError: unavailable },
       messagesByLanguage[code][denied],
     );
+  }
+});
+
+test("Other uses 99 for new questions and recognizes 26 only for display", async (t) => {
+  const vite = await loadPortal(t);
+  const { questionFormSchema } = await vite.ssrLoadModule(
+    "/src/domains/questions/schemas.ts",
+  );
+  const origin = questionFormSchema.shape.originChannel;
+  assert.equal(ChannelKind.Other, 99);
+  assert.equal(displayChannelKind(26), ChannelKind.Other);
+  assert.equal(displayChannelKind(ChannelKind.Api), ChannelKind.Api);
+  assert.equal(origin.safeParse(26).success, false);
+  assert.equal(origin.parse("99"), 99);
+});
+
+test("Portal forms enforce model maxima and preserve stricter editorial limits", async (t) => {
+  const vite = await loadPortal(t);
+  for (const [domain, fields] of Object.entries({
+    space: { name: 200, slug: 64, summary: 1000, language: 16 },
+    source: { locator: 1000, mediaType: 100, metadataJson: 4000, language: 16 },
+    question: { title: 1000, summary: 500 },
+    answer: { headline: 250, body: 6000, authorLabel: 120 },
+  })) {
+    const module = await vite.ssrLoadModule(
+      `/src/domains/${domain}s/schemas.ts`,
+    );
+    const { shape } = module[`${domain}FormSchema`];
+    for (const [field, limit] of Object.entries(fields)) {
+      const value = (size: number) =>
+        field === "metadataJson"
+          ? JSON.stringify("x".repeat(size - 2))
+          : "x".repeat(size);
+      const context = `${domain}.${field}`;
+      assert.equal(shape[field].safeParse(value(limit)).success, true, context);
+      assert.equal(
+        shape[field].safeParse(value(limit + 1)).success,
+        false,
+        context,
+      );
+    }
   }
 });

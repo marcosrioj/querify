@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Building2, KeyRound } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { TenantSettingsSkeleton } from "@/domains/tenants/tenant-settings-skeleton";
 import {
+  useCreateTenantWorkspace,
   useGenerateClientKey,
   useTenantWorkspace,
   useUpdateTenantWorkspace,
@@ -43,7 +44,10 @@ import { TenantEditionBadge } from "@/shared/ui/status-badges";
 import { numericEnumSchema } from "@/shared/lib/zod";
 
 const workspaceSchema = z.object({
-  name: z.string().min(2, "Workspace name is required."),
+  name: z
+    .string()
+    .min(2, "Workspace name is required.")
+    .max(128, "Use up to 128 characters."),
   edition: numericEnumSchema(TenantEdition),
 });
 
@@ -57,24 +61,33 @@ export function TenantSettingsPage() {
     isOwner,
   } = useTenant();
   const { clientKeyQuery } = useTenantWorkspace();
+  const createWorkspace = useCreateTenantWorkspace();
   const updateWorkspace = useUpdateTenantWorkspace();
   const regenerateClientKey = useGenerateClientKey();
-  const canManageWorkspaceProfile = !currentWorkspace || isOwner;
+  const [creatingNew, setCreatingNew] = useState(false);
+  const creating = !currentWorkspace || creatingNew;
+  const pending = createWorkspace.isPending || updateWorkspace.isPending;
+  const canManageWorkspaceProfile = (creating || isOwner) && !pending;
 
-  const workspaceForm = useForm<WorkspaceFormValues>({
+  const createForm = useForm<WorkspaceFormValues>({
+    resolver: zodResolver(workspaceSchema),
+    defaultValues: { name: "", edition: TenantEdition.Starter },
+  });
+  const editForm = useForm<WorkspaceFormValues>({
     resolver: zodResolver(workspaceSchema),
     defaultValues: {
       name: currentWorkspace?.name ?? "",
       edition: currentWorkspace?.edition ?? TenantEdition.Starter,
     },
   });
+  const workspaceForm = creating ? createForm : editForm;
 
   useEffect(() => {
-    workspaceForm.reset({
+    editForm.reset({
       name: currentWorkspace?.name ?? "",
       edition: currentWorkspace?.edition ?? TenantEdition.Starter,
     });
-  }, [currentWorkspace, workspaceForm]);
+  }, [currentWorkspace, editForm]);
 
   const showLoadingState =
     isTenantLoading ||
@@ -143,6 +156,19 @@ export function TenantSettingsPage() {
             </CardHeading>
             <CardToolbar>
               <TenantEditionBadge edition={currentWorkspace.edition} />
+              {!creating && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    createForm.reset();
+                    setCreatingNew(true);
+                  }}
+                >
+                  {translateText("Create workspace")}
+                </Button>
+              )}
             </CardToolbar>
           </CardHeader>
           <CardContent>
@@ -165,15 +191,17 @@ export function TenantSettingsPage() {
           <CardHeader>
             <CardHeading>
               <CardTitle>{translateText("Workspace profile")}</CardTitle>
-              <CardDescription>
-                {translateText(
-                  "Rename the workspace and choose the active plan tier.",
-                )}
-              </CardDescription>
+              {!creating && (
+                <CardDescription>
+                  {translateText(
+                    "Rename the workspace and choose the active plan tier.",
+                  )}
+                </CardDescription>
+              )}
             </CardHeading>
             <CardToolbar>
               <Badge variant={isOwner ? "success" : "outline"}>
-                {!currentWorkspace
+                {creating
                   ? translateText("Workspace creation")
                   : isOwner
                     ? translateText("Owner access")
@@ -182,11 +210,18 @@ export function TenantSettingsPage() {
             </CardToolbar>
           </CardHeader>
           <CardContent>
-            <Form {...workspaceForm}>
+            <Form key={creating ? "create" : "edit"} {...workspaceForm}>
               <form
                 className="space-y-4"
-                onSubmit={workspaceForm.handleSubmit(async (values) => {
-                  await updateWorkspace.mutateAsync(values);
+                onSubmit={workspaceForm.handleSubmit((values) => {
+                  if (!canManageWorkspaceProfile) return;
+                  if (creating) {
+                    createWorkspace.mutate(values, {
+                      onSuccess: () => setCreatingNew(false),
+                    });
+                  } else {
+                    updateWorkspace.mutate(values);
+                  }
                 })}
               >
                 <TextField
@@ -205,20 +240,29 @@ export function TenantSettingsPage() {
                   disabled={!canManageWorkspaceProfile}
                   options={tenantEditionOptions}
                 />
-                <Button
-                  type="submit"
-                  disabled={
-                    !canManageWorkspaceProfile || updateWorkspace.isPending
-                  }
-                >
-                  {translateText("Save workspace")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={!canManageWorkspaceProfile}>
+                    {creating
+                      ? translateText("Create workspace")
+                      : translateText("Save workspace")}
+                  </Button>
+                  {creating && currentWorkspace && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => setCreatingNew(false)}
+                    >
+                      {translateText("Cancel")}
+                    </Button>
+                  )}
+                </div>
               </form>
             </Form>
           </CardContent>
         </Card>
 
-        {isOwner && (
+        {!creating && isOwner && (
           <Card>
             <CardHeader>
               <CardHeading>

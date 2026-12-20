@@ -1,6 +1,6 @@
 import type { GetAccessToken } from '@/platform/auth/types';
 import { portalRequest, requireTenantId } from '@/platform/api/http-client';
-import type { TenantUpdateRequestDto } from '@/domains/tenants/types';
+import type { TenantCreateRequestDto, TenantUpdateRequestDto } from '@/domains/tenants/types';
 
 export function getTenantClientKey(getAccessToken: GetAccessToken, tenantId?: string) {
   return portalRequest<string | null | undefined>({
@@ -18,6 +18,19 @@ export function generateTenantClientKey(getAccessToken: GetAccessToken, tenantId
     tenantId: requireTenantId(tenantId),
     method: 'POST',
     getAccessToken,
+  });
+}
+
+export function createTenant(
+  getAccessToken: GetAccessToken,
+  { name, edition }: TenantCreateRequestDto,
+) {
+  return portalRequest<string>({
+    service: 'tenant',
+    path: '/api/tenant/tenants/create',
+    method: 'POST',
+    getAccessToken,
+    body: { name, edition },
   });
 }
 

@@ -368,9 +368,9 @@ export function TagListPage() {
         <>
           <PageHeader
             title={
-              relationshipActive
+              scopeLabel
                 ? translateText("Tags for this {kind}", {
-                    kind: scopeLabel?.toLowerCase() ?? "record",
+                    kind: translateText(scopeLabel).toLowerCase(),
                   })
                 : "Tags"
             }

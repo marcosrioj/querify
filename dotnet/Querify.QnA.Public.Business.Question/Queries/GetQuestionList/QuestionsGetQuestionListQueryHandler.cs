@@ -73,7 +73,11 @@ public sealed class QuestionsGetQuestionListQueryHandler(
                 AiConfidenceScore = question.AiConfidenceScore,
                 FeedbackScore = question.FeedbackScore,
                 Sort = question.Sort,
-                AcceptedAnswerId = question.AcceptedAnswerId,
+                AcceptedAnswerId = question.AcceptedAnswer != null &&
+                                   question.AcceptedAnswer.Visibility == VisibilityScope.Public &&
+                                   question.AcceptedAnswer.Status == AnswerStatus.Active
+                    ? question.AcceptedAnswerId
+                    : null,
                 ParentAnswerId = question.ParentAnswer != null &&
                                  question.ParentAnswer.Visibility == VisibilityScope.Public &&
                                  question.ParentAnswer.Status == AnswerStatus.Active

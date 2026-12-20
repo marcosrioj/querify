@@ -1,0 +1,9 @@
+# Querify contributor instructions
+
+## Keep behavior, tests and documentation together
+
+1. Start with the [documentation index](docs/README.md) and the relevant workstream in the [execution guide](docs/execution-guide.md). Read the guides that own the affected behavior before editing. Check the implementation, current tests and actual callers on both sides of a contract.
+2. Preserve working business rules and existing data unless the request explicitly changes them. If a guide is stale, correct it. If an implementation contradicts an established contract, protect the working paths with regression tests and make the smallest compatible fix. Identify unresolved product decisions instead of silently changing permissions, visibility, billing, persisted values or provider side effects.
+3. In the same change, update each affected guide, example, command, API contract, user-facing instruction and test. Look for the old wording across `README.md`, `docs`, clients, tests and configuration. Keep proposals distinct from shipped behavior. Link new guides from the index. Technical documentation is in English. Business and user guides under `docs/business` are in Brazilian Portuguese.
+4. Run `node devops/local/verify-docs.mjs` from the root and the tests for the changed behavior. For Portal changes also run `npm run locales:check`, `npm test`, `npm run lint` and `npm run build` from `apps/portal`. Check translations and dynamic UI text manually. Use the backend and frontend validation guides for integration and browser checks. Use synthetic data and isolated databases. Never run Seed or Migration against an existing installation as a documentation check.
+5. Before finishing, compare the final diff with the guides again. Report any behavior changes, which documents were updated or why none needed changes, the checks run and any remaining gaps. Automated checks cover only part of the contract.

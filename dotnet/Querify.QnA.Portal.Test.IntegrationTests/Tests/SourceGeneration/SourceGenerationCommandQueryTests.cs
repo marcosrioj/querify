@@ -13,6 +13,39 @@ namespace Querify.QnA.Portal.Test.IntegrationTests.Tests.SourceGeneration;
 public sealed class SourceGenerationCommandQueryTests
 {
     [Fact]
+    public async Task FailedRun_StoresOnlyACodeAndMasksLegacyDiagnosticsInBothReads()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var session = context.SessionService;
+        var source = await TestDataFactory.SeedSourceAsync(db, session.TenantId);
+        var ct = CancellationToken.None;
+        var id = await new SourcesCreateSpaceGenerationRunCommandHandler(db, session).Handle(
+            new SourcesCreateSpaceGenerationRunCommand
+            {
+                SourceId = source.Id, Request = new SourceGenerateSpaceRequestDto()
+            }, ct);
+        // Generate a validation failure without involving a provider.
+        var run = await db.SourceGenerationRuns.SingleAsync(r => r.Id == id, ct);
+        run.Visibility = VisibilityScope.Public;
+        await db.SaveChangesAsync(ct);
+        await new SourcesExecuteSpaceGenerationRunCommandHandler(db, session).Handle(
+            new SourcesExecuteSpaceGenerationRunCommand { RunId = id }, ct);
+        db.ChangeTracker.Clear();
+        run = await db.SourceGenerationRuns.SingleAsync(r => r.Id == id, ct);
+        Assert.Equal(SourceGenerationRunStatus.Failed, run.Status);
+        Assert.Equal("source_generation_failed", run.FailureReason);
+        run.FailureReason = "Legacy provider exception with private details";
+        await db.SaveChangesAsync(ct);
+        var detail = await new SourcesGetSpaceGenerationRunQueryHandler(db, session).Handle(
+            new SourcesGetSpaceGenerationRunQuery { RunId = id }, ct);
+        var list = await new SourcesGetSpaceGenerationRunListQueryHandler(db, session).Handle(
+            new SourcesGetSpaceGenerationRunListQuery { SourceId = source.Id, MaxResultCount = 10 }, ct);
+        Assert.Equal("source_generation_failed", detail.FailureReason);
+        Assert.Equal(detail.FailureReason, Assert.Single(list.Items).FailureReason);
+    }
+
+    [Fact]
     public async Task GenerateSpaceFromSource_CreatesDraftGraphAndCompletedRun()
     {
         using var context = TestContext.Create();

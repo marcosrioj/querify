@@ -24,7 +24,7 @@ The Querify team configures one MCP server and one Auth0 API per environment. Ne
 
 ### Configure the shared API
 
-1. Use the [database guide](../backend/tools/migration-tool.md) to check the existing Tenant, Planning, Integrations and QnA schemas. Every call records Planning activity, including reads. The user must have signed into the Portal and have an active workspace membership.
+1. Use the [database guide](../backend/tools/migration-tool.md) to check the existing Tenant, Planning, Integrations and QnA schemas. Planning records calls to recognized tools, including reads. Initialization, discovery, tool lists and unknown tool names bypass this history. The user must have signed into the Portal and have an active workspace membership.
 2. In the Portal's [Auth0 tenant](https://manage.auth0.com/), register **one** [RS256 API](https://auth0.com/docs/get-started/apis/api-settings) for MCP. Set its identifier to the public base URL including `/api/mcp`, without a trailing slash, query or fragment. Keep the Portal audience separate. Add the [scopes](#tools-and-scopes) you intend to allow. Use a short access token lifetime.
 3. Set `VITE_MCP_URL` and `JwtAuthentication__Audience` to the exact same base URL. Set `JwtAuthentication__Authority` to the HTTPS issuer, including its trailing slash. Local Compose derives both server settings from `VITE_MCP_URL` and `VITE_AUTH0_DOMAIN`. Restart Vite or rebuild the Portal after changing the base URL.
 4. Check **Settings → Advanced → Settings** in Auth0. For apps sending only the base `resource`, enable [Resource Parameter Compatibility Profile](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile). Review the tenant-wide impact on upstream identity providers first. Enable **Include Issuer in Authorization Responses** when required by the app. Verify that discovery advertises issuer support and the returned `iss` matches. Auth0 prioritizes explicit `audience`. Otherwise the resource needs an exact API identifier. Do not register one API per workspace or change the tenant-wide default audience.
@@ -167,7 +167,7 @@ Only the browser interprets presentation. Checklist marks do not change task com
 
 Search `question_tags` and combine an exact `tag`, `search`, `spaceId` and `unanswered` in `questions_list`. Use `question_get` to verify the preferred answer, date, status, source channel and version. Check for multiple answers and ask the owner about missing or conflicting guidance. A draft does not establish approval.
 
-Start with `qna_list_spaces`. A new entry needs its owning Querify space. The following arguments for `question_create` save a question, optional answer and tags in one transaction.
+Start with `qna_list_spaces`. A new entry needs its owning Querify space. Include all four fields in `entry` for `question_create`. To leave the question unanswered, send `"answer": null`. To omit tags, send `"tags": []`. An absent `answer` field fails validation. The following example saves the question, answer and tags in one transaction.
 
 ```json
 {
@@ -181,7 +181,7 @@ Start with `qna_list_spaces`. A new entry needs its owning Querify space. The fo
 }
 ```
 
-Match Querify limits of 1,000 characters for the question and 6,000 for the answer. Supply up to 12 tags of 1–48 characters each. For `question_update`, send the current `id`, `detail` and a complete `entry` with `version`, `question`, `answer` and `tags`. A null answer reopens the draft. For `question_delete` supply `id`, `version` and `detail`. A changed version requires rereading. These single-answer tools edit internal drafts with at most one internal draft answer and no dependent follow-up questions. Use the Portal for published content or more complex graphs.
+Match Querify limits of 1,000 characters for the question and 6,000 for the answer. Supply up to 12 tags of 1–48 characters each. For `question_update`, send the current `id`, `detail` and a complete `entry` with `version`, `question`, `answer` and `tags`. A null answer reopens the draft. To change only the tags, copy the question and answer exactly from `question_get`. This preserves whitespace and the stored headline, even when the headline stands in for a missing answer body. Querify trims surrounding whitespace on new or changed text. For `question_delete` supply `id`, `version` and `detail`. A changed version requires rereading. These single-answer tools edit internal drafts with at most one internal draft answer and no dependent follow-up questions. Use the Portal for published content or more complex graphs.
 
 The original `qna_*` tools remain available for native space, source, answer and search workflows. Generated content remains internal for review. Source generation runs the QnA execution handler in-process. Check the returned run ID with `qna_get_source_generation_run`.
 

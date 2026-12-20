@@ -44,9 +44,9 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 
 ### 1. CQRS write contract
 
-- Command handlers return only simple values: `Guid`, `bool`, `string`, or `void`.
-- Complex response types belong to query handlers only.
-- Commands must never return DTOs, lists, paged results, or wrapper response objects.
+- Command handlers default to `Guid`, `bool`, `string` or `void`.
+- Reserve complex responses for query handlers, subject to the upload-intent exception below.
+- Keep DTOs, lists, paged results and wrapper response objects out of other commands.
 - The only current exception is QnA Source `upload-intent`, which returns the short-lived
   presigned upload credential required for the immediate direct browser PUT.
 - Other command handlers must never implement `IRequestHandler<TCommand, TComplex>` where `TComplex` is a DTO, list, paged result, or wrapper object.
@@ -55,11 +55,11 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 
 ### 2. Write path behavior
 
-- `POST`, `PUT`, and `PATCH` endpoints return simple write outcomes only.
-- The QnA Source `upload-intent` endpoint is the only current exception because it returns
+- `POST`, `PUT` and `PATCH` endpoints normally return simple write outcomes. The Stripe webhook acknowledges new and duplicate events with an empty 200.
+- The QnA Source `upload-intent` endpoint is the only complex write response because it returns
   the short-lived presigned upload credential tied to the newly-created pending source.
 - Services and controllers stay orchestration-thin.
-- For async write processing, return correlation `Guid` and use `202 Accepted`.
+- Default to a correlation `Guid` and `202 Accepted` for new asynchronous requests. Preserve the [existing HTTP contracts](solution-cqrs-write-rules.md#existing-http-contracts).
 
 ### 3. Read path performance
 
@@ -68,8 +68,8 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 - Do not materialize EF entities only to call a mapper when the same shape can be expressed with `Select(...)`.
 - Avoid `Include(...)` in query handlers. Use DTO projection, filtered child subqueries, or separate explicit queries for optional collections.
 - Apply filters and sorting on `IQueryable` before `CountAsync`, `Skip`, and `Take`; page parent rows before loading expensive child details.
-- Public query handlers must honor include flags by not loading omitted collections.
-- For reads by primary key, unique slug, or another constrained unique key, use `FirstOrDefaultAsync` and rely on database constraints for uniqueness.
+- Public detail reads must honor their include flags. The [question list](dotnet-backend-overview.md#question-reads) always returns summaries. Exclude private history fields and storage metadata from public projections.
+- Prefer `FirstOrDefaultAsync` on primary keys, unique slugs and other constrained keys. The BackOffice `GetTenantConnection` query deliberately uses `SingleOrDefaultAsync` on the primary key to assert uniqueness.
 - When adding a query filter, search field, sort field, or high-cardinality relationship lookup, add or update the matching EF index and migration in the owning persistence project.
 - Keep returned columns limited to the DTO contract; never return internal fields because they are easy to load.
 
@@ -97,7 +97,7 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 - Command handlers and query handlers own the use-case logic directly, matching the solution's physical project pattern.
 - Do not introduce generic module helper files such as `*Operations.cs`, `PagedQuery.cs`, `<Module>ProjectionMapper.cs`, `<Module>ActivityMetadata.cs`, or `SignalRequestContext.cs`.
 - The allowed helper exception is a feature-specific request-context helper such as `FeedbackRequestContext.cs` or `VoteRequestContext.cs`.
-- Module persistence entities must stay anemic.
+- Keep product entities anemic. Preserve the [shared Tenant operations](#shared-control-plane-operations) in their current control-plane boundary.
 - Do not add command-like methods, factory methods, behavior methods, or convenience projection properties to module persistence entities.
 - Keep state transitions, relation management, validation, and projection shaping inside commands, queries, and feature-local private methods.
 - Behavior must live in its owning feature and persistence projects.
@@ -122,7 +122,7 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 - Public QnA uses the tenant resolved from `X-Client-Key`. Keep tenant filtering active for public reads and signals.
 - Module `DbContext` classes live under `DbContext/<Module>DbContext.cs`.
 - Save-time persistence concerns live under focused `DbContext/<Concern>` folders.
-- `Extensions` folders are reserved for service collection registration and composition wiring.
+- Reserve `Extensions` for registration and composition, with the existing `ControlPlaneQueue` exception below.
 - These rules are the default pattern for tenant module persistence.
 - Module invariants and tenant-integrity checks that must run before audit/history belong in `OnBeforeSaveChangesRules()`.
 - Auto-history capture belongs in `OnBeforeSaveChanges()` so it runs after soft-delete and audit rules.
@@ -148,15 +148,19 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 | Location | Allowed | Not allowed |
 |---|---|---|
 | `Commands/<Action>` | write request plus handler orchestration, including worker batch workflow behavior | read DTO shaping, query concerns |
-| `Queries/<Action>` | read handlers plus projection mapping | write mutations |
+| `Queries/<Action>` | read handlers and DTO projection, with the [Planning recurrence exception](dotnet-backend-overview.md#planning-and-integrations) | other write mutations |
 | `Controllers` | HTTP mapping such as status code, routing, request and response transport | business rules, data access logic, feature telemetry spans |
 | `Service` | thin application coordination, MediatR dispatch, and feature telemetry spans | HTTP concerns, DTO projection for reads after write, EF workflow, broker behavior, storage behavior, domain decisions |
 | `Abstractions` | interfaces and contracts only | implementations or behavior |
-| `Extensions` | DI and composition wiring only | business logic |
+| `Extensions` | DI and composition wiring, existing Tenant `ControlPlaneQueue` | new business logic |
 | `DbContext` | context classes and save-time persistence concerns such as tenant integrity, audit, soft delete, and auto history | command/query orchestration or feature business workflow |
 | `DbContext/TenantIntegrity` | one focused tenant relationship guard per entity or relationship | generic helpers unrelated to tenant-owned relationships |
 | `Dtos`, `Enums`, `Models` | data shape and types only | domain or orchestration behavior |
-| `Helpers` | generic pure helpers | use-case workflows or feature business rules |
+| `Helpers` | pure helpers, approved feature request contexts and existing `TenantUserHelper` | new use-case workflows or feature business rules |
+
+### Shared control-plane operations
+
+`Querify.Common.EntityFramework.Tenant` shares three operations across entry points. `Tenant.RotateClientKey()` replaces the tenant key. `Extensions/ControlPlaneQueue` owns queue claims, leases and finalization. `Helpers/TenantUserHelper` resolves members, adds and removes memberships, applies ownership changes and persists membership updates. Preserve these responsibilities when maintaining existing callers. Keep new feature behavior in its owning action or reusable domain rules.
 
 Hard rule: do not place new behavior in folders that already exist for a different concern.
 
@@ -197,8 +201,8 @@ Hard rule: do not place new behavior in folders that already exist for a differe
    - Each extracted class has one reason to change.
    - Prefer small feature-local collaborators such as `Validator`, `Policy`, `Loader`, `Executor`, or `Projector` over one large utility class.
 
-5. Apply decomposition triggers consistently.
-   - Split when `Handle(...)` is roughly over 40 to 60 lines, has more than three branch families, or has more than two side-effect categories.
+5. Use method size and complexity to prioritize review.
+   - Review `Handle(...)` around 40–60 lines. Prioritize methods with more than three branch families or more than two kinds of side effects. The line count is a review trigger. Split by responsibility while preserving transaction and publication order.
    - Split when a method name needs "and" to describe its responsibility.
 
 6. Reuse with the right ownership boundary.
@@ -212,16 +216,18 @@ Use this sequence in order:
 
 1. Keep the command or query contract unchanged.
 2. Split `Handle(...)` into clearly named private phases first.
-3. If still too large, extract feature-local collaborators inside the same action boundary:
-   - `Commands/<Action>/`: `Command`, `Handler`, `Validator`, `Policy`, `Executor`
-   - `Queries/<Action>/`: `Query`, `Handler`, `Filter`, `Projector` or `Mapper`, `ReadModelFactory` as needed
+3. Keep any action-local collaborator as a private nested or internal type in the handler file. Architecture tests accept only the following filenames in action folders.
+   - `Commands/<Action>/` accepts `*Command.cs` and `*CommandHandler.cs`. Put a local validator or policy in the latter.
+   - `Queries/<Action>/` accepts `*Query.cs` and `*QueryHandler.cs`. Put a local filter or projector in the latter.
 4. Keep orchestration order explicit in handler code so transaction and side-effect order is obvious.
 5. If logic is reused across multiple actions, move it to the correct shared behavior location, not to `Extensions` or `Controllers`.
-6. If flow is long-running or crosses external systems, convert to async orchestration and return correlation `Guid` with `202 Accepted`.
+6. Consider asynchronous orchestration with a `Guid` and `202 Accepted` for new long-running flows. Preserve existing timing and response contracts.
 
 Never solve a big command by moving behavior to unrelated folders.
 
 ## API Write Response Conventions
+
+Apply these defaults to new operations. See the [existing HTTP contracts](solution-cqrs-write-rules.md#existing-http-contracts) for uploads, generation, answer transitions, invitations and Stripe.
 
 - `POST` create -> `201` plus `Guid`
 - `PUT` or `PATCH` update -> `200` plus `Guid` or `bool`
@@ -237,12 +243,12 @@ structured API response.
 - malformed, missing, or invalid request context -> `BadRequest`, `Unauthorized`, or `Forbidden`
   according to the existing middleware and endpoint pattern
 - domain or workflow rule rejected by user input -> `UnprocessableEntity`
-- duplicate or conflicting resource state -> `Conflict`
+- duplicate or conflicting resource state -> `Conflict` by default. A duplicate member invitation and an attempt to remove an owner return `BadRequest`. Repeating an identical question or answer source link returns the existing link ID.
 
 Do not throw `InvalidOperationException` from controllers, services, command handlers, or query
-handlers for user-correctable API errors. The API error middleware only serializes
-`ApiErrorException` into `{ errorCode, messageError, data }`; other exceptions can leak as developer
-exception pages or generic server errors during local and hosted API runs.
+handlers for user-correctable API errors. `ApiErrorHandlingMiddleware` catches
+`ApiErrorException` and sends `{ ErrorCode, MessageError, Data }` with PascalCase keys.
+`Data` is null or a string containing serialized JSON. Other exceptions may reach a different error handler.
 
 Treat the `ApiErrorException` message as a frontend localization contract. Prefer stable,
 user-facing English messages that can be used as Portal translation keys. If the message must
@@ -263,7 +269,7 @@ fallback.
 - command return type is a simple value only, except documented source upload-intent credential creation
 - no read-after-write query in command paths
 - write endpoints and services do not return read DTOs
-- `Handle(...)` is bounded and oversized logic was decomposed using the slicing rules
+- long or complex `Handle(...)` methods were reviewed for responsibility, side-effect order and transaction boundaries
 - every extracted class has a single responsibility and clear name
 - behavior stays in the owning command or query flow or feature-local collaborators, not controllers, generic helpers, or module persistence entities
 - query handlers use no-tracking DTO projections and avoid `Include` unless a documented exception proves it is the cheaper read path

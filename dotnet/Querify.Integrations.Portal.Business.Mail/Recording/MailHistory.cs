@@ -103,18 +103,31 @@ internal sealed class MailHistory(ITaskItemService tasks, ICalendarService calen
         return list.Length == 0 ? null : list;
     }
 
-    // The recorded view of a draft or message at Gmail, for comparison with a change.
+    // Omit the body if it contains quote markers, including quotes pasted into a new draft.
+    public static string? DraftBody(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        foreach (var line in text.AsSpan().EnumerateLines())
+        {
+            var value = line.TrimStart();
+            if (value.StartsWith(">") || value.StartsWith("-----Original Message-----", StringComparison.OrdinalIgnoreCase)
+                || value.StartsWith("---------- Forwarded message ---------", StringComparison.OrdinalIgnoreCase))
+                return null;
+        }
+        return text;
+    }
+
+    // The recorded view of a draft at Gmail, for comparison with a change.
     public static Dictionary<string, string?> Snapshot(GoogleMail.Message message)
     {
         var payload = message.Payload;
-        var body = MailMime.Text(payload, MailRules.MaxBody);
         return new()
         {
             ["To"] = Recipients(MailCompose.Addresses(MailMime.Find(payload, "To"))),
             ["Cc"] = Recipients(MailCompose.Addresses(MailMime.Find(payload, "Cc"))),
             ["Bcc"] = Recipients(MailCompose.Addresses(MailMime.Find(payload, "Bcc"))),
             ["Subject"] = MailCompose.Line(MailMime.Find(payload, "Subject")),
-            ["Body"] = body.Length == 0 ? null : body,
+            ["Body"] = DraftBody(MailMime.StandaloneDraftText(payload)),
             ["Attachments"] = PartFiles(payload),
         };
     }
