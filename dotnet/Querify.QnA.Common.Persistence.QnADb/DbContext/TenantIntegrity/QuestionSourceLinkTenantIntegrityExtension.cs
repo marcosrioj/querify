@@ -17,11 +17,11 @@ internal static class QuestionSourceLinkTenantIntegrityExtension
             TenantIntegrityGuard.EnsureTenantMatch(
                 link.TenantId,
                 cache.GetQuestionTenant(link.QuestionId),
-                nameof(QuestionSourceLink.QuestionId));
+                nameof(Question), link.QuestionId);
             TenantIntegrityGuard.EnsureTenantMatch(
                 link.TenantId,
                 cache.GetSourceTenant(link.SourceId),
-                nameof(QuestionSourceLink.SourceId));
+                nameof(Source), link.SourceId);
         }
     }
 }

@@ -17,13 +17,13 @@ internal static class SourceGenerationRunTenantIntegrityExtension
             TenantIntegrityGuard.EnsureTenantMatch(
                 run.TenantId,
                 cache.GetSourceTenant(run.SourceId),
-                nameof(SourceGenerationRun.SourceId));
+                nameof(Source), run.SourceId);
 
             if (run.CreatedSpaceId.HasValue)
                 TenantIntegrityGuard.EnsureTenantMatch(
                     run.TenantId,
                     cache.GetSpaceTenant(run.CreatedSpaceId.Value),
-                    nameof(SourceGenerationRun.CreatedSpaceId));
+                    nameof(Space), run.CreatedSpaceId.Value);
         }
     }
 }

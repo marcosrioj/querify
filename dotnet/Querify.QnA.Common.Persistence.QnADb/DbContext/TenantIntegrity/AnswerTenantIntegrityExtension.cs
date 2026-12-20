@@ -20,7 +20,7 @@ internal static class AnswerTenantIntegrityExtension
             TenantIntegrityGuard.EnsureTenantMatch(
                 answer.TenantId,
                 cache.GetQuestionTenant(answer.QuestionId),
-                nameof(Answer.QuestionId));
+                nameof(Question), answer.QuestionId);
 
             if (answer.Visibility is VisibilityScope.Public &&
                 answer.Status is not AnswerStatus.Active)

@@ -3,10 +3,12 @@ using Querify.Tenant.Portal.Business.User.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Querify.Common.Infrastructure.Core.Middleware;
 
 namespace Querify.Tenant.Portal.Business.User.Controllers;
 
 [Authorize]
+[AccountScoped]
 [ApiController]
 [Route("api/user")]
 public class UserController(IUserProfileService userProfileService) : ControllerBase

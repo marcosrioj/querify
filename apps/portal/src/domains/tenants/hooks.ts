@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  createOrUpdateTenant,
   generateTenantClientKey,
   getTenantClientKey,
+  updateTenant,
 } from '@/domains/tenants/api';
-import type { TenantCreateOrUpdateRequestDto } from '@/domains/tenants/types';
+import type { TenantUpdateRequestDto } from '@/domains/tenants/types';
 import { useAuth } from '@/platform/auth/use-auth';
 import { useTenant } from '@/platform/tenant/use-tenant';
 import { translateText } from '@/shared/lib/i18n-core';
@@ -38,8 +38,8 @@ export function useUpdateTenantWorkspace() {
 
   return useMutation({
     mutationKey: ['portal', 'tenant-domain', 'update-workspace'],
-    mutationFn: (body: TenantCreateOrUpdateRequestDto) =>
-      createOrUpdateTenant(getAccessToken, currentTenantId, body),
+    mutationFn: (body: TenantUpdateRequestDto) =>
+      updateTenant(getAccessToken, currentTenantId, body),
     onSuccess: async () => {
       toast.success(translateText('Workspace settings saved.'));
       await Promise.all([

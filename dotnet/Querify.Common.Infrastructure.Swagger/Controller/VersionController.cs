@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Querify.Common.Infrastructure.Core.Middleware;
 
 namespace Querify.Common.Infrastructure.Swagger.Controller;
 
+[AccountScoped]
 [ApiController]
 [Route("version")]
 public class VersionController : ControllerBase

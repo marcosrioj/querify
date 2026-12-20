@@ -5,7 +5,8 @@ namespace Querify.Tenant.Portal.Business.Tenant.Abstractions;
 public interface ITenantService
 {
     Task<List<TenantSummaryDto>> GetAll(CancellationToken token);
-    Task<bool> CreateOrUpdate(TenantCreateOrUpdateRequestDto requestDto, CancellationToken token);
-    Task<string?> GetClientKey(Guid tenantId, CancellationToken token);
-    Task<string> GenerateNewClientKey(Guid tenantId, CancellationToken token);
+    Task<Guid> Create(TenantPortalCreateRequestDto requestDto, CancellationToken token);
+    Task<bool> Update(TenantPortalUpdateRequestDto requestDto, CancellationToken token);
+    Task<string?> GetClientKey(CancellationToken token);
+    Task<string> GenerateNewClientKey(CancellationToken token);
 }

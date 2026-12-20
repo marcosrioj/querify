@@ -18,18 +18,23 @@ This guide maps each entry point to the identity it accepts and the records it m
 ## Tenant and user resolution
 
 1. Authentication validates the bearer token. `UserResolutionMiddleware` maps the external subject to a local `User.Id`. Creating a user on first Portal sign-in requires a verified email. BackOffice checks the global administrator role.
-2. For endpoints marked `WorkspaceRequired`, `TenantResolutionMiddleware` requires exactly one nonempty GUID in `X-Tenant-Id`. `ITenantMembership` checks the active workspace, user and membership. Workspace administration also checks the member's role.
-3. `ISessionService.GetTenantId()` returns the authorized workspace. It fails if the request has no such context. `GetUserId()` supplies the local user identity. Profile and workspace discovery can operate before a workspace selection.
-4. Scoped EF registration resolves the module's connection using the authorized workspace. Tenant filters continue to apply even when many workspaces share the same PostgreSQL database. Planning and Integrations additionally enforce the user boundary.
+2. The Tenant and QnA Portal hosts require authentication and apply `WorkspaceRequired` to every controller by default. `[AccountScoped]` overrides the workspace requirement while keeping authentication. The `[AllowAnonymous]` Gmail push endpoint validates Google's identity separately.
+3. For workspace operations, `TenantResolutionMiddleware` requires exactly one nonempty GUID in `X-Tenant-Id`. A missing or repeated header, an invalid GUID or the all-zero GUID returns 400. `ITenantMembership` checks the active workspace, user and membership on every request. A nonexistent, inactive or deleted workspace and a workspace the caller has not joined all return 403 with `The selected workspace is not available for the current user.`
+4. `ISessionService.GetTenantId()` returns the authorized workspace and fails without a resolved context. `GetUserId()` supplies the local user identity. A query parameter cannot override the workspace. Swagger marks the header as required only for workspace operations.
+5. Scoped EF registration resolves the module's connection using the authorized workspace. Tenant filters continue to apply even when many workspaces share the same PostgreSQL database. Planning and Integrations additionally enforce the user boundary.
 
 An owner adds a member with a name and email address. If no account exists, the membership references a user whose `ExternalId` is null. The first sign-in binds the verified address to the authenticated subject. A different subject cannot claim the same account. A repeat invitation cannot rename a person or change an existing role.
 
 | Action | Required access |
 |---|---|
+| Read or update `/api/user/user-profile`, list active memberships with `GET /api/tenant/tenants/get-all` or create a workspace | Signed-in account, no workspace header required |
+| Call `GET /version` on either Portal host | Signed-in account, no workspace header required |
 | Select a workspace, use its QnA resources or list its members | Active membership |
 | Read or update Planning or Integrations records | Active membership and the record's user identity |
-| Rename the workspace, change edition, manage members, read billing or rotate the client key | Workspace owner |
+| Rename the workspace, change edition, manage members, view or rotate the client key, or read billing | Workspace owner |
 | Administer users, transfer ownership and configure database routes | Global BackOffice administrator |
+
+Send `{ name, edition }` to `POST /api/tenant/tenants/create` to become the owner of a new workspace (201 with its ID). Use `POST /api/tenant/tenants/update` to update the selected workspace (200 with a boolean). Both requests and member invitations reject a body containing `tenantId` with 400.
 
 Transfer ownership before removing an owner or deleting their account. The Portal derives the role from the selected workspace's `currentUserRole`. The API checks the membership in the control plane on each request.
 
@@ -38,7 +43,7 @@ Transfer ownership before removing an owner or deleting their account. The Porta
 - QnA Public requires exactly one `X-Client-Key`. `ClientKeyResolutionMiddleware` resolves the active tenant through `ITenantClientKeyResolver` before QnA handlers run. Public access uses the same tenant filters plus the public visibility rules.
 - Stripe webhook ingress validates the provider signature. The worker checks saved provider bindings and rejects conflicting tenant metadata.
 - Gmail push ingress checks the Google identity, subscription and mailbox, then revalidates membership for the owner of the stored subscription. Caller-supplied workspace fields cannot change that owner.
-- [MCP](../../integrations/mcp-server.md) authorizes each invocation and dispatches into the same feature implementations used by the APIs. HTTP uses a separate API audience.
+- [MCP](../../integrations/mcp-server.md) authorizes each invocation and dispatches into the same feature implementations used by the APIs. MCP HTTP clients send `X-Tenant-Id` to `/api/mcp` and use a separate API audience.
 
 ### Database routing
 

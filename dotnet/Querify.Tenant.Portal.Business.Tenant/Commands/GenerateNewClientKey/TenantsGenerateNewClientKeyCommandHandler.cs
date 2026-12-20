@@ -11,7 +11,7 @@ public class TenantsGenerateNewClientKeyCommandHandler(
 {
     public async Task<string> Handle(TenantsGenerateNewClientKeyCommand request, CancellationToken cancellationToken)
     {
-        var tenant = await tenantPortalAccessService.GetOwnedTenantAsync(request.TenantId, cancellationToken);
+        var tenant = await tenantPortalAccessService.GetOwnedTenantAsync(cancellationToken);
 
         var clientKey = tenant.RotateClientKey();
 

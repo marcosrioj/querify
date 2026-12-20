@@ -38,7 +38,7 @@ public class TenantUserCommandQueryTests
             context.SessionService,
             new TenantPortalAccessService(context.DbContext, context.SessionService));
         var result = await handler.Handle(
-            new TenantUsersGetTenantUserListQuery { TenantId = tenantId },
+            new TenantUsersGetTenantUserListQuery(),
             CancellationToken.None);
 
         Assert.Equal(2, result.Count);
@@ -71,7 +71,6 @@ public class TenantUserCommandQueryTests
         var id = await handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
-                TenantId = tenantId,
                 Name = "Invitee",
                 Email = "invitee@example.test"
             },
@@ -107,7 +106,6 @@ public class TenantUserCommandQueryTests
         var id = await handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
-                TenantId = tenantId,
                 Name = "Invitee",
                 Email = "invitee@example.test"
             },
@@ -153,7 +151,6 @@ public class TenantUserCommandQueryTests
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
-                TenantId = tenantId,
                 Name = "After",
                 Email = "member@example.test"
             },
@@ -193,7 +190,6 @@ public class TenantUserCommandQueryTests
         var error = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
-                TenantId = tenantId,
                 Name = "Updated Owner",
                 Email = $"{currentUserId:N}@example.test"
             },
@@ -234,13 +230,36 @@ public class TenantUserCommandQueryTests
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
             new TenantUsersAddTenantMemberCommand
             {
-                TenantId = tenantId,
                 Name = "Invitee",
                 Email = "invitee@example.test"
             },
             CancellationToken.None));
 
         Assert.Equal(403, exception.ErrorCode);
+    }
+
+    [Fact]
+    public async Task DeleteTenantUser_OnlyUsesTheSessionWorkspaceEvenWhenBothAreOwned()
+    {
+        using var context = TestContext.Create();
+        var db = context.DbContext;
+        var user = context.SessionService.GetUserId();
+        var first = await TestDataFactory.SeedTenantAsync(db, id: context.SessionService.GetTenantId(), userId: user);
+        var second = await TestDataFactory.SeedTenantAsync(db, userId: user);
+        var foreign = await TestDataFactory.SeedTenantUserAsync(db, second.Id);
+        var handler = new TenantUsersDeleteTenantUserCommandHandler(db,
+            new TenantPortalAccessService(db, context.SessionService));
+        var error = await Assert.ThrowsAsync<ApiErrorException>(() =>
+            handler.Handle(new TenantUsersDeleteTenantUserCommand { Id = foreign.Id }, default));
+        Assert.Equal(404, error.ErrorCode);
+        Assert.Equal($"Tenant user '{foreign.Id}' was not found.", error.Message);
+        Assert.True(await db.TenantUsers.AnyAsync(m => m.TenantId == second.Id && m.Id == foreign.Id));
+
+        var owner = first.TenantUsers.Single();
+        var rejected = await Assert.ThrowsAsync<ApiErrorException>(() =>
+            handler.Handle(new TenantUsersDeleteTenantUserCommand { Id = owner.Id }, default));
+        Assert.Equal(400, rejected.ErrorCode);
+        Assert.True(await db.TenantUsers.AnyAsync(m => m.TenantId == first.Id && m.Id == owner.Id));
     }
 
     [Fact]
@@ -268,7 +287,7 @@ public class TenantUserCommandQueryTests
             new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         await handler.Handle(
-            new TenantUsersDeleteTenantUserCommand { TenantId = tenantId, Id = memberLink.Id },
+            new TenantUsersDeleteTenantUserCommand { Id = memberLink.Id },
             CancellationToken.None);
 
         var visibleTenantUser = await context.DbContext.TenantUsers
@@ -314,7 +333,7 @@ public class TenantUserCommandQueryTests
             new TenantPortalAccessService(context.DbContext, context.SessionService));
 
         var exception = await Assert.ThrowsAsync<ApiErrorException>(() => handler.Handle(
-            new TenantUsersDeleteTenantUserCommand { TenantId = tenantId, Id = memberLink.Id },
+            new TenantUsersDeleteTenantUserCommand { Id = memberLink.Id },
             CancellationToken.None));
 
         Assert.Equal(403, exception.ErrorCode);

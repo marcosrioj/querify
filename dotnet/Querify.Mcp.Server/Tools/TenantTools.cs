@@ -14,8 +14,7 @@ namespace Querify.Mcp.Server.Tools;
 [McpServerToolType]
 public sealed class TenantTools(
     IMediator mediator,
-    IBillingPortalService billing,
-    McpRequestContext requestContext)
+    IBillingPortalService billing)
 {
     [McpServerTool(
         Name = McpToolNames.TenantListWorkspaces,
@@ -42,7 +41,7 @@ public sealed class TenantTools(
         CancellationToken cancellationToken = default)
     {
         return McpToolExecution.ExecuteAsync(async () =>
-            await mediator.Send(new TenantsGetClientKeyQuery { TenantId = requestContext.Session.TenantId }, cancellationToken));
+            await mediator.Send(new TenantsGetClientKeyQuery(), cancellationToken));
     }
 
     [McpServerTool(
@@ -56,7 +55,7 @@ public sealed class TenantTools(
         CancellationToken cancellationToken = default)
     {
         return McpToolExecution.ExecuteAsync(async () =>
-            await mediator.Send(new TenantUsersGetTenantUserListQuery { TenantId = requestContext.Session.TenantId }, cancellationToken));
+            await mediator.Send(new TenantUsersGetTenantUserListQuery(), cancellationToken));
     }
 
     [McpServerTool(
@@ -84,7 +83,7 @@ public sealed class TenantTools(
         CancellationToken cancellationToken = default)
     {
         return McpToolExecution.ExecuteAsync(async () =>
-            await billing.GetSummary(requestContext.Session.TenantId, cancellationToken));
+            await billing.GetSummary(cancellationToken));
     }
 
     [McpServerTool(
@@ -98,7 +97,7 @@ public sealed class TenantTools(
         CancellationToken cancellationToken = default)
     {
         return McpToolExecution.ExecuteAsync(async () =>
-            await billing.GetSubscription(requestContext.Session.TenantId, cancellationToken));
+            await billing.GetSubscription(cancellationToken));
     }
 
 }

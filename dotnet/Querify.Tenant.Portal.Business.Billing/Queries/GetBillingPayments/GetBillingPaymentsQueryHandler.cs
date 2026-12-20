@@ -1,4 +1,5 @@
 using Querify.Common.EntityFramework.Tenant;
+using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Common.EntityFramework.Tenant.Entities;
 using Querify.Models.Common.Dtos;
 using Querify.Models.Tenant.Dtos.Billing;
@@ -7,16 +8,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Querify.Tenant.Portal.Business.Billing.Queries.GetBillingPayments;
 
-public sealed class GetBillingPaymentsQueryHandler(TenantDbContext dbContext)
+public sealed class GetBillingPaymentsQueryHandler(TenantDbContext dbContext, ISessionService sessionService)
     : IRequestHandler<GetBillingPaymentsQuery, PagedResultDto<BillingPaymentDto>>
 {
     public async Task<PagedResultDto<BillingPaymentDto>> Handle(
         GetBillingPaymentsQuery request,
         CancellationToken cancellationToken)
     {
+        var tenantId = sessionService.GetTenantId();
         var query = dbContext.BillingPayments
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId);
+            .Where(entry => entry.TenantId == tenantId);
 
         query = ApplySorting(query, request.Request.Sorting);
 

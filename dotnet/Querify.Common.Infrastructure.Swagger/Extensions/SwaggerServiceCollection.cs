@@ -1,4 +1,5 @@
 using Querify.Common.Infrastructure.Core.Middleware;
+using Querify.Common.Infrastructure.Swagger.Filters;
 using Querify.Common.Infrastructure.Swagger.Options;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -110,28 +111,12 @@ public static class SwaggerServiceCollection
             c.AddSecurityDefinition("OAuth2", scheme);
 
             if (options?.EnableTenantHeader ?? true)
-            {
-                var tenantScheme = CreateContextHeaderSecurityScheme(options, contextHeaderName);
+                c.OperationFilter<TenantHeaderOperationFilter>();
 
-                c.AddSecurityDefinition("ContextHeader", tenantScheme);
-                c.AddSecurityRequirement(document =>
-                {
-                    var requirement = new OpenApiSecurityRequirement
-                    {
-                        [new OpenApiSecuritySchemeReference("OAuth2", document)] = []
-                    };
-
-                    requirement[new OpenApiSecuritySchemeReference("ContextHeader", document)] = [];
-                    return requirement;
-                });
-            }
-            else
+            c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
             {
-                c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
-                {
-                    [new OpenApiSecuritySchemeReference("OAuth2", document)] = []
-                });
-            }
+                [new OpenApiSecuritySchemeReference("OAuth2", document)] = []
+            });
         });
     }
 

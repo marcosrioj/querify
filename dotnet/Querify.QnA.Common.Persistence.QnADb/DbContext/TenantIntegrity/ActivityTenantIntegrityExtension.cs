@@ -24,12 +24,12 @@ internal static class ActivityTenantIntegrityExtension
             TenantIntegrityGuard.EnsureTenantMatch(
                 activity.TenantId,
                 cache.GetQuestionTenant(activity.QuestionId),
-                nameof(Activity.QuestionId));
+                nameof(Question), activity.QuestionId);
 
             if (activity.AnswerId is not Guid answerId) continue;
 
             var answer = cache.GetAnswer(answerId);
-            TenantIntegrityGuard.EnsureTenantMatch(activity.TenantId, answer.TenantId, nameof(Activity.AnswerId));
+            TenantIntegrityGuard.EnsureTenantMatch(activity.TenantId, answer.TenantId, nameof(Answer), answerId);
 
             if (answer.QuestionId != activity.QuestionId)
                 throw new ApiErrorException(

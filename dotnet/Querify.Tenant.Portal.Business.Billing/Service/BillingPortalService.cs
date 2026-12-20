@@ -15,53 +15,42 @@ public sealed class BillingPortalService(
     ITenantPortalAccessService tenantPortalAccessService)
     : IBillingPortalService
 {
-    public async Task<TenantBillingSummaryDto> GetSummary(Guid tenantId, CancellationToken cancellationToken)
+    public async Task<TenantBillingSummaryDto> GetSummary(CancellationToken cancellationToken)
     {
-        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
-        return await mediator.Send(new GetBillingSummaryQuery { TenantId = tenantId }, cancellationToken) ??
+        var tenantId = await tenantPortalAccessService.EnsureOwnerAccessAsync(cancellationToken);
+        return await mediator.Send(new GetBillingSummaryQuery(), cancellationToken) ??
                new TenantBillingSummaryDto { TenantId = tenantId };
     }
 
     public async Task<TenantSubscriptionDetailDto> GetSubscription(
-        Guid tenantId,
         CancellationToken cancellationToken)
     {
-        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
-        return await mediator.Send(new GetBillingSubscriptionQuery { TenantId = tenantId }, cancellationToken) ??
+        var tenantId = await tenantPortalAccessService.EnsureOwnerAccessAsync(cancellationToken);
+        return await mediator.Send(new GetBillingSubscriptionQuery(), cancellationToken) ??
                new TenantSubscriptionDetailDto { TenantId = tenantId };
     }
 
     public async Task<PagedResultDto<BillingInvoiceDto>> GetInvoices(
-        Guid tenantId,
         BillingInvoiceGetAllRequestDto requestDto,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(requestDto);
 
-        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(cancellationToken);
         return await mediator.Send(
-            new GetBillingInvoicesQuery
-            {
-                TenantId = tenantId,
-                Request = requestDto
-            },
+            new GetBillingInvoicesQuery { Request = requestDto },
             cancellationToken);
     }
 
     public async Task<PagedResultDto<BillingPaymentDto>> GetPayments(
-        Guid tenantId,
         BillingPaymentGetAllRequestDto requestDto,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(requestDto);
 
-        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
+        await tenantPortalAccessService.EnsureOwnerAccessAsync(cancellationToken);
         return await mediator.Send(
-            new GetBillingPaymentsQuery
-            {
-                TenantId = tenantId,
-                Request = requestDto
-            },
+            new GetBillingPaymentsQuery { Request = requestDto },
             cancellationToken);
     }
 }

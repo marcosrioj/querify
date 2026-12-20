@@ -5,11 +5,12 @@ namespace Querify.Common.EntityFramework.Core.Tenant.DbContext.TenantIntegrity;
 
 public static class TenantIntegrityGuard
 {
-    public static void EnsureTenantMatch(Guid expectedTenantId, Guid actualTenantId, string relationshipName)
+    public static void EnsureTenantMatch(Guid expectedTenantId, Guid actualTenantId, string entityName, Guid referencedId)
     {
         if (actualTenantId != expectedTenantId)
-            throw new ApiErrorException(
-                $"Cross-tenant relationship detected for '{relationshipName}'. Expected tenant '{expectedTenantId}' but found '{actualTenantId}'.",
-                (int)HttpStatusCode.Forbidden);
+            throw ReferenceNotFound(entityName, referencedId);
     }
+
+    public static ApiErrorException ReferenceNotFound(string entityName, Guid referencedId) =>
+        new($"Referenced {entityName} '{referencedId}' was not found.", (int)HttpStatusCode.NotFound);
 }

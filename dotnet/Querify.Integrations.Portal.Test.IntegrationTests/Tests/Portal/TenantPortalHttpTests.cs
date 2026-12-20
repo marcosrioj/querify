@@ -37,7 +37,7 @@ namespace Querify.Integrations.Portal.Test.IntegrationTests.Tests.Portal;
 
 // Execute the production host, JWT handler, TenantResolutionMiddleware and session providers.
 // Only the issuer's metadata, persistence and network-backed cache are local test substitutes.
-public sealed class TenantPortalHttpTests : IAsyncLifetime
+public sealed partial class TenantPortalHttpTests : IAsyncLifetime
 {
     private const string Issuer = "https://issuer.example.test/";
     private const string Audience = "https://portal.example.test";
@@ -119,7 +119,7 @@ public sealed class TenantPortalHttpTests : IAsyncLifetime
     {
         using var client = Client(owner, workspace);
         var response = await client.PostAsJsonAsync("/api/tenant/tenant-users/add-tenant-member",
-            new { tenantId = workspace, email = "test@example.test", name = "Test", role = "Owner" });
+            new { email = "test@example.test", name = "Test", role = "Owner" });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 

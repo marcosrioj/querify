@@ -1,4 +1,5 @@
 using Querify.Common.EntityFramework.Tenant;
+using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.Tenant.Dtos.Billing;
 using Querify.Models.Tenant.Enums;
 using MediatR;
@@ -6,16 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Querify.Tenant.Portal.Business.Billing.Queries.GetBillingSubscription;
 
-public sealed class GetBillingSubscriptionQueryHandler(TenantDbContext dbContext)
+public sealed class GetBillingSubscriptionQueryHandler(TenantDbContext dbContext, ISessionService sessionService)
     : IRequestHandler<GetBillingSubscriptionQuery, TenantSubscriptionDetailDto?>
 {
     public async Task<TenantSubscriptionDetailDto?> Handle(
         GetBillingSubscriptionQuery request,
         CancellationToken cancellationToken)
     {
+        var tenantId = sessionService.GetTenantId();
         var tenantExists = await dbContext.Tenants
             .AsNoTracking()
-            .AnyAsync(entry => entry.Id == request.TenantId, cancellationToken);
+            .AnyAsync(entry => entry.Id == tenantId, cancellationToken);
         if (!tenantExists)
         {
             return null;
@@ -23,7 +25,7 @@ public sealed class GetBillingSubscriptionQueryHandler(TenantDbContext dbContext
 
         var subscription = await dbContext.TenantSubscriptions
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId)
+            .Where(entry => entry.TenantId == tenantId)
             .Select(entry => new TenantSubscriptionDetailDto
             {
                 Id = entry.Id,
@@ -46,7 +48,7 @@ public sealed class GetBillingSubscriptionQueryHandler(TenantDbContext dbContext
 
         var providerSubscriptions = await dbContext.BillingProviderSubscriptions
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId)
+            .Where(entry => entry.TenantId == tenantId)
             .OrderByDescending(entry => entry.LastEventCreatedAtUtc ?? entry.UpdatedDate ?? entry.CreatedDate)
             .Select(entry => new BillingProviderSubscriptionDto
             {
@@ -73,7 +75,7 @@ public sealed class GetBillingSubscriptionQueryHandler(TenantDbContext dbContext
         {
             return new TenantSubscriptionDetailDto
             {
-                TenantId = request.TenantId,
+                TenantId = tenantId,
                 DefaultProvider = BillingProviderType.Unknown,
                 Status = TenantSubscriptionStatus.Unknown,
                 ProviderSubscriptions = providerSubscriptions

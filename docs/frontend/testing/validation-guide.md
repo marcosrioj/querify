@@ -6,7 +6,7 @@ This document defines how the Portal frontend is currently validated and what mu
 
 ## Current state
 
-The Node test runner exercises Planning date handling, recurrence payloads, conflicts, explicit reminders, activity comparisons provider callback isolation, workspace selection, role-based navigation, login return paths and upload notification payloads using synthetic data. The production build first type-checks the application project with `npm run typecheck`. Use browser checks for navigation, visual layout and provider interactions.
+The Node test runner exercises Planning date handling, recurrence payloads, conflicts, explicit reminders, activity comparisons, provider callback isolation, workspace selection, role-based navigation, login return paths and upload notification payloads using synthetic data. `tests/portal-api.test.ts` checks workspace headers, request bodies and localized 403 feedback with a simulated HTTP response. The production build first type-checks the application project with `npm run typecheck`. Use browser checks for navigation, visual layout and provider interactions.
 
 ## Required validation commands
 
@@ -32,10 +32,18 @@ Verify:
 - protected routes behave correctly when unauthenticated
 - authenticated routes render with the correct tenant context
 - a first sign-in with an unverified or conflicting email shows a localized explanation and keeps protected screens closed
-- the same account can own one workspace and be a member in another. Confirm that only the owner requests billing and the public key, and both roles can list members
-- revoke membership after opening the switcher and verify the selection is rejected
 - switch accounts and verify the workspace preference, cached data and inbox are isolated
 - deliver a source notification for another active workspace and verify the navigation confirmation, unchanged hub connection and cache isolation. Inactive workspaces must not appear
+
+### Workspace access
+
+Use disposable workspaces A and B with distinct members, keys and billing data. Follow [Portal runtime](../tools/portal-runtime.md) to sign in with a test account that owns A and is a member of B.
+
+- In the browser network panel, verify that loading and saving the profile and listing workspaces omit `X-Tenant-Id`. The switcher lists only active memberships. Authenticated workspace creation and `GET /version` also work without this header.
+- In A, add and remove a test member, rotate the test client key, review billing and save workspace settings. Each request must send exactly one `X-Tenant-Id` for A and omit `tenantId` from the URL and body. Verify the invitation sends only `name` and `email`, and the settings update sends only `name` and `edition`.
+- Switch to B. Confirm its data is unchanged, both roles can list members and only owners can manage members, edit settings or request client keys and billing.
+- With the switcher open in A, have B’s owner revoke the test account’s membership. Selecting B must fail. A request from a tab still using B must return 403 and display the localized equivalent of “You do not have access to this workspace.”
+- Compare a missing record with a reference to a record in another workspace. Both should show the same missing-record feedback without workspace IDs.
 
 ### Planning and integration changes
 
@@ -45,7 +53,7 @@ Verify:
 - Filter the activity log to changes. Review a multiline edit, open the notes thread, add a reply and verify the original interaction remains visible.
 - Change workspace with an unsaved editor and with a confirmation open. Check that no draft, current selection or cached results leak between users or workspaces.
 - Check the Gmail and OpenAI consent return, invalid callback, workspace copy confirmation and disabled watch actions. Use synthetic accounts. Do not send messages to real recipients.
-- Confirm MCP configuration contains only the service URL and workspace header and provides no bearer token or database credentials.
+- Open `/app/mcp` in each workspace. The service URL and audience stay at `VITE_MCP_URL`. Only the copied `X-Tenant-Id` changes. Confirm the configuration contains no bearer token or database credentials.
 
 ### Domain data-flow changes
 

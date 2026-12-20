@@ -13,9 +13,9 @@ public class TenantUserController(ITenantUserService tenantUserService) : Contro
 {
     [HttpGet("get-all")]
     [ProducesResponseType(typeof(List<TenantUserDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll([FromQuery] Guid tenantId, CancellationToken token)
+    public async Task<IActionResult> GetAll(CancellationToken token)
     {
-        var result = await tenantUserService.GetAll(tenantId, token);
+        var result = await tenantUserService.GetAll(token);
         return Ok(result);
     }
 
@@ -29,9 +29,9 @@ public class TenantUserController(ITenantUserService tenantUserService) : Contro
 
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Delete(Guid id, [FromQuery] Guid tenantId, CancellationToken token)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken token)
     {
-        await tenantUserService.Delete(tenantId, id, token);
+        await tenantUserService.Delete(id, token);
         return NoContent();
     }
 }

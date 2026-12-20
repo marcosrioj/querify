@@ -43,8 +43,9 @@ public sealed class MailController(IMailService service) : ControllerBase
     [HttpPost(MailStore.PushRoute)]
     [RequestSizeLimit(16384)]
     [ProducesResponseType<bool>(StatusCodes.Status200OK)]
-    public Task<bool> Receive(Guid tenantId, Guid id, [FromBody] MailPushRequestDto request, CancellationToken ct) =>
-        service.Receive(tenantId, id, request, Request.Headers.Authorization.ToString(), ct);
+    public Task<bool> Receive([FromRoute(Name = "tenantId")] Guid workspaceId, Guid id,
+        [FromBody] MailPushRequestDto request, CancellationToken ct) =>
+        service.Receive(workspaceId, id, request, Request.Headers.Authorization.ToString(), ct);
 
     [HttpPost("connect")]
     [ProducesResponseType<string>(StatusCodes.Status200OK)]

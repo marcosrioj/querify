@@ -1,6 +1,7 @@
 using Querify.Models.Tenant.Dtos.Tenant;
 using Querify.Tenant.Portal.Business.Tenant.Abstractions;
-using Querify.Tenant.Portal.Business.Tenant.Commands.CreateOrUpdateTenants;
+using Querify.Tenant.Portal.Business.Tenant.Commands.CreateTenant;
+using Querify.Tenant.Portal.Business.Tenant.Commands.UpdateTenant;
 using Querify.Tenant.Portal.Business.Tenant.Commands.GenerateNewClientKey;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetAllTenants;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetClientKey;
@@ -15,28 +16,33 @@ public class TenantService(IMediator mediator) : ITenantService
         return mediator.Send(new TenantsGetAllTenantsQuery(), token);
     }
 
-    public Task<bool> CreateOrUpdate(TenantCreateOrUpdateRequestDto requestDto,
-        CancellationToken token)
+    public Task<Guid> Create(TenantPortalCreateRequestDto requestDto, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(requestDto);
-
-        var command = new TenantsCreateOrUpdateTenantsCommand
+        return mediator.Send(new TenantsCreateTenantCommand
         {
-            TenantId = requestDto.TenantId,
             Name = requestDto.Name,
             Edition = requestDto.Edition
-        };
-
-        return mediator.Send(command, token);
+        }, token);
     }
 
-    public Task<string?> GetClientKey(Guid tenantId, CancellationToken token)
+    public Task<bool> Update(TenantPortalUpdateRequestDto requestDto, CancellationToken token)
     {
-        return mediator.Send(new TenantsGetClientKeyQuery { TenantId = tenantId }, token);
+        ArgumentNullException.ThrowIfNull(requestDto);
+        return mediator.Send(new TenantsUpdateTenantCommand
+        {
+            Name = requestDto.Name,
+            Edition = requestDto.Edition
+        }, token);
     }
 
-    public Task<string> GenerateNewClientKey(Guid tenantId, CancellationToken token)
+    public Task<string?> GetClientKey(CancellationToken token)
     {
-        return mediator.Send(new TenantsGenerateNewClientKeyCommand { TenantId = tenantId }, token);
+        return mediator.Send(new TenantsGetClientKeyQuery(), token);
+    }
+
+    public Task<string> GenerateNewClientKey(CancellationToken token)
+    {
+        return mediator.Send(new TenantsGenerateNewClientKeyCommand(), token);
     }
 }

@@ -9,9 +9,9 @@ namespace Querify.Tenant.Portal.Business.Tenant.Service;
 
 public class TenantUserService(IMediator mediator) : ITenantUserService
 {
-    public Task<List<TenantUserDto>> GetAll(Guid tenantId, CancellationToken token)
+    public Task<List<TenantUserDto>> GetAll(CancellationToken token)
     {
-        return mediator.Send(new TenantUsersGetTenantUserListQuery { TenantId = tenantId }, token);
+        return mediator.Send(new TenantUsersGetTenantUserListQuery(), token);
     }
 
     public Task<Guid> AddTenantMember(AddTenantMemberRequestDto requestDto, CancellationToken token)
@@ -20,14 +20,13 @@ public class TenantUserService(IMediator mediator) : ITenantUserService
 
         return mediator.Send(new TenantUsersAddTenantMemberCommand
         {
-            TenantId = requestDto.TenantId,
             Name = requestDto.Name,
             Email = requestDto.Email
         }, token);
     }
 
-    public Task Delete(Guid tenantId, Guid id, CancellationToken token)
+    public Task Delete(Guid id, CancellationToken token)
     {
-        return mediator.Send(new TenantUsersDeleteTenantUserCommand { TenantId = tenantId, Id = id }, token);
+        return mediator.Send(new TenantUsersDeleteTenantUserCommand { Id = id }, token);
     }
 }

@@ -21,7 +21,7 @@ internal static class QuestionTenantIntegrityExtension
             TenantIntegrityGuard.EnsureTenantMatch(
                 question.TenantId,
                 cache.GetSpaceTenant(question.SpaceId),
-                nameof(Question.SpaceId));
+                nameof(Space), question.SpaceId);
 
             if (question.Visibility is VisibilityScope.Public &&
                 question.Status is not QuestionStatus.Active)
@@ -35,7 +35,7 @@ internal static class QuestionTenantIntegrityExtension
                 TenantIntegrityGuard.EnsureTenantMatch(
                     question.TenantId,
                     parentAnswer.TenantId,
-                    nameof(Question.ParentAnswerId));
+                    nameof(Answer), parentAnswerId);
 
                 EnsureNoRecursiveParentAnswerCycle(cache, question, parentAnswer);
             }
@@ -46,7 +46,7 @@ internal static class QuestionTenantIntegrityExtension
                 TenantIntegrityGuard.EnsureTenantMatch(
                     question.TenantId,
                     acceptedAnswer.TenantId,
-                    nameof(Question.AcceptedAnswerId));
+                    nameof(Answer), acceptedAnswerId);
 
                 if (acceptedAnswer.QuestionId != question.Id)
                     throw new ApiErrorException(

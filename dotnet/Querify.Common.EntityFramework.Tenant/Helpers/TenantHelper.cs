@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Text;
 
@@ -30,5 +31,31 @@ public static class TenantHelper
         return sb.Length >= 1
             ? sb.ToString()
             : string.Empty;
+    }
+
+    public static async Task<string> GenerateUniqueSlugAsync(
+        this TenantDbContext dbContext,
+        string tenantName,
+        Guid? tenantId,
+        CancellationToken cancellationToken)
+    {
+        var baseSlug = GenerateSlug(tenantName);
+        if (string.IsNullOrWhiteSpace(baseSlug))
+        {
+            baseSlug = $"tenant{Guid.NewGuid():N}";
+        }
+
+        var candidate = baseSlug;
+        var counter = 2;
+
+        while (await dbContext.Tenants
+                   .AsNoTracking()
+                   .AnyAsync(entity => entity.Id != tenantId && entity.Slug == candidate, cancellationToken))
+        {
+            candidate = $"{baseSlug}{counter}";
+            counter++;
+        }
+
+        return candidate;
     }
 }

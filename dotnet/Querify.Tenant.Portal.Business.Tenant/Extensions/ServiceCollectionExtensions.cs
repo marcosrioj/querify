@@ -1,5 +1,5 @@
 using Querify.Tenant.Portal.Business.Tenant.Abstractions;
-using Querify.Tenant.Portal.Business.Tenant.Commands.CreateOrUpdateTenants;
+using Querify.Tenant.Portal.Business.Tenant.Commands.CreateTenant;
 using Querify.Tenant.Portal.Business.Tenant.Service;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,7 +13,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<ITenantUserService, TenantUserService>();
         services.AddMediatR(config =>
-            config.RegisterServicesFromAssemblyContaining<TenantsCreateOrUpdateTenantsCommandHandler>());
+            config.RegisterServicesFromAssemblyContaining<TenantsCreateTenantCommandHandler>());
 
         return services;
     }

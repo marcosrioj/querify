@@ -150,7 +150,7 @@ Process:
 17. When a new or changed entity implements `IMustHaveTenant` and references another tenant-owned entity, update the owning `DbContext` to enforce tenant integrity before save.
 18. Follow the module `DbContext` pattern: call `EnsureTenantIntegrity()` from `OnBeforeSaveChangesRules()`, place one focused rule per checked entity or relationship under `DbContext/TenantIntegrity/<Entity>TenantIntegrityExtension.cs`, and keep `Extensions` folders for service registration only.
 19. Resolve referenced tenant ids with `TenantIntegrityLookupCacheBase` or a module-specific `TenantIntegrityLookupCache`, using `IgnoreQueryFilters()` so tenant filters and soft-delete do not hide invalid relationships.
-20. Throw on cross-tenant links or missing references. If a tenant-owned entity has no tenant-owned relationships, record that no additional tenant-integrity rule is needed instead of adding empty validation code.
+20. Return the same 404 and message for a cross-tenant link as for a missing reference. Keep tenant IDs out of errors. If a tenant-owned entity has no tenant-owned relationships, record that no additional tenant-integrity rule is needed instead of adding empty validation code.
 
 When deleting a property or enum, immediately search for all compile-time and string references:
 
@@ -285,7 +285,7 @@ Rules:
 - Write endpoints return simple write results.
 - GET endpoints return read DTOs.
 - Action route segments use lowercase kebab-case.
-- Portal flows use authenticated tenant context, usually `X-Tenant-Id`.
+- Portal workspace operations use only the session resolved from `X-Tenant-Id`. Mark account operations with `[AccountScoped]` and review their endpoint allowlist.
 - Public QnA flows resolve tenant through `X-Client-Key`.
 
 When deleting behavior, remove the obsolete endpoint, service method, command, query, handler, helper, extension method, registration, factory path, seed branch, UI hook, API client method, and tests together. Do not leave dead API surface or support classes that write ignored fields, wrap deleted enum values, or preserve workflows that no longer exist.

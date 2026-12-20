@@ -141,13 +141,13 @@ public class TenantDbContext(
             }).SingleOrDefault();
 
         if (route == null)
-            throw new ApiErrorException($"Tenant '{tenantId}' was not found.", (int)HttpStatusCode.NotFound);
+            throw new ApiErrorException("The requested record was not found.", (int)HttpStatusCode.NotFound);
 
         var connectionString = route.Connection;
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new ApiErrorException(
-                $"Tenant '{tenantId}' has no active {module} connection string.",
+                "The service is unavailable right now.",
                 errorCode: (int)HttpStatusCode.InternalServerError);
         }
 

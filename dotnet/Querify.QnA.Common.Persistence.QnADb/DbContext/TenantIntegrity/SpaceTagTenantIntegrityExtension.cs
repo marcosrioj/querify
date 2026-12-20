@@ -17,11 +17,11 @@ internal static class SpaceTagTenantIntegrityExtension
             TenantIntegrityGuard.EnsureTenantMatch(
                 link.TenantId,
                 cache.GetSpaceTenant(link.SpaceId),
-                nameof(SpaceTag.SpaceId));
+                nameof(Space), link.SpaceId);
             TenantIntegrityGuard.EnsureTenantMatch(
                 link.TenantId,
                 cache.GetTagTenant(link.TagId),
-                nameof(SpaceTag.TagId));
+                nameof(Tag), link.TagId);
         }
     }
 }

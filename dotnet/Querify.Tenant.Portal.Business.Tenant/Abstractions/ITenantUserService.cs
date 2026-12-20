@@ -4,7 +4,7 @@ namespace Querify.Tenant.Portal.Business.Tenant.Abstractions;
 
 public interface ITenantUserService
 {
-    Task<List<TenantUserDto>> GetAll(Guid tenantId, CancellationToken token);
+    Task<List<TenantUserDto>> GetAll(CancellationToken token);
     Task<Guid> AddTenantMember(AddTenantMemberRequestDto requestDto, CancellationToken token);
-    Task Delete(Guid tenantId, Guid id, CancellationToken token);
+    Task Delete(Guid id, CancellationToken token);
 }

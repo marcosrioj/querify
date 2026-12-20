@@ -1,9 +1,7 @@
 using Querify.Common.EntityFramework.Core.Tenant.DbContext.TenantIntegrity;
-using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Models.QnA.Enums;
 using Querify.QnA.Common.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using System.Net;
 
 namespace Querify.QnA.Common.Persistence.QnADb.DbContext.TenantIntegrity;
 
@@ -43,9 +41,7 @@ internal sealed class TenantIntegrityLookupCache(QnADbContext dbContext)
             .SingleOrDefault();
 
         if (databaseLookup is null)
-            throw new ApiErrorException(
-                $"Referenced {nameof(Question)} '{id}' was not found.",
-                (int)HttpStatusCode.NotFound);
+            throw TenantIntegrityGuard.ReferenceNotFound(nameof(Question), id);
 
         _questions[id] = databaseLookup;
         return databaseLookup;
@@ -70,9 +66,7 @@ internal sealed class TenantIntegrityLookupCache(QnADbContext dbContext)
             .SingleOrDefault();
 
         if (databaseLookup is null)
-            throw new ApiErrorException(
-                $"Referenced {nameof(Answer)} '{id}' was not found.",
-                (int)HttpStatusCode.NotFound);
+            throw TenantIntegrityGuard.ReferenceNotFound(nameof(Answer), id);
 
         _answers[id] = databaseLookup;
         return databaseLookup;

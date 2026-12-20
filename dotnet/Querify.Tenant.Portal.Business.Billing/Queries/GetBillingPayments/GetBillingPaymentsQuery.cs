@@ -6,6 +6,5 @@ namespace Querify.Tenant.Portal.Business.Billing.Queries.GetBillingPayments;
 
 public sealed class GetBillingPaymentsQuery : IRequest<PagedResultDto<BillingPaymentDto>>
 {
-    public required Guid TenantId { get; set; }
     public required BillingPaymentGetAllRequestDto Request { get; set; }
 }

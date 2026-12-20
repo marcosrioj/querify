@@ -15,8 +15,7 @@ public class TenantUsersAddTenantMemberCommandHandler(
 {
     public async Task<Guid> Handle(TenantUsersAddTenantMemberCommand request, CancellationToken cancellationToken)
     {
-        var tenantId = request.TenantId;
-        await tenantPortalAccessService.EnsureOwnerAccessAsync(tenantId, cancellationToken);
+        var tenantId = await tenantPortalAccessService.EnsureOwnerAccessAsync(cancellationToken);
         return await dbContext.AddMembershipAsync(tenantId, request.Email, request.Name,
             TenantUserRoleType.Member, cancellationToken);
     }

@@ -1,4 +1,3 @@
-using Querify.Common.Infrastructure.Core.Extensions;
 using Querify.Models.Common.Dtos;
 using Querify.Models.Tenant.Dtos.Billing;
 using Querify.Tenant.Portal.Business.Billing.Abstractions;
@@ -17,8 +16,7 @@ public sealed class BillingController(IBillingPortalService billingService) : Co
     [ProducesResponseType(typeof(TenantBillingSummaryDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSummary(CancellationToken token)
     {
-        var tenantId = HttpContext.GetTenantIdFromHeader();
-        var result = await billingService.GetSummary(tenantId, token);
+        var result = await billingService.GetSummary(token);
         return Ok(result);
     }
 
@@ -26,8 +24,7 @@ public sealed class BillingController(IBillingPortalService billingService) : Co
     [ProducesResponseType(typeof(TenantSubscriptionDetailDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSubscription(CancellationToken token)
     {
-        var tenantId = HttpContext.GetTenantIdFromHeader();
-        var result = await billingService.GetSubscription(tenantId, token);
+        var result = await billingService.GetSubscription(token);
         return Ok(result);
     }
 
@@ -37,8 +34,7 @@ public sealed class BillingController(IBillingPortalService billingService) : Co
         [FromQuery] BillingInvoiceGetAllRequestDto requestDto,
         CancellationToken token)
     {
-        var tenantId = HttpContext.GetTenantIdFromHeader();
-        var result = await billingService.GetInvoices(tenantId, requestDto, token);
+        var result = await billingService.GetInvoices(requestDto, token);
         return Ok(result);
     }
 
@@ -48,8 +44,7 @@ public sealed class BillingController(IBillingPortalService billingService) : Co
         [FromQuery] BillingPaymentGetAllRequestDto requestDto,
         CancellationToken token)
     {
-        var tenantId = HttpContext.GetTenantIdFromHeader();
-        var result = await billingService.GetPayments(tenantId, requestDto, token);
+        var result = await billingService.GetPayments(requestDto, token);
         return Ok(result);
     }
 }

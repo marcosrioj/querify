@@ -1,4 +1,5 @@
 using Querify.Common.EntityFramework.Tenant;
+using Querify.Common.Infrastructure.Core.Abstractions;
 using Querify.Models.Tenant.Dtos.Billing;
 using Querify.Models.Tenant.Enums;
 using MediatR;
@@ -6,16 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Querify.Tenant.Portal.Business.Billing.Queries.GetBillingSummary;
 
-public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext)
+public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext, ISessionService sessionService)
     : IRequestHandler<GetBillingSummaryQuery, TenantBillingSummaryDto?>
 {
     public async Task<TenantBillingSummaryDto?> Handle(
         GetBillingSummaryQuery request,
         CancellationToken cancellationToken)
     {
+        var tenantId = sessionService.GetTenantId();
         var tenantExists = await dbContext.Tenants
             .AsNoTracking()
-            .AnyAsync(entry => entry.Id == request.TenantId, cancellationToken);
+            .AnyAsync(entry => entry.Id == tenantId, cancellationToken);
         if (!tenantExists)
         {
             return null;
@@ -23,7 +25,7 @@ public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext)
 
         var subscription = await dbContext.TenantSubscriptions
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId)
+            .Where(entry => entry.TenantId == tenantId)
             .Select(entry => new
             {
                 entry.PlanCode,
@@ -38,7 +40,7 @@ public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext)
 
         var entitlement = await dbContext.TenantEntitlementSnapshots
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId)
+            .Where(entry => entry.TenantId == tenantId)
             .Select(entry => new TenantEntitlementSnapshotDto
             {
                 Id = entry.Id,
@@ -55,7 +57,7 @@ public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext)
 
         var lastInvoice = await dbContext.BillingInvoices
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId)
+            .Where(entry => entry.TenantId == tenantId)
             .OrderByDescending(entry => entry.PaidAtUtc ?? entry.UpdatedDate ?? entry.CreatedDate)
             .Select(invoice => new BillingInvoiceDto
             {
@@ -78,7 +80,7 @@ public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext)
 
         var lastPayment = await dbContext.BillingPayments
             .AsNoTracking()
-            .Where(entry => entry.TenantId == request.TenantId)
+            .Where(entry => entry.TenantId == tenantId)
             .OrderByDescending(entry => entry.PaidAtUtc ?? entry.UpdatedDate ?? entry.CreatedDate)
             .Select(payment => new BillingPaymentDto
             {
@@ -101,7 +103,7 @@ public sealed class GetBillingSummaryQueryHandler(TenantDbContext dbContext)
 
         return new TenantBillingSummaryDto
         {
-            TenantId = request.TenantId,
+            TenantId = tenantId,
             CurrentPlanCode = subscription?.PlanCode,
             DefaultProvider = subscription?.DefaultProvider ?? BillingProviderType.Unknown,
             SubscriptionStatus = subscription?.Status ?? TenantSubscriptionStatus.Unknown,

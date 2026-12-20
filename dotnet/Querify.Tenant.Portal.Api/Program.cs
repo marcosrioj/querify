@@ -60,7 +60,7 @@ public class Program
         app.UseAuthorization();
         app.UseMiddleware<UserResolutionMiddleware>(false);
         app.UseMiddleware<TenantResolutionMiddleware>();
-        app.MapControllers().RequireAuthorization();
+        app.MapControllers().WithMetadata(new WorkspaceRequiredAttribute()).RequireAuthorization();
 
         app.Run();
     }

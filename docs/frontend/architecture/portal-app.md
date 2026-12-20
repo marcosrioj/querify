@@ -81,7 +81,9 @@ Operational constraints reflected in the frontend:
 - The user profile resolves before workspace discovery. First sign-in requires a verified email. A failed identity or membership lookup blocks protected routes and offers retry and sign-out.
 - The switcher uses active memberships from `GET /api/tenant/tenants/get-all`. It checks membership again when switching. A workspace selection is a preference scoped to the account and never grants access.
 - Workspace summaries contain identity, edition, activity and `currentUserRole`. The owner can edit the workspace and edition, read or regenerate its public key, manage members and view billing. Members can read the workspace and its member list. The API enforces these permissions.
-- QnA, Planning, Integrations and Billing receive the selected `Tenant.Id` in `X-Tenant-Id`. Workspace and membership administration send the ID in the endpoint's query or request body. The user profile is account-scoped.
+- Both Portal APIs require a workspace by default. Pass the selected ID through `portalRequest({ tenantId })` for QnA, Planning, Integrations, billing, members, client keys and workspace settings. The API checks active membership on every request. Only `X-Tenant-Id` selects the workspace. Keep `tenantId` out of query strings and request bodies.
+- Authenticated users can read and update their profile, list their workspaces and create a workspace without a workspace header. Both Portal APIs also support authenticated `GET /version` without this header.
+- The settings form sends only `name` and `edition` to `POST /api/tenant/tenants/update`. Creating a workspace is a separate `POST /api/tenant/tenants/create` operation that makes the caller its owner.
 - The Portal remounts workspace views when the selected workspace or role changes, clearing drafts and pending confirmations. Switching from the sidebar opens the dashboard. Confirmed notification links open the requested resource.
 - SignalR uses `/api/qna/hubs/portal-notifications` on the QnA Portal API with no workspace query parameter.
 - Tenant and QnA pagination uses `SkipCount`, `MaxResultCount`, and `Sorting`. Planning uses a one-based `page` and `pageSize`
@@ -120,7 +122,7 @@ The Tenant Portal host serves both modules at `/api/planning` and `/api/integrat
 - `/app/planning/activity` searches interaction details and filters by source, action and status. **Changes only** shows deleted records and field comparisons. **Notes** groups the original interaction and its replies. Ctrl+K or Cmd+K opens the Portal launcher and searches task records and events in the next 30 days.
 - `/app/integrations/gmail` shows the current workspace and mailbox beside the copyable push URL. Configure both the endpoint and OIDC audience in Pub/Sub, save the subscription, then listen or renew to verify a signed delivery. The status query refreshes for up to 45 seconds after a test. Sorting uses the selected OpenAI provider. See the [setup and troubleshooting guide](../../integrations/gmail-openai.md).
 - `/app/integrations/openai` keeps separate ChatGPT and Platform credentials. Only **Activate** selects the provider for the current user and workspace. The ChatGPT login needs a local loopback host. Copying requires confirmation on the chosen card and sends the source workspace ID and provider. The server checks membership and handles credentials.
-- `/app/mcp` provides the workspace header, endpoint and a scope picker for client configuration. Scope selection only prepares text to copy. Auth0 and the MCP host enforce grants. See the [MCP guide](../../integrations/mcp-server.md).
+- `/app/mcp` uses `VITE_MCP_URL` as both endpoint and OAuth audience. Clients must send the selected workspace in `X-Tenant-Id`. Scope selection only prepares text to copy. Auth0 and the MCP host enforce grants. See the [MCP guide](../../integrations/mcp-server.md).
 
 ## Realtime Notifications
 

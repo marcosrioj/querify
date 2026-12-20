@@ -15,7 +15,8 @@ public class BillingCommandQueryTests
     public async Task GetBillingSummary_TenantWithActiveSubscription_ReturnsSummary()
     {
         using var context = TestContext.Create();
-        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext);
+        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext,
+            id: context.SessionService.GetTenantId(), userId: context.SessionService.GetUserId());
 
         var now = DateTime.UtcNow;
         context.DbContext.TenantSubscriptions.Add(new TenantSubscription
@@ -60,9 +61,9 @@ public class BillingCommandQueryTests
 
         await context.DbContext.SaveChangesAsync();
 
-        var handler = new GetBillingSummaryQueryHandler(context.DbContext);
+        var handler = new GetBillingSummaryQueryHandler(context.DbContext, context.SessionService);
         var result = await handler.Handle(
-            new GetBillingSummaryQuery { TenantId = tenant.Id },
+            new GetBillingSummaryQuery(),
             CancellationToken.None);
 
         Assert.NotNull(result);
@@ -79,7 +80,8 @@ public class BillingCommandQueryTests
     public async Task GetBillingSubscription_ReturnsProviderSubscriptions()
     {
         using var context = TestContext.Create();
-        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext);
+        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext,
+            id: context.SessionService.GetTenantId(), userId: context.SessionService.GetUserId());
 
         var subscriptionId = Guid.NewGuid();
         context.DbContext.TenantSubscriptions.Add(new TenantSubscription
@@ -103,9 +105,9 @@ public class BillingCommandQueryTests
 
         await context.DbContext.SaveChangesAsync();
 
-        var handler = new GetBillingSubscriptionQueryHandler(context.DbContext);
+        var handler = new GetBillingSubscriptionQueryHandler(context.DbContext, context.SessionService);
         var result = await handler.Handle(
-            new GetBillingSubscriptionQuery { TenantId = tenant.Id },
+            new GetBillingSubscriptionQuery(),
             CancellationToken.None);
 
         Assert.NotNull(result);
@@ -119,7 +121,8 @@ public class BillingCommandQueryTests
     public async Task GetBillingInvoices_ReturnsOnlyCurrentTenantItems()
     {
         using var context = TestContext.Create();
-        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext);
+        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext,
+            id: context.SessionService.GetTenantId(), userId: context.SessionService.GetUserId());
         var otherTenant = await TestDataFactory.SeedTenantAsync(context.DbContext, userId: Guid.NewGuid());
 
         context.DbContext.BillingInvoices.Add(new BillingInvoice
@@ -143,11 +146,10 @@ public class BillingCommandQueryTests
 
         await context.DbContext.SaveChangesAsync();
 
-        var handler = new GetBillingInvoicesQueryHandler(context.DbContext);
+        var handler = new GetBillingInvoicesQueryHandler(context.DbContext, context.SessionService);
         var result = await handler.Handle(
             new GetBillingInvoicesQuery
             {
-                TenantId = tenant.Id,
                 Request = new Models.Tenant.Dtos.Billing.BillingInvoiceGetAllRequestDto
                 {
                     MaxResultCount = 50
@@ -164,7 +166,8 @@ public class BillingCommandQueryTests
     public async Task GetBillingPayments_ReturnsOnlyCurrentTenantItems()
     {
         using var context = TestContext.Create();
-        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext);
+        var tenant = await TestDataFactory.SeedTenantAsync(context.DbContext,
+            id: context.SessionService.GetTenantId(), userId: context.SessionService.GetUserId());
         var otherTenant = await TestDataFactory.SeedTenantAsync(context.DbContext, userId: Guid.NewGuid());
 
         context.DbContext.BillingPayments.Add(new BillingPayment
@@ -188,11 +191,10 @@ public class BillingCommandQueryTests
 
         await context.DbContext.SaveChangesAsync();
 
-        var handler = new GetBillingPaymentsQueryHandler(context.DbContext);
+        var handler = new GetBillingPaymentsQueryHandler(context.DbContext, context.SessionService);
         var result = await handler.Handle(
             new GetBillingPaymentsQuery
             {
-                TenantId = tenant.Id,
                 Request = new Models.Tenant.Dtos.Billing.BillingPaymentGetAllRequestDto
                 {
                     MaxResultCount = 50

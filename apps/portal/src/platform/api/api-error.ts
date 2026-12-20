@@ -74,7 +74,8 @@ const ERROR_MESSAGES: Array<{
     message: "This email is already a member of the workspace.",
   },
   {
-    pattern: /^Tenant '.+' is not allowed for the current user\.$/,
+    pattern:
+      /^(Tenant '.+' is not allowed|The selected workspace is not available) for the current user\.$/,
     message: "You do not have access to this workspace.",
   },
   {

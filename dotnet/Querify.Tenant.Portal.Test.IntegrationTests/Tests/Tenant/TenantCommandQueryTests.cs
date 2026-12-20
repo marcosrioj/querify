@@ -3,7 +3,8 @@ using Querify.Common.EntityFramework.Tenant.Providers;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Models.Common.Enums;
 using Querify.Models.Tenant.Enums;
-using Querify.Tenant.Portal.Business.Tenant.Commands.CreateOrUpdateTenants;
+using Querify.Tenant.Portal.Business.Tenant.Commands.CreateTenant;
+using Querify.Tenant.Portal.Business.Tenant.Commands.UpdateTenant;
 using Querify.Tenant.Portal.Business.Tenant.Commands.GenerateNewClientKey;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetAllTenants;
 using Querify.Tenant.Portal.Business.Tenant.Queries.GetClientKey;
@@ -46,7 +47,7 @@ public class TenantCommandQueryTests
     }
 
     [Fact]
-    public async Task CreateOrUpdateTenants_CreatesTenantUsingCurrentConnection()
+    public async Task CreateTenant_CreatesTenantUsingCurrentConnection()
     {
         var currentUserId = Guid.NewGuid();
         using var context = TestContext.Create(userId: currentUserId);
@@ -63,11 +64,8 @@ public class TenantCommandQueryTests
             connectionString: IntegrationTestConnectionStrings.CreateNamed("planning"),
             isCurrent: true);
 
-        var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
-            context.DbContext,
-            context.SessionService,
-            new TenantPortalAccessService(context.DbContext, context.SessionService));
-        var request = new TenantsCreateOrUpdateTenantsCommand
+        var handler = new TenantsCreateTenantCommandHandler(context.DbContext, context.SessionService);
+        var request = new TenantsCreateTenantCommand
         {
             Name = "Portal Tenant",
             Edition = TenantEdition.Free
@@ -75,7 +73,7 @@ public class TenantCommandQueryTests
 
         var result = await handler.Handle(request, CancellationToken.None);
 
-        Assert.True(result);
+        Assert.NotEqual(Guid.Empty, result);
         var tenants = await context.DbContext.Tenants
             .Include(item => item.TenantUsers)
             .Where(item =>
@@ -84,6 +82,7 @@ public class TenantCommandQueryTests
                     tenantUser.Role == TenantUserRoleType.Owner))
             .ToListAsync();
         var tenant = Assert.Single(tenants);
+        Assert.Equal(tenant.Id, result);
         Assert.Equal("Portal Tenant", tenant.Name);
         Assert.Equal(TenantEdition.Free, tenant.Edition);
         Assert.Equal(ModuleEnum.QnA, tenant.Module);
@@ -100,7 +99,7 @@ public class TenantCommandQueryTests
     }
 
     [Fact]
-    public async Task CreateOrUpdateTenants_UpdatesExistingActiveTenant()
+    public async Task UpdateTenant_UpdatesOnlyTheSelectedActiveTenant()
     {
         var currentUserId = Guid.NewGuid();
         var selectedTenantId = Guid.NewGuid();
@@ -125,13 +124,12 @@ public class TenantCommandQueryTests
             isActive: true,
             userId: currentUserId);
 
-        var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
-            context.DbContext,
-            context.SessionService,
+        var alternate = await TestDataFactory.SeedTenantAsync(context.DbContext,
+            userId: currentUserId, name: "Unchanged", slug: "unchanged");
+        var handler = new TenantsUpdateTenantCommandHandler(context.DbContext,
             new TenantPortalAccessService(context.DbContext, context.SessionService));
-        var request = new TenantsCreateOrUpdateTenantsCommand
+        var request = new TenantsUpdateTenantCommand
         {
-            TenantId = selectedTenantId,
             Name = "New Name",
             Edition = TenantEdition.Enterprise
         };
@@ -147,10 +145,14 @@ public class TenantCommandQueryTests
         Assert.Equal(TenantEdition.Enterprise, updated.Edition);
         Assert.Equal(IntegrationTestConnectionStrings.CreateNamed("olddb"), updated.ConnectionString);
         Assert.True(updated.IsActive);
+        var other = await context.DbContext.Tenants.AsNoTracking().SingleAsync(t => t.Id == alternate.Id);
+        Assert.Equal("Unchanged", other.Name);
+        Assert.Equal("unchanged", other.Slug);
+        Assert.Equal(TenantEdition.Free, other.Edition);
     }
 
     [Fact]
-    public async Task CreateOrUpdateTenants_RejectsCreateWithoutCurrentQnAConnection()
+    public async Task CreateTenant_RejectsCreateWithoutCurrentQnAConnection()
     {
         var currentUserId = Guid.NewGuid();
         using var context = TestContext.Create(userId: currentUserId);
@@ -161,11 +163,8 @@ public class TenantCommandQueryTests
             connectionString: IntegrationTestConnectionStrings.CreateNamed("old"),
             isCurrent: false);
 
-        var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
-            context.DbContext,
-            context.SessionService,
-            new TenantPortalAccessService(context.DbContext, context.SessionService));
-        var request = new TenantsCreateOrUpdateTenantsCommand
+        var handler = new TenantsCreateTenantCommandHandler(context.DbContext, context.SessionService);
+        var request = new TenantsCreateTenantCommand
         {
             Name = "Should Skip",
             Edition = TenantEdition.Free
@@ -206,7 +205,7 @@ public class TenantCommandQueryTests
     }
 
     [Fact]
-    public async Task CreateOrUpdateTenants_CreatesNewTenantWhenInactiveTenantAlreadyExistsForCurrentUser()
+    public async Task CreateTenant_CreatesNewTenantWhenInactiveTenantAlreadyExistsForCurrentUser()
     {
         var currentUserId = Guid.NewGuid();
         using var context = TestContext.Create(userId: currentUserId);
@@ -225,20 +224,17 @@ public class TenantCommandQueryTests
             isActive: false,
             userId: currentUserId);
 
-        var handler = new TenantsCreateOrUpdateTenantsCommandHandler(
-            context.DbContext,
-            context.SessionService,
-            new TenantPortalAccessService(context.DbContext, context.SessionService));
+        var handler = new TenantsCreateTenantCommandHandler(context.DbContext, context.SessionService);
 
         var result = await handler.Handle(
-            new TenantsCreateOrUpdateTenantsCommand
+            new TenantsCreateTenantCommand
             {
                 Name = "Will Conflict",
                 Edition = TenantEdition.Free
             },
             CancellationToken.None);
 
-        Assert.True(result);
+        Assert.NotEqual(Guid.Empty, result);
         var tenants = await context.DbContext.Tenants
             .Include(item => item.TenantUsers)
             .Where(item => item.TenantUsers.Any(tenantUser => tenantUser.UserId == currentUserId))
@@ -247,7 +243,7 @@ public class TenantCommandQueryTests
             .ToListAsync();
         Assert.Equal(2, tenants.Count);
         Assert.Contains(tenants, item => !item.IsActive && item.Slug == "willconflict");
-        Assert.Contains(tenants, item => item.IsActive && item.Slug == "willconflict2");
+        Assert.Contains(tenants, item => item.IsActive && item.Slug == "willconflict2" && item.Id == result);
     }
 
     [Fact]
@@ -268,7 +264,7 @@ public class TenantCommandQueryTests
         var handler = new TenantsGetClientKeyQueryHandler(
             context.DbContext,
             new TenantPortalAccessService(context.DbContext, context.SessionService));
-        var result = await handler.Handle(new TenantsGetClientKeyQuery { TenantId = tenantId }, CancellationToken.None);
+        var result = await handler.Handle(new TenantsGetClientKeyQuery(), CancellationToken.None);
 
         Assert.Equal("my-client-key", result);
     }
@@ -291,7 +287,7 @@ public class TenantCommandQueryTests
             context.DbContext,
             new TenantPortalAccessService(context.DbContext, context.SessionService));
         var generatedKey = await handler.Handle(
-            new TenantsGenerateNewClientKeyCommand { TenantId = tenantId },
+            new TenantsGenerateNewClientKeyCommand(),
             CancellationToken.None);
 
         Assert.False(string.IsNullOrWhiteSpace(generatedKey));

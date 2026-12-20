@@ -18,11 +18,11 @@ public class TenantUsersGetTenantUserListQueryHandler(
         CancellationToken cancellationToken)
     {
         var currentUserId = sessionService.GetUserId();
-        await tenantPortalAccessService.EnsureAccessAsync(request.TenantId, cancellationToken);
+        var tenantId = await tenantPortalAccessService.EnsureAccessAsync(cancellationToken);
 
         return await dbContext.TenantUsers
             .AsNoTracking()
-            .Where(tenantUser => tenantUser.TenantId == request.TenantId)
+            .Where(tenantUser => tenantUser.TenantId == tenantId)
             .OrderBy(tenantUser => tenantUser.Role == TenantUserRoleType.Owner ? 0 : 1)
             .ThenBy(tenantUser => tenantUser.User.Email)
             .Select(tenantUser => new TenantUserDto

@@ -11,10 +11,14 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
 {
     public const string TenantHeaderName = "X-Tenant-Id";
 
+    public static bool RequiresWorkspace(EndpointMetadataCollection? metadata) =>
+        metadata?.GetMetadata<WorkspaceRequiredAttribute>() != null &&
+        metadata.GetMetadata<AccountScopedAttribute>() == null &&
+        metadata.GetMetadata<IAllowAnonymous>() == null;
+
     public async Task Invoke(HttpContext context, ISessionService session, ITenantMembership membership)
     {
-        var metadata = context.GetEndpoint()?.Metadata;
-        if (metadata?.GetMetadata<WorkspaceRequiredAttribute>() != null && metadata.GetMetadata<IAllowAnonymous>() == null)
+        if (RequiresWorkspace(context.GetEndpoint()?.Metadata))
         {
             var tenantId = context.GetTenantIdFromHeader();
             if (!await membership.IsMember(tenantId, session.GetUserId(), context.RequestAborted))

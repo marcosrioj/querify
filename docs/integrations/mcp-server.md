@@ -36,11 +36,14 @@ A synthetic client configuration follows. Each MCP request needs the workspace h
 }
 ```
 
+Keep the resource and endpoint at `/api/mcp`. Clients must support `X-Tenant-Id`. Appending a workspace path while keeping the shared resource breaks [protected resource validation](https://www.rfc-editor.org/rfc/rfc9728.html#section-3.3). The [C# SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/blob/668a3f817e379f3b74353328ea75b9ac476c56eb/src/ModelContextProtocol.Core/Authentication/ClientOAuthProvider.cs#L1250-L1273) rejects that intermediate path prefix.
+
 ### Verify access
 
 - `GET /.well-known/oauth-protected-resource/api/mcp` returns the resource, authorization server, supported scopes and bearer method. An unauthenticated `POST /api/mcp` returns 401 with this metadata URL in the Bearer challenge. Configure authorization server discovery and client registration at Auth0.
 - Send JSON-RPC using `Content-Type: application/json` and `Accept: application/json, text/event-stream`. A supplied Origin must match the configured resource origin. Query strings and content encodings are rejected. The request limit is 72 KiB, raised to 16 MiB for clients allowed to send or manage mail with writes enabled.
 - An invalid token, wrong audience or expired token returns 401. A missing or malformed workspace header returns 400. The access check maps the validated `sub` claim to an existing Querify user and verifies active membership for each request. Missing scope grants, a disallowed origin or unavailable workspace return 403. The workspace comes exclusively from the validated header. Tool calls cannot supply a tenant ID. Only the owner can read the client key or billing information. Membership is rechecked before returning tool results.
+- With `tenant:read`, use two test workspaces and change only the header. Verify `tenant_list_members` follows the selected workspace. Check `tenant_get_client_key`, `tenant_get_billing_summary` and `tenant_get_subscription` as an owner and confirm all three are denied as a member. These tools use the authorized session. `tenant_list_workspaces` lists the caller's memberships.
 - The host reads the space-separated `scope` claim. Both `tools/list` and `tools/call` enforce it. A write also needs the server write switch and a meaningful `detail` of 1–2,000 characters. Clients cannot elevate permissions by passing arguments. To revoke a client's grant, revoke it at Auth0. Use short-lived access tokens because locally validated JWTs can remain valid until expiry. Removing workspace membership denies subsequent requests immediately.
 
 ## Tools and scopes

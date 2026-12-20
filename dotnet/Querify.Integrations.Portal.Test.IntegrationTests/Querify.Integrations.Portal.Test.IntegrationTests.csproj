@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../Querify.Integrations.Portal.Business.Mail/Querify.Integrations.Portal.Business.Mail.csproj" />
     <ProjectReference Include="../Querify.Tenant.Portal.Api/Querify.Tenant.Portal.Api.csproj" />
+    <ProjectReference Include="../Querify.QnA.Portal.Api/Querify.QnA.Portal.Api.csproj" />
     <ProjectReference Include="../Querify.Common.Architecture.Test.IntegrationTests/Querify.Common.Architecture.Test.IntegrationTests.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

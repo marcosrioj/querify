@@ -151,6 +151,74 @@ public sealed class McpOAuthTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TenantToolsReadTheWorkspaceSelectedForEachRequest()
+    {
+        var second = Guid.NewGuid();
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            var member = db.TenantUsers.Single();
+            scope.ServiceProvider.GetRequiredService<McpSessionContext>().Set(tenant, member.UserId, "Tester");
+            member.Role = TenantUserRoleType.Owner;
+            db.Tenants.Single().ClientKey = "first-key";
+            db.Tenants.Add(new Workspace
+            {
+                Id = second, Name = "Second", Slug = "second", Edition = TenantEdition.Free,
+                Module = ModuleEnum.QnA, ConnectionString = "synthetic", ClientKey = "second-key"
+            });
+            db.TenantUsers.Add(new TenantUser { TenantId = second, UserId = member.UserId, Role = TenantUserRoleType.Owner });
+            db.TenantSubscriptions.AddRange(
+                new TenantSubscription { TenantId = tenant, PlanCode = "first-plan" },
+                new TenantSubscription { TenantId = second, PlanCode = "second-plan" });
+            await db.SaveChangesAsync();
+        }
+
+        SignIn("tenant:read");
+        foreach (var (selected, key, plan) in new[] { (tenant, "first-key", "first-plan"), (second, "second-key", "second-plan") })
+        {
+            client.DefaultRequestHeaders.Remove("X-Tenant-Id");
+            client.DefaultRequestHeaders.Add("X-Tenant-Id", selected.ToString());
+            var member = Assert.Single(Data(await Call("tenant_list_members", new { })).EnumerateArray());
+            Assert.Equal(selected, member.GetProperty("tenantId").GetGuid());
+            Assert.True(member.GetProperty("isCurrentUser").GetBoolean());
+            Assert.Equal(key, Data(await Call("tenant_get_client_key", new { })).GetString());
+            var summary = Data(await Call("tenant_get_billing_summary", new { }));
+            Assert.Equal(selected, summary.GetProperty("tenantId").GetGuid());
+            Assert.Equal(plan, summary.GetProperty("currentPlanCode").GetString());
+            var subscription = Data(await Call("tenant_get_subscription", new { }));
+            Assert.Equal(selected, subscription.GetProperty("tenantId").GetGuid());
+            Assert.Equal(plan, subscription.GetProperty("planCode").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task TenantToolsAllowMembersToListMembersButDenyKeysAndBilling()
+    {
+        SignIn("tenant:read");
+        var member = Assert.Single(Data(await Call("tenant_list_members", new { })).EnumerateArray());
+        Assert.Equal(tenant, member.GetProperty("tenantId").GetGuid());
+        Assert.Equal("Member", member.GetProperty("role").GetString());
+        foreach (var tool in new[] { "tenant_get_client_key", "tenant_get_billing_summary", "tenant_get_subscription" })
+        {
+            var denied = await Call(tool, new { }, error: true);
+            Assert.DoesNotContain(tenant.ToString(), denied.ToString());
+        }
+    }
+
+    [Fact]
+    public async Task TenantToolsRequireTenantReadAndRejectWorkspaceArguments()
+    {
+        string[] tools = ["tenant_list_members", "tenant_get_client_key", "tenant_get_billing_summary", "tenant_get_subscription"];
+        SignIn("planning:read");
+        foreach (var tool in tools)
+            Assert.Contains("Insufficient scope", (await Call(tool, new { }, error: true)).ToString());
+
+        SignIn("tenant:read");
+        foreach (var tool in tools)
+            Assert.Contains("Unknown argument", (await Call(tool, new { tenantId = Guid.NewGuid() }, error: true)).ToString());
+    }
+
+    [Fact]
     public async Task DiscoveryAndAudienceAreBoundToTheConfiguredResource()
     {
         var response = await Request();

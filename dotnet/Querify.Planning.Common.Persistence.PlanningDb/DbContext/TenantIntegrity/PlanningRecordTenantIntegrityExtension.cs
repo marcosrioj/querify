@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Querify.Common.EntityFramework.Core.Tenant.DbContext.TenantIntegrity;
 using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Querify.Planning.Common.Domain.Entities;
 
@@ -9,8 +8,8 @@ internal static class PlanningRecordTenantIntegrityExtension
 {
     internal static void EnsureOwner(this PlanningDbContext db, Guid tenantId, Guid userId)
     {
-        TenantIntegrityGuard.EnsureTenantMatch(db.TenantId, tenantId, "Planning");
-        if (db.UserId != userId) throw new ApiErrorException("The record belongs to a different user.", 403);
+        if (db.TenantId != tenantId || db.UserId != userId)
+            throw new ApiErrorException("The selected workspace is not available for the current user.", 403);
     }
 
     internal static void EnsureRecordTenantIntegrity(this PlanningDbContext db)

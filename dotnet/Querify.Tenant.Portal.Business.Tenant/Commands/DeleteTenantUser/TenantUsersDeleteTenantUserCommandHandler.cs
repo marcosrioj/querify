@@ -16,8 +16,8 @@ public class TenantUsersDeleteTenantUserCommandHandler(
 {
     public async Task Handle(TenantUsersDeleteTenantUserCommand request, CancellationToken cancellationToken)
     {
-        await tenantPortalAccessService.EnsureOwnerAccessAsync(request.TenantId, cancellationToken);
+        var tenantId = await tenantPortalAccessService.EnsureOwnerAccessAsync(cancellationToken);
 
-        await dbContext.RemoveMembershipAsync(request.TenantId, request.Id, cancellationToken);
+        await dbContext.RemoveMembershipAsync(tenantId, request.Id, cancellationToken);
     }
 }

@@ -4,7 +4,6 @@ namespace Querify.Tenant.Portal.Business.Tenant.Commands.AddTenantMember;
 
 public sealed class TenantUsersAddTenantMemberCommand : IRequest<Guid>
 {
-    public required Guid TenantId { get; set; }
     public required string Name { get; set; }
     public required string Email { get; set; }
 }

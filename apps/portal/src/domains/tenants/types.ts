@@ -12,7 +12,7 @@ export type TenantSummaryDto = {
   currentUserRole: TenantUserRoleType;
 };
 
-export type TenantCreateOrUpdateRequestDto = {
+export type TenantUpdateRequestDto = {
   name: string;
   edition: TenantEdition;
 };

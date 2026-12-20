@@ -13,20 +13,21 @@ public class TenantPortalAccessService(
     ISessionService sessionService)
     : ITenantPortalAccessService
 {
-    public Task EnsureAccessAsync(Guid tenantId, CancellationToken cancellationToken) =>
-        CheckAccessAsync(tenantId, false, cancellationToken);
+    public Task<Guid> EnsureAccessAsync(CancellationToken cancellationToken) =>
+        CheckAccessAsync(false, cancellationToken);
 
-    public Task EnsureOwnerAccessAsync(Guid tenantId, CancellationToken cancellationToken) =>
-        CheckAccessAsync(tenantId, true, cancellationToken);
+    public Task<Guid> EnsureOwnerAccessAsync(CancellationToken cancellationToken) =>
+        CheckAccessAsync(true, cancellationToken);
 
-    public async Task<EntityTenant> GetOwnedTenantAsync(Guid tenantId, CancellationToken cancellationToken)
+    public async Task<EntityTenant> GetOwnedTenantAsync(CancellationToken cancellationToken)
     {
-        await EnsureOwnerAccessAsync(tenantId, cancellationToken);
+        var tenantId = await EnsureOwnerAccessAsync(cancellationToken);
         return await dbContext.Tenants.SingleAsync(t => t.Id == tenantId && t.IsActive, cancellationToken);
     }
 
-    private async Task CheckAccessAsync(Guid tenantId, bool ownerRequired, CancellationToken cancellationToken)
+    private async Task<Guid> CheckAccessAsync(bool ownerRequired, CancellationToken cancellationToken)
     {
+        var tenantId = sessionService.GetTenantId();
         var userId = sessionService.GetUserId();
         var role = await dbContext.ActiveMemberships
             .Where(m => m.TenantId == tenantId && m.UserId == userId)
@@ -34,13 +35,11 @@ public class TenantPortalAccessService(
             .SingleOrDefaultAsync(cancellationToken);
 
         if (role == null)
-        {
-            if (!await dbContext.Tenants.AnyAsync(t => t.Id == tenantId && t.IsActive, cancellationToken))
-                throw new ApiErrorException($"Tenant '{tenantId}' was not found.", 404);
             throw new ApiErrorException("The selected workspace is not available for the current user.", 403);
-        }
 
         if (ownerRequired && role != TenantUserRoleType.Owner)
             throw new ApiErrorException("Only the workspace owner can perform this action.", 403);
+
+        return tenantId;
     }
 }

@@ -134,6 +134,46 @@ Do not assume the Swagger UI client id used by backend APIs is also valid for th
 
 The `/logout` route starts logout. Auth0 redirects to `VITE_AUTH0_LOGOUT_URI` when set, otherwise it falls back to `{origin}{BASE_URL}login`. That final URL must be present in the Auth0 application's `Allowed Logout URLs`.
 
+## Production token and browser checks
+
+The SPA requests `offline_access`. In [auth-provider.tsx](../../../apps/portal/src/platform/auth/auth-provider.tsx), `cacheLocation: "localstorage"` persists tokens, `useRefreshTokens` enables renewal and `useRefreshTokensFallback` permits silent authentication in an iframe. JavaScript running through an XSS vulnerability can read cached access and refresh tokens. A stolen Portal access token can be replayed with a different `X-Tenant-Id` for **every active membership** of that account, subject to the user's role. A stolen refresh token may extend access. Changing the workspace in the UI does not revoke tokens.
+
+For each environment, record the following settings and the date of the check. Keep tokens and secrets out of the evidence.
+
+- Verify [rotation and reuse detection](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-rotation) on the Portal SPA. Keep the reuse interval (rotation overlap) at the shortest value that passes retry and concurrent-tab tests. Reuse detection is limited during that interval.
+- Set finite [maximum (absolute) and idle refresh lifetimes](https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-expiration). Record both in seconds. The idle limit must be no longer than the maximum. Verify expiry and reauthentication with a test account in staging.
+- Set a short [access token lifetime](https://auth0.com/docs/secure/tokens/access-tokens/update-access-token-lifetime) on the Portal API audience for Authorization Code with PKCE. Check `exp - iat` on a fresh access token locally. Test renewal across tabs and on reload, including browsers that restrict third-party cookies. A move to memory-only caching would need separate testing because silent authentication can fail in those browsers.
+
+### Stage a Content Security Policy
+
+The [Dockerfile](../../../apps/portal/Dockerfile) runs Vite for development. This repository does not configure the production Portal host. Set response headers on the HTTPS host serving the built HTML, including SPA fallback pages. Start with this [report-only policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy-Report-Only). Replace every placeholder before use.
+
+```http
+Reporting-Endpoints: portal-csp="https://REPORT_HOST/csp"
+Content-Security-Policy-Report-Only: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'sha256-y/XVGMVQkchkBbepN/K5OMl4LHYWNYvKRi6BMnHDUdk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://TENANT_HOST https://QNA_HOST wss://QNA_HOST https://AUTH0_HOST https://UPLOAD_HOST; frame-src https://AUTH0_HOST; report-to portal-csp
+```
+
+- Use the exact hosts and non-default ports from `VITE_PORTAL_TENANT_API_URL` and `VITE_PORTAL_QNA_API_URL`. Resolve relative URLs against the Portal origin. QnA SignalR needs HTTPS negotiation and the explicit WebSocket origin. Use `VITE_AUTH0_DOMAIN` for both connections and the fallback iframe. The audience is an identifier.
+- For uploads inspect the final browser PUT origin after [presigned URL rewriting](../../../apps/portal/src/platform/runtime/system-urls.ts). Use the public `VITE_PORTAL_SYSTEM_S3_URL` origin if configured, otherwise the signed URL's origin. Omit redundant HTTPS entries covered by `'self'`. Never put signed query strings in the policy.
+- Google Fonts uses a stylesheet and a separate font host. Inline styles support the initial theme and dynamic UI styles. Keep inline **scripts** limited to the theme hash. Recompute it from the repository root after `npm --prefix apps/portal run build`. Check the delivered HTML too if the host transforms it. Include the script's whitespace and exclude the tags.
+
+```bash
+node --input-type=module <<'NODE'
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+for (const file of ['apps/portal/index.html', 'apps/portal/dist/index.html']) {
+  const html = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  if (scripts.length !== 1) throw new Error('Review inline scripts in ' + file);
+  console.log(file, 'sha256-' + createHash('sha256').update(scripts[0][1]).digest('base64'));
+}
+NODE
+```
+
+1. Point `REPORT_HOST` and the path at an approved collector. Restrict access, strip sensitive URL data and verify delivery with a controlled staging violation. Inspect the actual document response headers and browser console.
+2. Test sign-in, callbacks, renewal and logout, workspace switching, both APIs, SignalR reconnect, uploads, fonts, theme and notifications. Check the QnA external source inspector with a disallowed origin. Its browser HEAD/GET can be blocked and should fall back to the API. Avoid a blanket HTTPS allowance.
+3. Investigate violations, narrow exceptions to confirmed origins, then canary the reviewed policy as `Content-Security-Policy`. Keep reporting enabled and revert to report-only on authentication or feature regressions.
+
 ## Localization and direction
 
 Portal language and direction now resolve in this order:

@@ -115,8 +115,10 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 
 ### 8. Module DbContext and tenant integrity defaults
 
-- Resolve the user and workspace once at the entry point. Use `ISessionService.GetTenantId()` inside a workspace scope. Select the product route through `AddWorkspaceDatabase<TContext>(module)`.
-- Keep the workspace ID consistent across QnA, Planning, Integrations and the control plane. Private records also require the user ID. Validate both owners on a credential copy.
+- Both Portal hosts apply `WorkspaceRequired` by default. Reserve `[AccountScoped]` for authenticated operations independent of a workspace. Register each route and its scope in `PortalArchitectureTests.ReviewedRoutes`. See [workspace access coverage](../testing/integration-testing-strategy.md#workspace-access-coverage).
+- Resolve the user and workspace once at the entry point. Only `TenantResolutionMiddleware` and `McpHttpAccess` may read `X-Tenant-Id`. Use `ISessionService.GetTenantId()` inside a workspace scope. Select the product route through `AddWorkspaceDatabase<TContext>(module)`.
+- Portal actions must not accept a `tenantId` parameter or a request DTO with a `TenantId` property. A credential copy uses `SourceTenantId` for the second workspace. Verify active membership in both workspaces for the same user.
+- Keep the workspace ID consistent across QnA, Planning, Integrations and the control plane. Private records also require the user ID.
 - Public QnA uses the tenant resolved from `X-Client-Key`. Keep tenant filtering active for public reads and signals.
 - Module `DbContext` classes live under `DbContext/<Module>DbContext.cs`.
 - Save-time persistence concerns live under focused `DbContext/<Concern>` folders.
@@ -127,8 +129,9 @@ These naming rules cover every project in `Querify.sln`, including MCP, tools an
 - Tenant integrity is enforced by the owning module `DbContext`, not repeated in every command handler.
 - When an `IMustHaveTenant` entity references another tenant-owned record, add or update a focused extension under `DbContext/TenantIntegrity/<Entity>TenantIntegrityExtension.cs`.
 - Use one tenant-integrity extension per checked entity or relationship.
-- Use `TenantIntegrityGuard` plus `TenantIntegrityLookupCacheBase` or a module-specific lookup cache for referenced tenant ids.
-- Tenant lookup code must read referenced rows with `IgnoreQueryFilters()` so soft-delete and tenant filters do not hide invalid or missing relationships.
+- Enforce the rule “cross-tenant references fail exactly like missing references; error messages never contain tenant IDs”. Match both the 404 status and the missing-reference message.
+- When resolving a referenced tenant ID, use `TenantIntegrityGuard` with `TenantIntegrityLookupCacheBase` or the module's lookup cache. Use `IgnoreQueryFilters()` for that lookup and pass the referenced entity name and record ID to the guard.
+- Planning activity links to tasks and events must match the workspace, user and record kind. Check pending records explicitly. For persisted history, disable only `SoftDelete` and retain the `Workspace` and `Owner` filters. A mismatch on a tracked row's own identity is an internal invariant and returns a generic 403.
 - Do not add empty tenant-integrity extensions for entities with no tenant-owned relationships; record that no rule is needed in the change notes or tests instead.
 
 ### 9. UTC date and time contract
@@ -243,7 +246,7 @@ exception pages or generic server errors during local and hosted API runs.
 
 Treat the `ApiErrorException` message as a frontend localization contract. Prefer stable,
 user-facing English messages that can be used as Portal translation keys. If the message must
-include dynamic values such as ids, client keys, tenant ids, or header names, make sure the Portal
+include dynamic values such as referenced record IDs or header names, make sure the Portal
 maps it in `apps/portal/src/platform/api/api-error.ts` to a stable localized message before it is
 shown in a toast or popup. Do not add feature-local exception helpers for this; use the shared
 `ApiErrorException` and update the frontend error catalog when the API surface changes.

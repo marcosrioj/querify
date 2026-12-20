@@ -1,7 +1,5 @@
 using Querify.Common.EntityFramework.Core.Tenant.Abstractions;
-using Querify.Common.Infrastructure.ApiErrorHandling.Exception;
 using Microsoft.EntityFrameworkCore;
-using System.Net;
 using EfDbContext = Microsoft.EntityFrameworkCore.DbContext;
 
 namespace Querify.Common.EntityFramework.Core.Tenant.DbContext.TenantIntegrity;
@@ -25,9 +23,7 @@ public sealed class TenantIntegrityLookupCacheBase(EfDbContext dbContext)
             .SingleOrDefault();
 
         if (databaseTenantId is null)
-            throw new ApiErrorException(
-                $"Referenced {entityName ?? typeof(TEntity).Name} '{id}' was not found.",
-                (int)HttpStatusCode.NotFound);
+            throw TenantIntegrityGuard.ReferenceNotFound(entityName ?? typeof(TEntity).Name, id);
 
         cache[id] = databaseTenantId.Value;
         return databaseTenantId.Value;
